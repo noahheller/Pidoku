@@ -1,17 +1,5 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
-import { randomUUID } from 'node:crypto';
-import { api, dailies, enter, fill, newPlayer, openDaily, type Player } from './support.ts';
-
-/**
- * Makes a player a supporter the way a real tip does: a code from /me/support, then Ko-fi's webhook with
- * that code in the message. The token is the API test profile's (src/test/resources/config).
- */
-async function makeSupporter(request: APIRequestContext, player: Player): Promise<void> {
-  const { code } = await api<{ code: string }>(request, player, 'POST', '/api/players/me/supporter-code');
-  const payment = { verification_token: 'test-kofi-token', kofi_transaction_id: `e2e-${randomUUID()}`, message: code, type: 'Donation', is_public: false };
-  const response = await request.post('/api/kofi/webhook', { form: { data: JSON.stringify(payment) } });
-  expect(response.ok(), `webhook: ${response.status()}`).toBe(true);
-}
+import { expect, test } from '@playwright/test';
+import { dailies, enter, fill, makeSupporter, newPlayer, openDaily } from './support.ts';
 
 test('supporter looks are locked without the badge, but high contrast is free', async ({ browser }) => {
   const { page, context } = await newPlayer(browser);

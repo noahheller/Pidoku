@@ -25,6 +25,10 @@ import java.util.Map;
  *                      by difficulty id ("easy"…), easiest first
  * @param recent        their solves of the last {@link ProfileService#RECENT_DAYS} days' dailies,
  *                      newest date first, easiest first within a date
+ * @param supporterSince when they first supported Pidoku on Ko-fi, for a badge by their name; null
+ *                       if they don't have one
+ * @param lessons       the practice lessons they've finished, as badges: easiest technique first
+ * @param combos        the combo lessons (supporters only) they've finished, the same way
  */
 public record PlayerProfile(long id, String displayName, boolean you, ProfileVisibility visibility,
                             ProfileVisibility historyVisibility, boolean historyVisible,
@@ -32,7 +36,14 @@ public record PlayerProfile(long id, String displayName, boolean you, ProfileVis
                             int currentStreak, int bestStreak,
                             int dailiesSolved, int cleanSolves,
                             Map<String, Long> bestTimes,
-                            List<RecentSolve> recent) {
+                            List<RecentSolve> recent,
+                            Instant supporterSince,
+                            List<Lesson> lessons,
+                            List<Lesson> combos) {
+
+    /** A finished practice lesson: the technique ({@code NAKED_PAIR}...) and when. */
+    public record Lesson(String strategy, Instant completedAt) {
+    }
 
     /**
      * One of their recent daily solves.

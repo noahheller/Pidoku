@@ -126,10 +126,16 @@ public final class TutorialExport {
         }
     }
 
-    /** An explanation as the frontend reads it: cells as row-major indices. */
     private static Map<String, Object> step(Explanation explanation, int size, boolean guided) {
         Map<String, Object> step = new LinkedHashMap<>();
         step.put("guided", guided);
+        step.putAll(explained(explanation, size));
+        return step;
+    }
+
+    /** An explanation as the frontend reads it: cells as row-major indices. Also used by {@link LessonExport}. */
+    static Map<String, Object> explained(Explanation explanation, int size) {
+        Map<String, Object> step = new LinkedHashMap<>();
         step.put("strategy", explanation.strategy().name());
         step.put("cell", explanation.cell() == null ? null : index(explanation.cell(), size));
         step.put("digit", explanation.digit());
@@ -147,14 +153,14 @@ public final class TutorialExport {
      * A two-key object whose keys are written in this order. Not {@code Map.of}: its iteration
      * order changes from one JVM run to the next, so the file would too.
      */
-    private static Map<String, Object> ordered(String k1, Object v1, String k2, Object v2) {
+    static Map<String, Object> ordered(String k1, Object v1, String k2, Object v2) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put(k1, v1);
         map.put(k2, v2);
         return map;
     }
 
-    private static int index(BoardPosition position, int size) {
+    static int index(BoardPosition position, int size) {
         return position.getRow() * size + position.getCol();
     }
 }

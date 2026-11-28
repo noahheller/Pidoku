@@ -252,6 +252,16 @@
     }
   }
 
+  /* A lesson badge, just earned (components/Practice.tsx). */
+  --animate-badge-pop: badge-pop 650ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+
+  @keyframes badge-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.5) rotate(-12deg);
+    }
+  }
+
   /* Solve celebrations (components/Celebration.tsx). */
   --animate-pi-fall: pi-fall 1700ms cubic-bezier(0.45, 0, 0.75, 1) both;
   --animate-pie-burst: pie-burst 1800ms cubic-bezier(0.15, 0.7, 0.3, 1) both;

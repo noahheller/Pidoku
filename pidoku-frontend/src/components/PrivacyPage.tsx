@@ -63,7 +63,7 @@ export function PrivacyPage() {
         <ul className="list-disc ps-5">
           <li>Everyone: the leaderboards show your name (or Anonymous) and your times on the daily puzzles, and a supporter badge if you've tipped on Ko-fi.</li>
           <li>
-            Your profile (your streak, best times and recent dailies): your friends by default. Under <strong>You › Account &amp; privacy</strong> you can make it public, so any player can see
+            Your profile (your streak, best times, recent dailies, the practice lessons you've finished, and your supporter badge if you have one): your friends by default. Under <strong>You › Account &amp; privacy</strong> you can make it public, so any player can see
             it, or private, so only you can. Only players signed in with Google can see other players' profiles.
           </li>
           <li>

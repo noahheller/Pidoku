@@ -122,6 +122,8 @@ public class PlayerService {
      *     unfinished attempt at the same puzzle, the Google player's is kept.</li>
      *     <li>Friendships move, except one between the two players and ones the Google player
      *     already has.</li>
+     *     <li>Practice drills and finished lessons move. Where both have an unfinished drill of the
+     *     same technique, the Google player's is kept.</li>
      *     <li>A supporter badge carries over (the longer of the two), as do Ko-fi payments and
      *     an unused supporter code if the Google player has none.</li>
      *     <li>The anonymous player's display name is taken only if the Google player has none.</li>
@@ -186,6 +188,24 @@ public class PlayerService {
                 .param("from", from).param("to", to).update();
         jdbc.sql("UPDATE attempts SET player_id = :to WHERE player_id = :from").param("from", from).param("to", to).update();
         jdbc.sql("UPDATE events SET player_id = :to WHERE player_id = :from").param("from", from).param("to", to).update();
+        // Practice: at most one unfinished drill per technique (drill_attempts_open_key), so keep the
+        // Google player's. A lesson either of them finished stays finished.
+        jdbc.sql("""
+                        DELETE FROM drill_attempts a
+                        WHERE a.player_id = :from AND a.finished_at IS NULL
+                          AND EXISTS (SELECT 1 FROM drill_attempts b
+                                      WHERE b.player_id = :to AND b.strategy = a.strategy AND b.finished_at IS NULL)
+                        """)
+                .param("from", from).param("to", to).update();
+        jdbc.sql("UPDATE drill_attempts SET player_id = :to WHERE player_id = :from").param("from", from).param("to", to).update();
+        jdbc.sql("""
+                        INSERT INTO lesson_completions (player_id, strategy, completed_at)
+                        SELECT :to, strategy, completed_at FROM lesson_completions WHERE player_id = :from
+                        ON CONFLICT (player_id, strategy)
+                            DO UPDATE SET completed_at = LEAST(lesson_completions.completed_at, EXCLUDED.completed_at)
+                        """)
+                .param("from", from).param("to", to).update();
+        jdbc.sql("DELETE FROM lesson_completions WHERE player_id = :from").param("from", from).update();
         jdbc.sql("UPDATE kofi_payments SET player_id = :to WHERE player_id = :from").param("from", from).param("to", to).update();
         jdbc.sql("""
                         UPDATE supporter_codes SET player_id = :to
@@ -210,7 +230,7 @@ public class PlayerService {
 
     /**
      * Deletes the player a token belongs to and everything kept about them: their attempts (so
-     * their times leave every leaderboard), their analytics events, their friendships in both directions, their
+     * their times leave every leaderboard), their analytics events, their practice drills and lessons, their friendships in both directions, their
      * supporter code and Ko-fi payment records, and the player itself. Does nothing if the player doesn't exist, so deleting twice is harmless. The Firebase
      * account is deleted by the app, which holds the sign-in.
      */
@@ -220,6 +240,8 @@ public class PlayerService {
             long id = player.getId();
             jdbc.sql("DELETE FROM friendships WHERE player_id = :id OR friend_id = :id").param("id", id).update();
             jdbc.sql("DELETE FROM events WHERE player_id = :id").param("id", id).update();
+            jdbc.sql("DELETE FROM drill_attempts WHERE player_id = :id").param("id", id).update();
+            jdbc.sql("DELETE FROM lesson_completions WHERE player_id = :id").param("id", id).update();
             jdbc.sql("DELETE FROM supporter_codes WHERE player_id = :id").param("id", id).update();
             jdbc.sql("DELETE FROM kofi_payments WHERE player_id = :id").param("id", id).update();
             jdbc.sql("DELETE FROM attempts WHERE player_id = :id").param("id", id).update();

@@ -138,6 +138,33 @@ class ProfileControllerTest extends IntegrationTest {
     }
 
     @Test
+    void aProfileShowsTheirLessonBadgesEasiestFirstAndTheirSupporterBadge() {
+        name("bob", "Bob");
+        visibility("bob", "public");
+        for (String strategy : List.of("X_WING", "HIDDEN_SINGLE_BOX")) {
+            assertThat(mvc.put().uri("/api/practice/lessons/{strategy}", strategy).with(player("bob")))
+                    .hasStatus(HttpStatus.NO_CONTENT);
+        }
+        assertThat(profile("alice", "bob")).hasStatusOk().bodyJson().satisfies(json -> {
+            assertThat(json).extractingPath("$.lessons[*].strategy").isEqualTo(List.of("HIDDEN_SINGLE_BOX", "X_WING"));
+            assertThat(json).extractingPath("$.lessons[0].completedAt").isNotNull();
+            assertThat(json).extractingPath("$.supporterSince").isNull();
+        });
+
+        jdbc.update("UPDATE players SET supporter_since = '2026-11-01T00:00:00Z' WHERE firebase_uid = 'bob'");
+        assertThat(mvc.put().uri("/api/practice/combos/X_WING").with(player("bob"))).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(profile("alice", "bob")).hasStatusOk().bodyJson().satisfies(json -> {
+            assertThat(json).extractingPath("$.supporterSince").isEqualTo("2026-11-01T00:00:00Z");
+            // Combos are badges of their own, not lessons.
+            assertThat(json).extractingPath("$.combos[*].strategy").isEqualTo(List.of("X_WING"));
+            assertThat(json).extractingPath("$.lessons[*].strategy").isEqualTo(List.of("HIDDEN_SINGLE_BOX", "X_WING"));
+        });
+        // A badge that has run out isn't shown.
+        jdbc.update("UPDATE players SET supporter_until = now() - interval '1 day' WHERE firebase_uid = 'bob'");
+        assertThat(profile("alice", "bob")).hasStatusOk().bodyJson().extractingPath("$.supporterSince").isNull();
+    }
+
+    @Test
     void aPublicProfileIsSeenByAnyone() {
         name("bob", "Bob");
         visibility("bob", "public");

@@ -76,6 +76,29 @@ class PlayerDeletionTest extends IntegrationTest {
     }
 
     @Test
+    void deletesTheirPracticeDrillsAndLessons() {
+        addPlayer("alice");
+        addPlayer("bob");
+        long drill = jdbc.queryForObject("""
+                INSERT INTO drills (puzzle_id, step, strategy, board, notes, empty_cells, engine_version)
+                VALUES (?, 0, 'NAKED_PAIR', ?, '0', 50, 'test') RETURNING id
+                """, Long.class, puzzle.getId(), TestPuzzles.GIVENS);
+        for (String uid : new String[]{"alice", "bob"}) {
+            jdbc.update("""
+                    INSERT INTO drill_attempts (player_id, drill_id, strategy, started_at)
+                    SELECT id, ?, 'NAKED_PAIR', now() FROM players WHERE firebase_uid = ?
+                    """, drill, uid);
+            jdbc.update("INSERT INTO lesson_completions (player_id, strategy, completed_at) SELECT id, 'NAKED_PAIR', now() FROM players WHERE firebase_uid = ?", uid);
+        }
+
+        assertThat(delete("alice")).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(count("SELECT count(*) FROM drill_attempts")).isOne();
+        assertThat(count("SELECT count(*) FROM lesson_completions")).isOne();
+        assertThat(count("SELECT count(*) FROM drills")).as("drills belong to puzzles, not players").isOne();
+    }
+
+    @Test
     void deletesTheirAnalyticsEvents() {
         addPlayer("alice");
         addPlayer("bob");

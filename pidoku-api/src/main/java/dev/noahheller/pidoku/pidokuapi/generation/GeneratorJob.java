@@ -1,5 +1,6 @@
 package dev.noahheller.pidoku.pidokuapi.generation;
 
+import dev.noahheller.pidoku.pidokuapi.practice.DrillRefiller;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -13,7 +14,8 @@ import org.springframework.stereotype.Component;
  * execution as failed.
  *
  * <p>Dailies come first: they're what players are waiting for, so if the job runs out of time
- * they're the part that's done. Then the random pool is topped up. Dailies are always generated
+ * they're the part that's done. Then the random pool is topped up, and practice drills are cut
+ * from the pool puzzles that are new, or were cut by an older engine (see {@link DrillRefiller}). Dailies are always generated
  * fresh, never taken from the pool (see {@link DailyPuzzleScheduler}).
  */
 @Slf4j
@@ -25,10 +27,12 @@ public class GeneratorJob implements ApplicationRunner {
 
     private final PoolRefiller poolRefiller;
     private final DailyPuzzleScheduler dailyPuzzleScheduler;
+    private final DrillRefiller drillRefiller;
 
-    public GeneratorJob(PoolRefiller poolRefiller, DailyPuzzleScheduler dailyPuzzleScheduler) {
+    public GeneratorJob(PoolRefiller poolRefiller, DailyPuzzleScheduler dailyPuzzleScheduler, DrillRefiller drillRefiller) {
         this.poolRefiller = poolRefiller;
         this.dailyPuzzleScheduler = dailyPuzzleScheduler;
+        this.drillRefiller = drillRefiller;
     }
 
     @Override
@@ -36,7 +40,8 @@ public class GeneratorJob implements ApplicationRunner {
         long start = System.nanoTime();
         int dailies = dailyPuzzleScheduler.scheduleUpcoming();
         int pooled = poolRefiller.refill();
-        log.info("Generator job finished in {} s: {} puzzles added to the pool, {} daily slots filled",
-                (System.nanoTime() - start) / 1_000_000_000, pooled, dailies);
+        int drills = drillRefiller.refill();
+        log.info("Generator job finished in {} s: {} puzzles added to the pool, {} daily slots filled, {} drills added",
+                (System.nanoTime() - start) / 1_000_000_000, pooled, dailies, drills);
     }
 }
