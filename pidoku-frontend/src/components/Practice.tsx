@@ -77,7 +77,10 @@ export function PracticePage() {
   return (
     <SubPage back={{ to: '/', label: 'Puzzles' }} icon={Dumbbell} title="Practice">
       <p className="text-base-content/70">
-        Learn the techniques the puzzles are rated by, one at a time. Each lesson is free: what to look for, a worked example, and three boards to try. Then practise with drills: boards from
+        Learn strategies to solve Pidoku puzzles. These strategies are not just how to solve them they are also used in rating the difficuly of the puzzles. Knowing the stratgies can help you figure out what you are up against and what to expect.
+      </p>
+      <p className="text-base-content/70">
+        Each lesson is free and provides: what to look for, a worked example, and three boards to try. Each lesson also has drills which are boards from
         real puzzles where the next move needs the technique.
       </p>
       <IntroLink />
@@ -117,8 +120,8 @@ function Combos({ practice }: { practice: Practice }) {
         </span>
       </h2>
       <p className="text-sm text-base-content/70">
-        In a real solve, a technique rarely ends the story: the candidates it takes out often leave a single. Each combo lesson is a technique, then the single it leaves.
-        {!practice.supporter && ' A thank-you for supporting Pidoku.'}
+        In a real solve, a single strategy rarely is enough. Most of the time an elimination technique is useful because it often leaves a single. Each combo lesson is a technique, followed by the single it leaves.
+        {!practice.supporter && ' Thank-you for supporting Pidoku.'}
       </p>
       {!practice.supporter && KOFI_URL !== null && (
         <Link to="/me/support" className="link link-secondary inline-flex w-fit items-center gap-1 text-sm">

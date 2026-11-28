@@ -64,7 +64,7 @@ const LESSON_TEXT: Record<string, LessonText> = {
   },
   NAKED_SINGLE: {
     summary: 'A cell has only one digit left that can go in it.',
-    idea: 'Look at one empty cell. If every digit but one is used up by its row, column or box, the one left is its digit.',
+    idea: 'Look at one empty cell. If every digit but one is used up by its row, column or box, the digit left goes in the targeted cell.',
     sections: [
       {
         title: 'A digit is used up for a cell when',
@@ -81,7 +81,7 @@ const LESSON_TEXT: Record<string, LessonText> = {
     pi: 'There’s no 7 or 8, so only seven digits to check per cell.',
   },
   NAKED_PAIR: {
-    summary: 'Two cells share the same two notes, so those digits leave the rest of their row, column or box.',
+    summary: 'Two cells only have the same two candidates, so the candidates are eliminated from the rest of their row, column or box.',
     idea: 'Two cells in the same row, column or box can only be the same two digits. Between them they take both, so no other cell there can.',
     sections: [
       {
@@ -93,7 +93,7 @@ const LESSON_TEXT: Record<string, LessonText> = {
     pi: 'The unit has to need exactly two copies of the pair’s digits. Two cells with notes 1 5 aren’t a pair in a row that still needs both its 5s: they could be 5 and 5.',
   },
   INTERSECTION_REMOVAL: {
-    summary: 'A digit’s last places in a box all lie in one row or column, or the other way round.',
+    summary: 'The only locations a digit can be placed all lie in one row or column, or the other way round.',
     idea: 'A box and a row (or column) overlap in three cells. When one of them can only put a digit in that overlap, the other gets its copy there too.',
     sections: [
       {
@@ -122,7 +122,7 @@ const LESSON_TEXT: Record<string, LessonText> = {
   },
   HIDDEN_PAIR: {
     summary: 'Two digits fit only in the same two cells, so those cells lose their other notes.',
-    idea: 'A row, column or box still needs two digits, and both can only go in the same two cells. Those cells must hold them, so their other notes can go.',
+    idea: 'A row, column or box still needs two digits, and both can only go in the same two cells. Those cells must have them, so their other notes can go.',
     sections: [
       {
         title: 'What it looks like',
@@ -137,7 +137,7 @@ const LESSON_TEXT: Record<string, LessonText> = {
     pi: 'Count copies, not digits. A 5 the unit needs twice counts as two, so a 5 and a 2 that fit only in the same three cells fill all three.',
   },
   NAKED_TRIPLE: {
-    summary: 'Three cells share three digits between them, so those digits leave the rest of their row, column or box.',
+    summary: 'Three cells only have the same two candidates, so the candidates are eliminated from the rest of their row, column or box.',
     idea: 'Three cells in the same row, column or box whose notes, put together, only use three digits. Between them they take those three, so no other cell there can.',
     sections: [
       {
@@ -150,7 +150,7 @@ const LESSON_TEXT: Record<string, LessonText> = {
   },
   HIDDEN_TRIPLE: {
     summary: 'Three digits fit only in the same three cells, so those cells lose their other notes.',
-    idea: 'A row, column or box still needs three digits, and they can only go in the same three cells. Those cells must hold them, so their other notes can go.',
+    idea: 'A row, column or box still needs three digits, and they can only go in the same three cells. Those cells must have them, so their other notes can go.',
     sections: [
       {
         title: 'What it looks like',
@@ -169,7 +169,7 @@ const LESSON_TEXT: Record<string, LessonText> = {
     pi: 'Count copies, not digits: a 1 or 5 needed twice counts as two, so three digits can fill four cells.',
   },
   X_WING: {
-    summary: 'A digit’s places in two rows line up in two columns, so it leaves the rest of those columns.',
+    summary: 'A digit candidates in two rows line up in two columns. That digit can be eliminated everywhere else in those rows and columns',
     idea: 'A digit has just two places left in each of two rows, and they line up in the same two columns: the corners of a rectangle. It goes on opposite corners, so either way each column gets its copy there.',
     sections: [
       {
@@ -187,7 +187,7 @@ const LESSON_TEXT: Record<string, LessonText> = {
     pi: 'Only for 2, 3, 4, 6 and 9. A 1 or 5 can go twice in a row, so the corners don’t settle it.',
   },
   W_WING: {
-    summary: 'Two matching two-note cells, linked through a digit with two places left, rule a digit out where both are seen.',
+    summary: 'Two matching two-candidate cells, linked through a digit with two places left, rule a digit out where both are seen.',
     idea: 'Two cells far apart can each only be, say, 2 or 9. A row, column or box links them: its only two places for a 2 each see one of them. One of the two cells has to be 9, so a cell that sees both can’t be.',
     sections: [
       {
