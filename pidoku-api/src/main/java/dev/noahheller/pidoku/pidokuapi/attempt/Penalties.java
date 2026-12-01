@@ -5,13 +5,13 @@ package dev.noahheller.pidoku.pidokuapi.attempt;
  * assisted one is just slower.
  *
  * <p>Two copies have to change with this class: {@code attempts.penalty_ms}, the generated column
- * that adds up a solve's penalties for the leaderboards to sort by (V12), and the frontend's
+ * that adds up a solve's penalties for the leaderboards to sort by (V12, V18), and the frontend's
  * {@code game/penalties.ts}, which shows them during play.
  */
 public final class Penalties {
 
     /** Mistakes cost this times their count squared. */
-    private static final long MISTAKE_UNIT_MS = 5_000;
+    private static final long MISTAKE_UNIT_MS = 12_000;
 
     /**
      * Per hint step, the first time it's revealed: where to look, what to look for, the answer. A
@@ -28,7 +28,8 @@ public final class Penalties {
     }
 
     /**
-     * The penalty for {@code count} wrong digits: 5 s x count², so 5 s, 20 s, 45 s… Each mistake
+     * The penalty for {@code count} wrong digits: 12 s x count², so 12 s, 48 s, 1:48, 3:12…
+     * (5 s x count² until 2026-12-01, V18). Each mistake
      * costs more than the last, so one slip is cheap but tapping digits until one fits isn't.
      */
     public static long mistakes(int count) {

@@ -83,10 +83,10 @@ class StatsControllerTest extends IntegrationTest {
             assertThat(json).extractingPath("$.difficulties[*].difficulty").isEqualTo(List.of("easy", "hard"));
             assertThat(json).extractingPath("$.difficulties[0]").isEqualTo(java.util.Map.of(
                     "difficulty", "easy", "solved", 3, "assisted", 0,
-                    // 300 s plus 20 s for two mistakes.
-                    "averageMs", 206667, "medianMs", 200000, "bestMs", 100000,
+                    // 300 s plus 48 s for two mistakes.
+                    "averageMs", 216000, "medianMs", 200000, "bestMs", 100000,
                     "cleanSolves", 2, "averageMistakes", 0.6666666666666666,
-                    "recentSolved", 3, "recentAverageMs", 206667));
+                    "recentSolved", 3, "recentAverageMs", 216000));
         });
     }
 

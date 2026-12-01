@@ -125,8 +125,8 @@ class HistoryControllerTest extends IntegrationTest {
             assertThat(json).extractingPath("$.entries[1].puzzle.dailyDate").isNull();
             assertThat(json).extractingPath("$.entries[1].puzzle.shareCode").isEqualTo(random.getShareCode());
             assertThat(json).extractingPath("$.entries[1].solve.elapsedMs").isEqualTo(300000);
-            // 5 s x 2 mistakes².
-            assertThat(json).extractingPath("$.entries[1].solve.penaltyMs").isEqualTo(20000);
+            // 12 s x 2 mistakes².
+            assertThat(json).extractingPath("$.entries[1].solve.penaltyMs").isEqualTo(48000);
             assertThat(json).extractingPath("$.entries[1].solve.mistakes").isEqualTo(2);
             assertThat(json).extractingPath("$.entries[1].solve.completedAt").isEqualTo("2026-11-01T12:00:00Z");
             assertThat(json).extractingPath("$.entries[*].others").isEqualTo(List.of(List.of(), List.of()));
@@ -199,10 +199,10 @@ class HistoryControllerTest extends IntegrationTest {
         solve("hidden", shared, 50, 0, 4);
 
         assertThat(history("alice", "bob")).hasStatusOk().bodyJson().satisfies(json -> {
-            // Ranked like the leaderboards: Alice's 250 s plus 5 s for her mistake is behind Dave's 200 s.
+            // Ranked like the leaderboards: Alice's 250 s plus 12 s for her mistake is behind Dave's 200 s.
             assertThat(json).extractingPath("$.entries[0].others[*].displayName").isEqualTo(List.of("Dave", "Alice"));
             assertThat(json).extractingPath("$.entries[0].others[*].you").isEqualTo(List.of(false, true));
-            assertThat(json).extractingPath("$.entries[0].others[1].penaltyMs").isEqualTo(5000);
+            assertThat(json).extractingPath("$.entries[0].others[1].penaltyMs").isEqualTo(12000);
             assertThat(json).extractingPath("$.entries[0].others[0].playerId").isEqualTo((int) idOf("dave"));
         });
         // On Alice's own profile, her friends who solved it, Bob included.

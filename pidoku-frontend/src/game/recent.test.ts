@@ -47,7 +47,7 @@ describe('localEntries', () => {
   it('adds the penalty for mistakes and hints on puzzles from the API only', () => {
     saveProgress('api', { values: [], notes: [], mistakes: 2, elapsedMs: 4_000, completed: false, hintPenaltyMs: 30_000, savedAt: 50 });
     saveProgress('local', { values: [], notes: [], mistakes: 2, elapsedMs: 4_000, completed: false, savedAt: 60 });
-    expect(localEntries([{ ...puzzle('api'), apiId: 7 }, puzzle('local')]).map((e) => e.penaltyMs)).toEqual([50_000, 0]);
+    expect(localEntries([{ ...puzzle('api'), apiId: 7 }, puzzle('local')]).map((e) => e.penaltyMs)).toEqual([78_000, 0]);
   });
 });
 
