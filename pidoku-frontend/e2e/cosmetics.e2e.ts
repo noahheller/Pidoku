@@ -56,7 +56,7 @@ test('a supporter picks a theme, ink and digits, and they stay after a reload', 
   await context.close();
 });
 
-test("a supporter's celebration plays on a solve, and the result still shows", async ({ browser, request }) => {
+test("a supporter's celebration plays on a solve, then the result shows", async ({ browser, request }) => {
   const { easy } = await dailies(request);
   const player = await newPlayer(browser);
   const { page, context } = player;
@@ -73,9 +73,10 @@ test("a supporter's celebration plays on a solve, and the result still shows", a
   await enter(page, last, easy.solution[last]);
 
   await expect(page.getByTestId('celebration')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Solved!' })).toBeVisible();
-  // It goes by itself, and never covers the board for clicks.
+  // The result waits for the celebration, which goes by itself.
+  await expect(page.getByRole('heading', { name: 'Solved!' })).toHaveCount(0);
   await expect(page.getByTestId('celebration')).toHaveCount(0, { timeout: 5_000 });
+  await expect(page.getByRole('heading', { name: 'Solved!' })).toBeVisible();
 
   await context.close();
 });

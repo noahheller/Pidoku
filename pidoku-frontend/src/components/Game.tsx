@@ -205,14 +205,16 @@ function PuzzleGame({ puzzle, replay = false, notice = null, timeToBeat = null, 
 
   /** Every move first counts the time up to it, so a solve's time ends at the last digit. */
   // A solve in this visit, by the player's own move (not a board synced from another device),
-  // plays their celebration once, if they picked one.
+  // plays their celebration once, if they picked one, and the result comes up once it's over.
+  // With reduced motion the celebration wouldn't show, so it's skipped rather than holding the
+  // result back behind nothing.
   const { active: cosmetics } = useCosmetics();
   const [playerActed, setPlayerActed] = useState(false);
   const [wasCompleted, setWasCompleted] = useState(completed);
   const [celebration, setCelebration] = useState<CelebrationId | null>(null);
   if (completed !== wasCompleted) {
     setWasCompleted(completed);
-    if (completed && playerActed && cosmetics.celebration !== 'none') setCelebration(cosmetics.celebration);
+    if (completed && playerActed && cosmetics.celebration !== 'none' && !prefersReducedMotion()) setCelebration(cosmetics.celebration);
   }
   const endCelebration = useCallback(() => setCelebration(null), []);
 
@@ -348,7 +350,7 @@ function PuzzleGame({ puzzle, replay = false, notice = null, timeToBeat = null, 
 
       {!ready && <StartScreen puzzle={puzzle} timeToBeat={timeToBeat} onStart={() => setReady(true)} />}
 
-      {completed && (
+      {completed && celebration === null && (
         <Result
           puzzle={puzzle}
           elapsedMs={elapsedMs}
@@ -388,6 +390,10 @@ function PuzzleGame({ puzzle, replay = false, notice = null, timeToBeat = null, 
       {ready && !completed && <Shortcuts />}
     </main>
   );
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 }
 
 /** A hint (or why there isn't one) for the board it was asked for. */

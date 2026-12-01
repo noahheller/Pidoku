@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType, useParams } from 'react-router';
 import { existingIdToken } from './api/auth';
 import { fetchByShareCode, fetchPlayer, fetchPuzzleLeaderboard } from './api/client';
 import { sendPendingCompletions } from './api/completions';
@@ -61,6 +61,7 @@ function App() {
   const navigate = useNavigate();
   useShareArrival();
   useSupporterCheck();
+  useScrollToTopOnNewPage();
 
   // Solves the API couldn't be told about at the time (see api/completions.ts), and analytics
   // events waiting to be sent: try again now, and whenever the connection comes back.
@@ -158,6 +159,21 @@ function TutorialPage() {
  * badge is still there (it isn't for another player signed in here, say). Nobody else is asked:
  * a supporter picks their looks on /me/look, which says so itself.
  */
+/**
+ * Opens each new page at the top. The router keeps the scroll position, so a link near the bottom
+ * of a long page (a combo card at the end of Practice) would otherwise open the next page scrolled
+ * down. Firefox showed it; Chromium happens to reset the scroll while the next page is loading, so
+ * the e2e tests (Chromium only) don't catch it. Back and forward (POP) are left alone, so going
+ * back returns to where you were.
+ */
+function useScrollToTopOnNewPage() {
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+  useEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0);
+  }, [pathname, navigationType]);
+}
+
 function useSupporterCheck() {
   useEffect(() => {
     if (!hasLockedChoice(currentCosmetics().chosen) || !hasAccount()) return;
