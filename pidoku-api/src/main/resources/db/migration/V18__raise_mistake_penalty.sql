@@ -5,7 +5,6 @@
 -- and every leaderboard ranks by the one rule. Nothing indexes or references the column. The previous
 -- API version still reads the column and only computes the mistake part itself for unfinished
 -- attempts, so it keeps working while this deploys (it shows 5 s x mistakes² until it's replaced).
--- V15 to V17 are taken on the practice-mode branch.
 ALTER TABLE attempts
     DROP COLUMN penalty_ms;
 

@@ -84,9 +84,9 @@ public final class ComboBoardFinder {
                 SolverSearchState after = Drill.state(rules, state.toArray(), Drill.notesOf(state));
                 next.move().applyTo(after);
                 Optional<NextMove> then = HumanPidokuSolver.nextMove(after);
-                if (then.isPresent() && then.get().strategy().placesDigits()) {
+                if (then.isPresent() && then.get().strategy().isSingle()) {
                     int singles = 0;
-                    for (StrategyEnum s : StrategyEnum.values()) if (s.placesDigits()) singles += s.getStrategy().findAll(after).size();
+                    for (StrategyEnum s : StrategyEnum.values()) if (s.isSingle()) singles += s.getStrategy().findAll(after).size();
                     out.add(new Found(profile.name, seed, givens.toString(), step, next.strategy(), then.get().strategy(),
                             next.strategy().getStrategy().findAll(state).size(), singles, SearchUtils.countEmpty(state),
                             Arrays.stream(Drill.notesOf(state)).map(Integer::bitCount).sum()));

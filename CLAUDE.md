@@ -78,7 +78,10 @@ property-tests every strategy against random solved boards. After changing expla
 `exportTutorial` and `exportLessons`: `TutorialExportTest` and `LessonExportTest` fail while
 `tutorial.json`, `lessons.json` or the supporters' `combos.json` (in `pidoku-api` resources, served by the API) is stale. A new technique also needs lesson boards in
 `LessonExport.BOARDS`, picked with `./gradlew :pidoku-engine:lessonBoards --args=150`; if an engine
-change moves a lesson board off its technique, `exportLessons` fails and names it.
+change moves a lesson board off its technique, `exportLessons` fails and names it. Practice mode
+also lists lessons in `pidoku-frontend/src/game/practice.ts` (`LESSON_TECHNIQUES`, and `PLACING` for
+one that places digits), `practice/lessonText.ts` and a badge drawing in `components/LessonBadge.tsx`;
+tests fail while any is missing.
 
 ### API (`dev.noahheller.pidoku.pidokuapi`)
 

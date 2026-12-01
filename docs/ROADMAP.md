@@ -1079,9 +1079,12 @@ are done before v1 is called done.
   already has its copy, so they can't both hold one: the third does. Easy tier, cost 5 (7.5 a step with
   the ×1.5 for placing a 1 or 5). It places a digit, so it's taken before any pair. Of 40 new Hard
   puzzles, 65% have it as their hardest step (before, 88% were Intersection Removal); Medium (singles
-  only) and Expert are unaffected. **Still to do before merging:** the migration that regenerates
-  future dailies (its V number must come after practice mode's V15/V16), and a lesson board for it in
-  `LessonExport.BOARDS` once practice mode is in.
+  only) and Expert are unaffected. `V19__regenerate_future_dailies_engine_1_3.sql` clears the
+  unserved dailies, and the generator job re-cuts practice drills for 1.3.0. In practice mode it's an
+  Easy lesson judged on the digits alone, like the singles, with its own hints (the unit needing both
+  copies, then the unit linking two of its spots) and a banana-split badge. It has no combo lesson: a
+  combo's second step is a single (`StrategyEnum.isSingle`), and twin split's own move is a placement.
+  The twin split moved several lesson and combo boards off their technique; they were re-picked.
   Found with the strategy experiment (`./gradlew :pidoku-engine:strategyExperiment`, report in
   `analysis/out/strategies.md`). Built but not registered yet: X-Chains (Skyscraper/Kite), XY-Wing,
   XY-Chain, AIC, Twin Squeeze, and counting fish (Swordfish, twin X-Wing). Links for 1 and 5 come

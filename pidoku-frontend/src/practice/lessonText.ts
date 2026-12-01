@@ -92,6 +92,29 @@ const LESSON_TEXT: Record<string, LessonText> = {
     ],
     pi: 'The unit has to need exactly two copies of the pair’s digits. Two cells with notes 1 5 aren’t a pair in a row that still needs both its 5s: they could be 5 and 5.',
   },
+  TWIN_SPLIT: {
+    summary: 'A unit needs both its 1s or 5s in three spots, but two of the spots can’t both take one, so the third does.',
+    idea: 'A row, column or box still missing both its 5s needs two of its spots for a 5. If two of those spots can only hold one 5 between them, the other 5 has to go in the spot that’s left.',
+    sections: [
+      {
+        title: 'What it looks like',
+        points: [
+          'A row, column or box missing both its 1s or both its 5s.',
+          'Only three cells in it can take that digit.',
+          'Two of the three share a box (or a row or column) that already has one copy, so it has room for just one more.',
+        ],
+      },
+      {
+        title: 'Why it works',
+        points: ['The unit needs two copies, from three spots.', 'The two spots that share a unit can hold only one of them.', 'So the third spot holds the other: write it in.'],
+      },
+      {
+        title: 'How to spot it',
+        points: ['Find a row, column or box with no 5 yet (or no 1).', 'Mark where a 5 could go. If there are three spots, check the boxes, rows and columns they share.'],
+      },
+    ],
+    pi: 'This one only exists in Pidoku. In Sudoku a unit never needs two of a digit, so the twin split can’t happen there.',
+  },
   INTERSECTION_REMOVAL: {
     summary: 'The only locations a digit can be placed all lie in one row or column, or the other way round.',
     idea: 'A box and a row (or column) overlap in three cells. When one of them can only put a digit in that overlap, the other gets its copy there too.',
