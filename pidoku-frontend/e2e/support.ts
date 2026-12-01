@@ -103,10 +103,21 @@ export async function timerSeconds(page: Page): Promise<number> {
 }
 
 /** Calls the API as a player, for setup that isn't what the test is about. */
-export async function api<T>(request: APIRequestContext, player: Pick<Player, 'token'>, method: 'GET' | 'POST' | 'PATCH', url: string, data?: unknown): Promise<T> {
+export async function api<T>(request: APIRequestContext, player: Pick<Player, 'token'>, method: 'GET' | 'POST' | 'PATCH' | 'PUT', url: string, data?: unknown): Promise<T> {
   const response = await request.fetch(url, { method, data, headers: { Authorization: `Bearer ${player.token}` } });
   expect(response.ok(), `${method} ${url}: ${response.status()} ${await response.text()}`).toBe(true);
   return (response.status() === 204 ? undefined : await response.json()) as T;
+}
+
+/**
+ * Makes a player a supporter the way a real tip does: a code from /me/support, then Ko-fi's webhook with
+ * that code in the message. The token is the API test profile's (src/test/resources/config).
+ */
+export async function makeSupporter(request: APIRequestContext, player: Pick<Player, 'token'>): Promise<void> {
+  const { code } = await api<{ code: string }>(request, player, 'POST', '/api/players/me/supporter-code');
+  const payment = { verification_token: 'test-kofi-token', kofi_transaction_id: `e2e-${randomUUID()}`, message: code, type: 'Donation', is_public: false };
+  const response = await request.post('/api/kofi/webhook', { form: { data: JSON.stringify(payment) } });
+  expect(response.ok(), `webhook: ${response.status()}`).toBe(true);
 }
 
 /** Solves a puzzle through the API: start, then complete with the solution. */

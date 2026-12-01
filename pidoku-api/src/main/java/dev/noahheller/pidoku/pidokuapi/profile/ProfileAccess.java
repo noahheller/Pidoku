@@ -23,10 +23,11 @@ class ProfileAccess {
     /**
      * A player whose profile the viewer may see, and how the viewer relates to them.
      *
-     * @param friendsSince when the viewer and this player became friends; null if they aren't
+     * @param friendsSince   when the viewer and this player became friends; null if they aren't
+     * @param supporterSince when they first supported Pidoku on Ko-fi, if they still have the badge
      */
     record Target(long id, String displayName, boolean you, ProfileVisibility visibility,
-                  ProfileVisibility historyVisibility, Instant friendsSince) {
+                  ProfileVisibility historyVisibility, Instant friendsSince, Instant supporterSince) {
 
         /**
          * Whether the viewer may see their puzzle history too. It's on the profile, which the viewer
@@ -49,10 +50,14 @@ class ProfileAccess {
         if (!you && !viewerUsesGoogle) {
             throw new GoogleSignInRequiredException();
         }
-        record Row(String displayName, String profileVisibility, String historyVisibility, Instant friendsSince) {
+        record Row(String displayName, String profileVisibility, String historyVisibility, Instant friendsSince,
+                   Instant supporterSince) {
         }
+        // The badge as the leaderboards show it: from the first tip until any end date.
         Row row = jdbc.sql("""
-                        SELECT p.display_name, p.profile_visibility, p.history_visibility, f.created_at AS friends_since
+                        SELECT p.display_name, p.profile_visibility, p.history_visibility, f.created_at AS friends_since,
+                               CASE WHEN p.supporter_until IS NULL OR p.supporter_until > now()
+                                    THEN p.supporter_since END AS supporter_since
                         FROM players p
                         LEFT JOIN friendships f ON f.player_id = :viewerId AND f.friend_id = p.id
                         WHERE p.id = :playerId
@@ -67,6 +72,6 @@ class ProfileAccess {
             throw new ProfileNotFoundException(playerId);
         }
         return new Target(playerId, row.displayName(), you, visibility,
-                ProfileVisibility.fromId(row.historyVisibility()), row.friendsSince());
+                ProfileVisibility.fromId(row.historyVisibility()), row.friendsSince(), row.supporterSince());
     }
 }

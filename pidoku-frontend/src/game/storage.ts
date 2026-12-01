@@ -17,6 +17,7 @@ const STATS_SOURCE_KEY = 'pidoku:stats-source';
 const STATS_ASSISTED_KEY = 'pidoku:stats-assisted';
 const HAS_ACCOUNT_KEY = 'pidoku:has-account';
 const TUTORIAL_SEEN_KEY = 'pidoku:tutorial-seen';
+const PRACTICE_INTRO_SEEN_KEY = 'pidoku:practice-intro-seen';
 const COSMETICS_KEY = 'pidoku:cosmetics';
 const SUPPORTER_KEY = 'pidoku:supporter';
 
@@ -169,6 +170,15 @@ export function isTutorialSeen(): boolean {
 
 export function markTutorialSeen(): void {
   write(TUTORIAL_SEEN_KEY, true);
+}
+
+/** Whether this browser has been through practice's "Reading the board", so it stops being pushed. */
+export function isPracticeIntroSeen(): boolean {
+  return read<boolean>(PRACTICE_INTRO_SEEN_KEY) === true;
+}
+
+export function markPracticeIntroSeen(): void {
+  write(PRACTICE_INTRO_SEEN_KEY, true);
 }
 
 /** Whether the player chose not to pick a display name when asked. */

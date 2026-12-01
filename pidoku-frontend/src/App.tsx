@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
 import { existingIdToken } from './api/auth';
 import { fetchByShareCode, fetchPlayer, fetchPuzzleLeaderboard } from './api/client';
@@ -15,7 +15,7 @@ import { AddFriendPage, FriendsPage } from './components/FriendsPage';
 import { LookAndFeelPage } from './components/LookAndFeel';
 import { PuzzlePicker, type PlayOptions } from './components/PuzzlePicker';
 import { StatsPage } from './components/StatsPage';
-import { Failed } from './components/SubPage';
+import { Failed, Loading } from './components/SubPage';
 import { SupportPage } from './components/Support';
 import { Tutorial } from './components/Tutorial';
 import { YouPage } from './components/YouPage';
@@ -46,6 +46,11 @@ const firstVisit = !hasAccount();
  * - `/f/{friendCode}`: a friend's invite link.
  * - `/privacy`: what Pidoku keeps about players, and how to delete it.
  * - `/tutorial`: how to play, a short guided puzzle.
+ * - `/practice`: practice mode, the techniques with a lesson each and the player's progress.
+ * - `/practice/intro`: "Reading the board", what the notes and highlights mean and how to answer.
+ * - `/practice/{strategy}`: a technique's lesson (e.g. `/practice/NAKED_PAIR`), free and offline.
+ * - `/practice/{strategy}/drill`: drills of the technique from the API (a few a day, unlimited for supporters).
+ * - `/practice/combos/{strategy}`: a combo lesson, the technique then the single it leaves (supporters, from the API).
  *
  * Any of them opened with `?ref=share` (share links carry it) records a share-link visit.
  *
@@ -108,8 +113,36 @@ function App() {
       <Route path="/f/:code" element={<AddFriendPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/tutorial" element={<TutorialPage />} />
+      <Route path="/practice" element={<Lazy><PracticePage /></Lazy>} />
+      <Route path="/practice/intro" element={<Lazy><PracticeIntroPage /></Lazy>} />
+      <Route path="/practice/combos/:strategy" element={<Lazy><ComboPage /></Lazy>} />
+      <Route path="/practice/:strategy" element={<Lazy><LessonPage /></Lazy>} />
+      <Route path="/practice/:strategy/drill" element={<Lazy><DrillPage /></Lazy>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+  );
+}
+
+// Practice, with its bundled lessons, loads the first time it's opened rather than with the home screen.
+const practice = () => import('./components/Practice');
+const PracticePage = lazy(() => practice().then((m) => ({ default: m.PracticePage })));
+const LessonPage = lazy(() => practice().then((m) => ({ default: m.LessonPage })));
+const DrillPage = lazy(() => practice().then((m) => ({ default: m.DrillPage })));
+const PracticeIntroPage = lazy(() => practice().then((m) => ({ default: m.PracticeIntroPage })));
+const ComboPage = lazy(() => practice().then((m) => ({ default: m.ComboPage })));
+
+/** A page loaded on demand, with a spinner until it's there. */
+function Lazy({ children }: { children: ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <main className="mx-auto max-w-xl px-4 pt-4">
+          <Loading />
+        </main>
+      }
+    >
+      {children}
+    </Suspense>
   );
 }
 

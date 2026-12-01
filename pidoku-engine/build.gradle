@@ -43,6 +43,17 @@ tasks.register('exportTutorial', JavaExec) {
     args rootProject.file('pidoku-frontend/src/tutorial/tutorial.json').absolutePath
 }
 
+// Writes the frontend's practice lessons (boards, notes, every move of the technique and its
+// explanation). LessonExportTest fails while the committed file is out of date.
+tasks.register('exportLessons', JavaExec) {
+    group = 'pidoku'
+    description = 'Writes the practice lessons (pidoku-frontend) and the supporters\' combo lessons (pidoku-api) from the engine.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.noahheller.pidokuengine.explain.LessonExport'
+    args rootProject.file('pidoku-frontend/src/practice/lessons.json').absolutePath,
+            rootProject.file('pidoku-api/src/main/resources/practice/combos.json').absolutePath
+}
+
 // Rewrites the golden files GoldenTest compares the engine against. Only run it when a change is
 // meant to alter generation, scoring, strategies or explanations.
 tasks.register('updateGolden', JavaExec) {
@@ -73,6 +84,24 @@ tasks.register('strategyExperiment', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'dev.noahheller.pidokuengine.research.StrategyExperiment'
     workingDir = rootProject.projectDir
+}
+
+// Finds boards for the combo lessons (LessonExport.COMBOS). Not part of build or CI.
+// ./gradlew :pidoku-engine:comboBoards --args=150   (seeds per profile, default 10)
+tasks.register('comboBoards', JavaExec) {
+    group = 'pidoku'
+    description = 'Finds boards for the combo lessons.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.noahheller.pidokuengine.practice.ComboBoardFinder'
+}
+
+// Finds boards for the practice lessons and counts drills per technique. Not part of build or CI.
+// ./gradlew :pidoku-engine:lessonBoards --args=20   (seeds per profile, default 10)
+tasks.register('lessonBoards', JavaExec) {
+    group = 'pidoku'
+    description = 'Finds boards for LessonExport and counts drills per technique and difficulty.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.noahheller.pidokuengine.practice.LessonBoardFinder'
 }
 
 // Times generation, for before/after comparisons. Not part of build or CI.

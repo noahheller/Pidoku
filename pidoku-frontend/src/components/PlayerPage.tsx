@@ -1,4 +1,4 @@
-import { ChevronRight, CloudOff, Flame, History as HistoryIcon, Lock, Swords, Target, Trophy, UserPlus } from 'lucide-react';
+import { ChevronRight, CloudOff, Coffee, Flame, History as HistoryIcon, Lock, Swords, Target, Trophy, UserPlus, Workflow } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError, DAILY_DIFFICULTIES, fetchHistory, fetchProfile, type HistoryEntry, type PlayerProfile } from '../api/client';
@@ -7,10 +7,14 @@ import { dailyLabel } from '../game/daily';
 import { formatDate, formatPenalty, formatTime } from '../game/format';
 import { challengeFrom, historyShownTo, versus, type HistoryOwner } from '../game/history';
 import { formatGap } from '../game/leaderboardStats';
+import { LESSON_TECHNIQUES } from '../game/practice';
 import type { PuzzleDef } from '../game/puzzleFile';
 import { clearPlayerCaches } from '../game/storage';
+import { strategyName } from '../game/strategies';
+import { comboTitle } from '../practice/lessonText';
 import { reloadCosmetics } from './cosmetics';
 import { GoogleButton } from './GoogleButton';
+import { LessonBadge } from './LessonBadge';
 import { Switch } from './Leaderboard';
 import type { PlayOptions } from './PuzzlePicker';
 import { BackLink, LoadStatus } from './SubPage';
@@ -108,7 +112,10 @@ function Profile({ profile, onPlay }: { profile: PlayerProfile; onPlay: OnPlay }
   return (
     <>
       <header className="grid gap-1">
-        <h1 className={`text-3xl font-bold ${profile.displayName ? '' : 'italic'}`}>{name}</h1>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className={`text-3xl font-bold ${profile.displayName ? '' : 'italic'}`}>{name}</h1>
+          {profile.supporterSince && <SupporterPill since={profile.supporterSince} />}
+        </div>
         <Subtitle profile={profile} />
       </header>
 
@@ -136,6 +143,8 @@ function Profile({ profile, onPlay }: { profile: PlayerProfile; onPlay: OnPlay }
           </div>
         </section>
       )}
+
+      <LessonBadges profile={profile} />
 
       <section className="card border border-base-300 bg-base-100 shadow-sm" aria-labelledby="recent-title">
         <div className="card-body gap-3 p-4 sm:p-5">
@@ -173,6 +182,93 @@ function Profile({ profile, onPlay }: { profile: PlayerProfile; onPlay: OnPlay }
 
       <History profile={profile} onPlay={onPlay} />
     </>
+  );
+}
+
+/** By the name of a player who supports Pidoku on Ko-fi. */
+function SupporterPill({ since }: { since: string }) {
+  const month = new Date(since).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  return (
+    <span className="badge badge-soft badge-secondary gap-1" title={`Has supported Pidoku on Ko-fi since ${month}`}>
+      <Coffee className="size-3.5" aria-hidden="true" /> Supporter
+    </span>
+  );
+}
+
+/**
+ * A badge for each practice lesson finished, out of all of them (see LessonBadge).
+ * On your own profile the ones still to earn link to their lesson; on someone else's the card only
+ * shows once they've earned one.
+ */
+function LessonBadges({ profile }: { profile: PlayerProfile }) {
+  const done = new Map(profile.lessons.map((l) => [l.strategy, l.completedAt]));
+  const earned = LESSON_TECHNIQUES.filter((t) => done.has(t.strategy)).length;
+  if (earned === 0 && profile.combos.length === 0 && !profile.you) return null;
+  return (
+    <section className="card border border-base-300 bg-base-100 shadow-sm" aria-labelledby="lessons-title">
+      <div className="card-body gap-3 p-4 sm:p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="lessons-title" className="font-semibold">
+            Lessons
+          </h2>
+          <span className="text-sm text-base-content/60 tabular-nums">
+            {earned} of {LESSON_TECHNIQUES.length}
+          </span>
+        </div>
+        {earned === 0 && (
+          <p className="text-sm text-base-content/60">
+            Finish a lesson in{' '}
+            <Link to="/practice" className="link link-primary">
+              Practice
+            </Link>{' '}
+            to earn its badge.
+          </p>
+        )}
+        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5" aria-label="Lesson badges">
+          {LESSON_TECHNIQUES.map(({ strategy, tier }) => {
+            const name = strategyName(strategy) ?? strategy;
+            const at = done.get(strategy);
+            const badge = (
+              <>
+                <LessonBadge strategy={strategy} tier={tier} earned={at !== undefined} className="size-14" />
+                <span className={`text-center text-xs leading-tight ${at ? 'font-medium' : 'text-base-content/50'}`}>{name}</span>
+              </>
+            );
+            const label = at ? `${name}: lesson finished ${new Date(at).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}` : `${name}: not yet`;
+            return (
+              <li key={strategy} aria-label={label} title={label}>
+                {!at && profile.you ? (
+                  <Link to={`/practice/${strategy}`} className="grid justify-items-center gap-1 rounded-box p-1.5 hover:bg-base-200">
+                    {badge}
+                  </Link>
+                ) : (
+                  <span className="grid justify-items-center gap-1 p-1.5">{badge}</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {profile.combos.length > 0 && (
+          <>
+            <h3 className="text-sm font-semibold">Combos</h3>
+            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5" aria-label="Combo badges">
+              {profile.combos.map(({ strategy, completedAt }) => {
+                const name = strategyName(strategy) ?? strategy;
+                const label = `${comboTitle(name)}: combo finished ${new Date(completedAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}`;
+                return (
+                  <li key={strategy} aria-label={label} title={label} className="grid justify-items-center gap-1 p-1.5">
+                    <span className="grid size-10 place-items-center rounded-full bg-secondary/15 text-secondary">
+                      <Workflow className="size-5" aria-hidden="true" />
+                    </span>
+                    <span className="text-center text-xs leading-tight font-medium">{comboTitle(name)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+      </div>
+    </section>
   );
 }
 

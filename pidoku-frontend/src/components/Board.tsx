@@ -15,6 +15,8 @@ export interface BoardHighlight {
   blockers: number[];
   /** The cell to fill in, if any: ringed and shaded. */
   target: number | null;
+  /** Cells a move takes candidates out of (practice drills): ringed with a dashed line. */
+  cleared?: number[];
 }
 
 type Mark = 'target' | 'pattern' | 'area' | null;
@@ -44,6 +46,7 @@ export function Board({ state, onSelect, highlight = null, wave = false, overlay
     return byCell;
   }, [highlight]);
   const blockers = useMemo(() => new Set(highlight?.blockers ?? []), [highlight]);
+  const cleared = useMemo(() => new Set(highlight?.cleared ?? []), [highlight]);
   const selectedValue = selected === null ? EMPTY : values[selected];
 
   return (
@@ -85,6 +88,7 @@ export function Board({ state, onSelect, highlight = null, wave = false, overlay
             clash={clash}
             mark={marks.get(i) ?? null}
             blocker={blockers.has(i)}
+            cleared={cleared.has(i)}
             boxRight={(col + 1) % rules.boxDim === 0 && col !== rules.size - 1}
             boxBottom={(row + 1) % rules.boxDim === 0 && row !== rules.size - 1}
             lastCol={col === rules.size - 1}
@@ -115,6 +119,8 @@ interface CellProps {
   /** Pointed at by a highlight (see BoardHighlight). */
   mark: Mark;
   blocker: boolean;
+  /** A move takes candidates out of it. */
+  cleared: boolean;
   boxRight: boolean;
   boxBottom: boolean;
   lastCol: boolean;
@@ -128,7 +134,7 @@ interface CellProps {
 const NOTE_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 const Cell = memo(function Cell(props: CellProps) {
-  const { index, value, notes, given, selected, peer, sameDigit, highlightNote, error, clash, mark, blocker, boxRight, boxBottom, lastCol, lastRow, waveDelay, label, onSelect } = props;
+  const { index, value, notes, given, selected, peer, sameDigit, highlightNote, error, clash, mark, blocker, cleared, boxRight, boxBottom, lastCol, lastRow, waveDelay, label, onSelect } = props;
   // Each property is picked in one place so no two utilities fight over it.
   const background = selected
     ? 'bg-(color:--hl)/35'
@@ -151,7 +157,9 @@ const Cell = memo(function Cell(props: CellProps) {
       ? 'outline-3 -outline-offset-3 outline-warning motion-safe:animate-pulse'
       : blocker
         ? 'outline-2 -outline-offset-4 outline-info rounded-full'
-        : clash && 'outline-2 -outline-offset-3 outline-error/60';
+        : cleared
+          ? 'outline-2 -outline-offset-3 outline-dashed outline-warning'
+          : clash && 'outline-2 -outline-offset-3 outline-error/60';
   // The player's own digits are in their ink: the theme's pen colour unless they picked another (--ink).
   const color = error ? 'text-error' : given ? 'text-base-content' : 'text-[color:var(--ink,var(--color-primary))]';
   const right = lastCol ? 'border-r-0' : boxRight ? 'border-r-2 border-r-base-content' : 'border-r border-r-base-300';
@@ -177,7 +185,8 @@ const Cell = memo(function Cell(props: CellProps) {
 
   const description =
     (value !== EMPTY ? `${value}${given ? ', given' : ''}${error ? ', incorrect' : ''}${clash ? ', clashes with a wrong digit' : ''}` : 'empty') +
-    (mark === 'target' ? ', highlighted: fill this cell' : mark === 'pattern' ? ', highlighted' : blocker ? ', highlighted: rules the digit out' : '');
+    (mark === 'target' ? ', highlighted: fill this cell' : mark === 'pattern' ? ', highlighted' : blocker ? ', highlighted: rules the digit out' : '') +
+    (cleared ? ', candidates removed here' : '');
 
   return (
     <button

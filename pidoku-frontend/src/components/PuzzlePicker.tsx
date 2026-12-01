@@ -1,4 +1,4 @@
-import { CircleAlert, Flame, GraduationCap, Puzzle, RotateCw, Shuffle, Timer, Trophy, UserRound, Users } from 'lucide-react';
+import { CircleAlert, Dumbbell, Flame, GraduationCap, Puzzle, RotateCw, Shuffle, Timer, Trophy, UserRound, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { DIFFICULTIES, errorMessage, fetchDailySummary, fetchRecent, fetchStreak, localDate, type DailyStats, type Difficulty } from '../api/client';
@@ -46,6 +46,9 @@ export function PuzzlePicker({ bundled, recent, onPlay }: PuzzlePickerProps) {
           <nav className="flex flex-wrap justify-end gap-2" aria-label="Pidoku">
             <Link to="/tutorial" className="btn btn-plain btn-sm">
               <GraduationCap className="size-4" aria-hidden="true" /> How to play
+            </Link>
+            <Link to="/practice" className="btn btn-plain btn-sm">
+              <Dumbbell className="size-4" aria-hidden="true" /> Practice
             </Link>
             <Link to="/friends" className="btn btn-plain btn-sm">
               <Users className="size-4" aria-hidden="true" /> Friends

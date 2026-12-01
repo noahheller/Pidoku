@@ -2,6 +2,7 @@ package dev.noahheller.pidoku.pidokuapi.e2e;
 
 import dev.noahheller.pidoku.pidokuapi.generation.DailyPuzzleScheduler;
 import dev.noahheller.pidoku.pidokuapi.generation.PuzzleGenerator;
+import dev.noahheller.pidoku.pidokuapi.practice.DrillRefiller;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleService;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleSource;
@@ -32,6 +33,7 @@ import java.util.Map;
  *     play.</li>
  *     <li>A few easy puzzles in the random pool, for tests of puzzles that aren't dailies (challenge
  *     links). Easy only, since harder ones take longer to generate.</li>
+ *     <li>Practice drills cut from those pool puzzles: easy ones give hidden singles.</li>
  * </ul>
  */
 @Slf4j
@@ -73,7 +75,7 @@ public class E2eConfiguration {
     }
 
     @Bean
-    SmartInitializingSingleton e2ePool(PuzzleGenerator generator, PuzzleService puzzleService) {
+    SmartInitializingSingleton e2ePool(PuzzleGenerator generator, PuzzleService puzzleService, DrillRefiller drillRefiller) {
         return () -> {
             int stored = 0;
             for (long seed = 1; stored < POOL_PUZZLES && seed <= POOL_PUZZLES * 3L; seed++) {
@@ -83,7 +85,7 @@ public class E2eConfiguration {
                     stored++;
                 }
             }
-            log.info("e2e: stored {} easy pool puzzles", stored);
+            log.info("e2e: stored {} easy pool puzzles and {} drills", stored, drillRefiller.refill());
         };
     }
 }
