@@ -165,7 +165,7 @@ test("a profile shows the lessons someone has finished as badges, and whether th
   await expect(alice.page.getByRole('heading', { level: 1, name: 'Badge Bob' })).toBeVisible();
   await expect(alice.page.getByText('Supporter', { exact: true })).toBeVisible();
   const badges = alice.page.getByRole('region', { name: 'Lessons' });
-  await expect(badges).toContainText('2 of 10');
+  await expect(badges).toContainText('2 of 11');
   await expect(badges.getByRole('listitem', { name: /^Hidden single \(box\): lesson finished/ })).toBeVisible();
   await expect(badges.getByRole('listitem', { name: 'Naked pair: not yet' })).toBeVisible();
   // Someone else's badges still to earn aren't links.
@@ -175,7 +175,7 @@ test("a profile shows the lessons someone has finished as badges, and whether th
   const { id: aliceId } = await api<{ id: number }>(request, alice, 'GET', '/api/players/me');
   await alice.page.goto(`/players/${aliceId}`);
   const own = alice.page.getByRole('region', { name: 'Lessons' });
-  await expect(own).toContainText('0 of 10');
+  await expect(own).toContainText('0 of 11');
   await expect(alice.page.getByText('Supporter', { exact: true })).toHaveCount(0);
   await own.getByRole('listitem', { name: 'Naked pair: not yet' }).getByRole('link').click();
   await expect(alice.page).toHaveURL(/\/practice\/NAKED_PAIR$/);

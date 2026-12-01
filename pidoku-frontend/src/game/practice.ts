@@ -28,6 +28,7 @@ export const LESSON_TECHNIQUES: readonly { strategy: string; tier: string }[] = 
   { strategy: 'HIDDEN_SINGLE_LINE', tier: 'BEGINNER' },
   { strategy: 'NAKED_SINGLE', tier: 'BEGINNER' },
   { strategy: 'NAKED_PAIR', tier: 'EASY' },
+  { strategy: 'TWIN_SPLIT', tier: 'EASY' },
   { strategy: 'INTERSECTION_REMOVAL', tier: 'EASY' },
   { strategy: 'HIDDEN_PAIR', tier: 'EASY' },
   { strategy: 'NAKED_TRIPLE', tier: 'MEDIUM' },
@@ -36,8 +37,8 @@ export const LESSON_TECHNIQUES: readonly { strategy: string; tier: string }[] = 
   { strategy: 'W_WING', tier: 'EXPERT' },
 ];
 
-/** The techniques whose move places a digit (the singles); the rest remove candidates. Mirrors StrategyEnum.placesDigits. */
-const PLACING = new Set(['HIDDEN_SINGLE_BOX', 'HIDDEN_SINGLE_LINE', 'NAKED_SINGLE']);
+/** The techniques whose move places a digit (the singles and the twin split); the rest remove candidates. Mirrors StrategyEnum.placesDigits. */
+const PLACING = new Set(['HIDDEN_SINGLE_BOX', 'HIDDEN_SINGLE_LINE', 'NAKED_SINGLE', 'TWIN_SPLIT']);
 
 export function placesDigits(strategy: string): boolean {
   return PLACING.has(strategy);
@@ -161,6 +162,8 @@ export interface PracticeHint {
  * Hint `level` (1 or 2) towards `move`, a step short of giving it away (that's Show me):
  * - Hidden singles: 1 the row, column or box; 2 the digit, with the filled cells that rule it out.
  * - Naked single: 1 the cell's box; 2 the cell itself.
+ * - Twin split: 1 the row, column or box that needs both copies; 2 the digit, the unit that links
+ *   two of its spots and the copy already in it, leaving the player to work out the third spot.
  * - Everything else (the area is already shaded): 1 the pattern's cells; 2 the cells that lose
  *   candidates, leaving the player to work out which digit.
  */
@@ -175,6 +178,17 @@ export function practiceHint(strategy: string, move: ExplainedMove, level: numbe
     return {
       text: 'This cell has only one digit left. Check its row, column and box.',
       highlight: { area, pattern: move.cell === null ? [] : [move.cell], blockers: [], target: null },
+    };
+  }
+  if (strategy === 'TWIN_SPLIT') {
+    // units: the one needing both copies, then the ones linking two of its spots.
+    const [main, ...links] = move.units;
+    if (level === 1) return { text: whereToLook([main]), highlight: { area: cellsOfUnits(rules, [main]), ...plain } };
+    const d = move.digit;
+    const link = links.length === 1 ? `the same ${links[0].type}` : 'a row, column or box';
+    return {
+      text: `This ${main.type} still needs both its ${d}s. Two of its spots for a ${d} are in ${link} as a circled ${d}, so only one of them can take it. Where does the other go?`,
+      highlight: { area, pattern: [], blockers: move.blockers, target: null },
     };
   }
   if (placesDigits(strategy)) {

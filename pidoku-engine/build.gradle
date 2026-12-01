@@ -4,7 +4,7 @@ plugins {
 
 // Engine version, stamped on every generated puzzle. Bump it whenever generation or scoring changes,
 // so stored puzzles can be traced back to the engine that made them.
-version = '1.2.0'
+version = '1.3.0'
 
 java {
     toolchain {
@@ -62,6 +62,28 @@ tasks.register('updateGolden', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'dev.noahheller.pidokuengine.golden.GoldenExport'
     workingDir = projectDir
+}
+
+// Difficulty analysis of prod data exported by analysis/export.sql (which the developer runs).
+// Not part of build or CI. Writes analysis/out/summary.md and CSVs.
+// ./gradlew :pidoku-engine:analyzePuzzles   (or --args="<data dir> <out dir>", relative to the repo root)
+tasks.register('analyzePuzzles', JavaExec) {
+    group = 'pidoku'
+    description = 'Analyses exported puzzles and attempts: solve times against the score, stuck points, generator output.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.noahheller.pidokuengine.calibration.PuzzleAnalysis'
+    workingDir = rootProject.projectDir
+}
+
+// Tries the candidate strategies (not registered in StrategyEnum) on puzzles today's solver stalls on.
+// Not part of build or CI. Writes analysis/out/strategies.md and strategy-examples.txt.
+// ./gradlew :pidoku-engine:strategyExperiment   (or --args="<seeds> <data dir> <out dir>", default 1000)
+tasks.register('strategyExperiment', JavaExec) {
+    group = 'pidoku'
+    description = 'Solves puzzles the registered strategies stall on with the candidate strategies.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.noahheller.pidokuengine.research.StrategyExperiment'
+    workingDir = rootProject.projectDir
 }
 
 // Finds boards for the combo lessons (LessonExport.COMBOS). Not part of build or CI.

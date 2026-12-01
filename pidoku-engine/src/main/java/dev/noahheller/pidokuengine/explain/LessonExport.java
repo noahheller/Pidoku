@@ -82,10 +82,16 @@ public final class LessonExport {
                 new Board("100630005000005030001400000000310940005010020040000100000003600105000000506002004", 42), // Fiendish seed 138, 15 empty, 35 notes, 1 move(s)
                 new Board("000104600000300000950000204000203005001000100500006000003051002520000906000050400", 38), // Fiendish seed 121, 19 empty, 40 notes, 1 move(s)
                 new Board("005000500000290000100000560100050000900142300001500010005060010000304000500009050", 38), // Fiendish seed 36, 19 empty, 45 notes, 1 move(s)
-                new Board("030005004050900100405001005310610000100040010500000450005100000002031010500000020", 36) // Hard seed 45, 20 empty, 47 notes, 1 move(s)
+                new Board("030005004050900100405001005310610000100040010500000450005100000002031010500000020", 33) // Hard seed 45, 20 empty, 47 notes, 1 move(s)
+        ));
+        BOARDS.put(StrategyEnum.TWIN_SPLIT, List.of(
+                new Board("000006511005300000011005000050000130000539000002010009009000051051000340400002050", 20), // Hard seed 28, 33 empty, 95 notes, 1 move(s)
+                new Board("101000506000500352000300000401000900050020000605410000300502090000004050002000001", 24), // Hard seed 6, 31 empty, 85 notes, 1 move(s)
+                new Board("023101600005300000050690030000040950000900003509000060600050092500500300050000001", 17), // Hard seed 14, 36 empty, 95 notes, 1 move(s)
+                new Board("040009010000006591002000043009000050005164000360091000600500005001000001090001034", 13) // Hard seed 11, 39 empty, 105 notes, 1 move(s)
         ));
         BOARDS.put(StrategyEnum.INTERSECTION_REMOVAL, List.of(
-                new Board("400009305020050060000040002001010000500160005003005900001000000500000006000056023", 43), // Fiendish seed 1, 15 empty, 33 notes, 1 move(s)
+                new Board("400009305020050060000040002001010000500160005003005900001000000500000006000056023", 41), // Fiendish seed 1, 15 empty, 33 notes, 1 move(s)
                 new Board("000000056011005340400000000020100005300640000000900060003005009000020110500001200", 39), // Fiendish seed 79, 18 empty, 40 notes, 1 move(s)
                 new Board("000500101000906200020000603050000500000309004005001010000003000061010000401510000", 39), // Fiendish seed 35, 21 empty, 49 notes, 1 move(s)
                 new Board("100010002001000500050010050100036000000005400003900060009050100600000003050004590", 32) // Fiendish seed 20, 25 empty, 55 notes, 1 move(s)
@@ -98,27 +104,27 @@ public final class LessonExport {
         ));
         BOARDS.put(StrategyEnum.NAKED_TRIPLE, List.of(
                 new Board("100000020009000000055000094000500042045030000100210006000500001050000500000015260", 32), // Fiendish seed 70, 30 empty, 68 notes, 1 move(s)
-                new Board("061000109001000120000000003000000410050000200002100001090030000504050000520150090", 34), // Fiendish seed 97, 27 empty, 68 notes, 1 move(s)
-                new Board("000020150010030000004000900090400000031162004001100500040900056102000000000006000", 29), // Fiendish seed 50, 28 empty, 69 notes, 1 move(s)
-                new Board("000100001011060405000005010504000030523050004100500002000002000100050006065490025", 20) // Expert seed 93, 35 empty, 87 notes, 1 move(s)
+                new Board("061000109001000120000000003000000410050000200002100001090030000504050000520150090", 30), // Fiendish seed 97, 27 empty, 68 notes, 1 move(s)
+                new Board("000020150010030000004000900090400000031162004001100500040900056102000000000006000", 30), // Fiendish seed 50, 27 empty, 66 notes, 1 move(s)
+                new Board("000100001011060405000005010504000030523050004100500002000002000100050006065490025", 19) // Expert seed 93, 35 empty, 87 notes, 1 move(s)
         ));
         BOARDS.put(StrategyEnum.HIDDEN_TRIPLE, List.of(
                 new Board("000010000014300050505000200000290005003006000006040159000102100055000004100009000", 30), // Expert seed 118, 31 empty, 67 notes, 1 move(s)
-                new Board("049630005500200040600010300500012010900050054000000010005520031000000000053509000", 23), // Expert seed 18, 32 empty, 73 notes, 1 move(s)
-                new Board("000000000013010000010500043600105000009020000050004650031900000000405050500106900", 23), // Expert seed 30, 35 empty, 85 notes, 1 move(s)
+                new Board("000460000020093005041000601090000010006050500005001400005900020000530000000600300", 28), // Fiendish seed 12, 32 empty, 79 notes, 1 move(s)
+                new Board("000000000013010000010500043600105000009020000050004650031900000000405050500106900", 25), // Expert seed 30, 34 empty, 82 notes, 1 move(s)
                 new Board("006105000000004000110059005100500000032000409001000001003100050401020600000055200", 24) // Expert seed 101, 34 empty, 87 notes, 1 move(s)
         ));
         BOARDS.put(StrategyEnum.X_WING, List.of(
                 new Board("001000910000602000000003010340000000006300120009004100050450000900050500050200400", 40), // Fiendish seed 92, 16 empty, 36 notes, 1 move(s)
                 new Board("010003000235405010000501400029001000300060001004000250100100560055006000000150030", 32), // Expert seed 54, 21 empty, 47 notes, 1 move(s)
-                new Board("090040052000000000000160103036000100000005005000020010001416000000010500450290000", 40), // Fiendish seed 18, 22 empty, 47 notes, 1 move(s)
+                new Board("090040052000000000000160103036000100000005005000020010001416000000010500450290000", 35), // Fiendish seed 18, 22 empty, 47 notes, 1 move(s)
                 new Board("000039040050540301060500500903600200000100010006000001000005000020005500000060004", 34) // Fiendish seed 125, 22 empty, 47 notes, 1 move(s)
         ));
         BOARDS.put(StrategyEnum.W_WING, List.of(
                 new Board("090400003600030020055060000005000091009015051000000000040002000001095200010000006", 43), // Fiendish seed 129, 15 empty, 30 notes, 1 move(s)
                 new Board("400000100050002000011095600000960000004000025000010010050010050600050001900000403", 40), // Fiendish seed 14, 17 empty, 37 notes, 1 move(s)
                 new Board("000300021520000010600005040100000065505140000090000005010260000003050000000050004", 41), // Fiendish seed 102, 19 empty, 42 notes, 1 move(s)
-                new Board("050006002400050050000400003550000100000510500000100091006110300000900060032000000", 38) // Fiendish seed 132, 22 empty, 46 notes, 1 move(s)
+                new Board("050006002400050050000400003550000100000510500000100091006110300000900060032000000", 39) // Fiendish seed 132, 22 empty, 46 notes, 1 move(s)
         ));
     }
 
@@ -130,45 +136,45 @@ public final class LessonExport {
 
     static {
         COMBOS.put(StrategyEnum.NAKED_PAIR, List.of(
-                new Board("002510160000000300400000001093500000540020530006001950000650000100010000050390050", 30), // Expert seed 126, 26 empty, 60 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_LINE
+                new Board("100600005000005030001400000001010945005010020040000050000003600105000000506002004", 42), // Fiendish seed 138, 15 empty, 35 notes, 1 move(s), then 1 single(s), NAKED_SINGLE
                 new Board("000014023000000000310200069000010100602095000009100200000001100050000015400900000", 32), // Fiendish seed 46, 25 empty, 60 notes, 1 move(s), then 1 single(s), NAKED_SINGLE
-                new Board("090040103001000040000210000002005654009060032600500005500000001000150000040053096", 31), // Hard seed 81, 23 empty, 61 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_LINE
+                new Board("005000500000295000100000560100050000900042300001500010005060010000304000500009050", 36), // Fiendish seed 36, 20 empty, 49 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_LINE
                 new Board("010000000000050304545000000000053000000000101400901026000410105006500005090001000", 30) // Fiendish seed 135, 26 empty, 62 notes, 1 move(s), then 1 single(s), NAKED_SINGLE
         ));
         COMBOS.put(StrategyEnum.INTERSECTION_REMOVAL, List.of(
                 new Board("000091000902400000050000020000000000050040035004030011005950000030105600000100015", 33), // Fiendish seed 131, 25 empty, 55 notes, 1 move(s), then 1 single(s), NAKED_SINGLE
                 new Board("094000010010009002500030060015001020500040000000000350100100009150106000000000030", 29), // Fiendish seed 48, 27 empty, 64 notes, 1 move(s), then 1 single(s), NAKED_SINGLE
                 new Board("001105002010400300000500000260090000001000020500000615000003900000052063300604011", 25), // Expert seed 38, 29 empty, 68 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_LINE
-                new Board("201510050000500500600013000000002500011900000000030060039000000020000040005000126", 27) // Fiendish seed 95, 30 empty, 71 notes, 1 move(s), then 1 single(s), NAKED_SINGLE
+                new Board("201510050000500500600013000000002500011900000000030060039000000020000040005000126", 28) // Fiendish seed 95, 29 empty, 68 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_LINE
         ));
         COMBOS.put(StrategyEnum.HIDDEN_PAIR, List.of(
-                new Board("030000006000005010500500000200045000004003061090600003005050040020001000100302900", 34), // Fiendish seed 71, 27 empty, 64 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_LINE
+                new Board("030000006000005010500500000200045000004003061090600003005050040020001000100302900", 32), // Fiendish seed 71, 27 empty, 64 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_LINE
                 new Board("100000000100001003050000200000030002031006590490010005050900500500400300201010900", 27), // Expert seed 9, 28 empty, 73 notes, 1 move(s), then 1 single(s), NAKED_SINGLE
-                new Board("500094010015000000000030210461012000001060000000100005030001000600000095005300000", 32), // Fiendish seed 6, 29 empty, 67 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_LINE
+                new Board("500094010015000000000030210461012000001060000000100005030001000600000095005300000", 29), // Fiendish seed 6, 29 empty, 67 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_LINE
                 new Board("000300900500600000000005050506200110000090204001040000060023005130000005020100000", 27) // Fiendish seed 58, 31 empty, 75 notes, 1 move(s), then 1 single(s), NAKED_SINGLE
         ));
         COMBOS.put(StrategyEnum.NAKED_TRIPLE, List.of(
-                new Board("002010005000000100955300000000010000000000554551040900100550310040230060009000000", 22), // Expert seed 90, 36 empty, 97 notes, 1 move(s), then 1 single(s), NAKED_SINGLE
-                new Board("100200010000000500002360900000005001030100042090000300000000151350600000051004000", 18), // Expert seed 25, 44 empty, 122 notes, 1 move(s), then 1 single(s), NAKED_SINGLE
-                new Board("100200050000300146050000000000050050006005035005402010140000001030640500010900400", 14), // Expert seed 115, 42 empty, 123 notes, 1 move(s), then 1 single(s), NAKED_SINGLE
+                new Board("000000000013010000010560043601100000009020000000004650031900000000405050500106900", 25), // Expert seed 30, 31 empty, 71 notes, 1 move(s), then 1 single(s), NAKED_SINGLE
+                new Board("003290506000500500011000009000000600000503001041000020050006000100104000590000400", 25), // Fiendish seed 148, 34 empty, 84 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_BOX
+                new Board("000204009055060004900003050000006000031000600025000590460010031100000000000015000", 23), // Expert seed 139, 34 empty, 89 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_LINE
                 new Board("000500110003500005005100293105001009006050000000000100060000010500020000002903041", 15) // Expert seed 24, 44 empty, 129 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_LINE
         ));
         COMBOS.put(StrategyEnum.HIDDEN_TRIPLE, List.of(
-                new Board("400900001205040000006150100035000100100000029000100031613209000000000000020030060", 18), // Expert seed 114, 39 empty, 101 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_LINE
                 new Board("102000105000900060000050140300415050041390001000000300015020030010000001030001602", 19), // Expert seed 143, 37 empty, 102 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_LINE
                 new Board("004100000000000005900450530190000650001950300003000024000200100000000001645000002", 19), // Expert seed 5, 38 empty, 103 notes, 1 move(s), then 2 single(s), HIDDEN_SINGLE_BOX
-                new Board("900405000005001001000005630100000012003050000000040096001000000600500005501056901", 17) // Expert seed 1, 39 empty, 104 notes, 1 move(s), then 2 single(s), HIDDEN_SINGLE_LINE
+                new Board("900405000005001001000005630100000012003050000000040096001000000600500005501056901", 16), // Expert seed 1, 39 empty, 104 notes, 1 move(s), then 2 single(s), HIDDEN_SINGLE_LINE
+                new Board("004000000110000000950200030050000060300002050600400100000361910000000400010050013", 13) // Fiendish seed 59, 49 empty, 137 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_BOX
         ));
         COMBOS.put(StrategyEnum.X_WING, List.of(
                 new Board("106001000120500000000200003000000000000011400090602500000500560450020100000005025", 32), // Fiendish seed 133, 25 empty, 55 notes, 1 move(s), then 1 single(s), NAKED_SINGLE
                 new Board("940000201060000050005011500000010000010601000000003405000520600200006010410000020", 32), // Expert seed 137, 24 empty, 60 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_LINE
-                new Board("020405011000200350000000060300000000901301000016050010100040000040000105015010650", 28), // Expert seed 70, 27 empty, 62 notes, 1 move(s), then 1 single(s), NAKED_SINGLE
+                new Board("100209040200040301060501500900004000040150000106002001001000009401000500095061000", 23), // Expert seed 125, 30 empty, 71 notes, 1 move(s), then 1 single(s), NAKED_SINGLE
                 new Board("900000040005025010150600000230000900105910003010030000000050092590510306050000001", 19) // Expert seed 14, 33 empty, 86 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_LINE
         ));
         COMBOS.put(StrategyEnum.W_WING, List.of(
-                new Board("000020150010030000004000900090400000031162004001100500040900056102000000000006000", 30), // Fiendish seed 50, 28 empty, 64 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_BOX
+                new Board("000020150010030000004000900090400000031162004001100500040900056102000000000006000", 31), // Fiendish seed 50, 27 empty, 61 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_BOX
                 new Board("540010000020100001000905000505300060000000900300024100100060045002003005060000000", 18), // Fiendish seed 32, 41 empty, 113 notes, 1 move(s), then 1 single(s), NAKED_SINGLE
-                new Board("000460000000001000900000231090500011540005009026000500000091010005004105000000000", 18), // Fiendish seed 63, 42 empty, 122 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_LINE
+                new Board("000460000000001000900000231090500011540005009026000500000091010005004105000000000", 20), // Fiendish seed 63, 41 empty, 116 notes, 1 move(s), then 1 single(s), HIDDEN_SINGLE_LINE
                 new Board("000100350061000100200003050010100000900020000004031000040396001003005100000005000", 32) // Fiendish seed 53, 25 empty, 62 notes, 1 move(s), then 2 single(s), HIDDEN_SINGLE_LINE
         ));
     }
@@ -311,12 +317,12 @@ public final class LessonExport {
         SolverSearchState after = Drill.state(rules, moment.digits(), moment.notes());
         model.applyTo(after);
         NextMove next = HumanPidokuSolver.nextMove(after)
-                .filter(n -> n.strategy().placesDigits())
+                .filter(n -> n.strategy().isSingle())
                 .orElseThrow(() -> new IllegalStateException(board + ": the " + strategy + " doesn't leave a single. Pick another with ComboBoardFinder."));
         // Every single now on the board, each once (the easiest technique that finds it).
         Map<Integer, Map<String, Object>> singles = new LinkedHashMap<>();
         for (StrategyEnum single : StrategyEnum.values()) {
-            if (!single.placesDigits()) continue;
+            if (!single.isSingle()) continue;
             for (Move m : single.getStrategy().findAll(after)) {
                 Map<String, Object> placement = move(m, size);
                 placement.put("step", TutorialExport.explained(MoveExplainer.explain(single, m, after), size));

@@ -52,6 +52,7 @@ public final class MoveExplainer {
         return switch (strategy) {
             case HIDDEN_SINGLE_BOX, HIDDEN_SINGLE_LINE -> hiddenSingle(strategy, move, reason, before, rules);
             case NAKED_SINGLE -> nakedSingle(move, reason, before, rules);
+            case TWIN_SPLIT -> twinSplit(move, reason, before, rules);
             case NAKED_PAIR, NAKED_TRIPLE, NAKED_QUAD -> elimination(strategy, move, reason, nakedSubset(reason, before, rules));
             case HIDDEN_PAIR, HIDDEN_TRIPLE, HIDDEN_QUAD -> elimination(strategy, move, reason, hiddenSubset(reason, before, rules));
             case INTERSECTION_REMOVAL -> elimination(strategy, move, reason, intersection(reason, before, rules));
@@ -118,6 +119,55 @@ public final class MoveExplainer {
         }
         return new Explanation(StrategyEnum.NAKED_SINGLE, cell, digit, List.of(), reason.units(), List.of(cell),
                 List.copyOf(blockers), text);
+    }
+
+    /**
+     * A unit needs both copies of a 1 or 5 and has a few spots for them, but the spots other than
+     * this cell can't take two: each pair of them shares a row, column or box that already has its
+     * copy. The units that link them are shaded, and the copies already in them are the blockers.
+     */
+    private static Explanation twinSplit(Move move, Move.Reason reason, SolverSearchState state, PidokuRules rules) {
+        Unit unit = reason.units().getFirst();
+        BoardPosition cell = move.getPosition();
+        int digit = move.getValue();
+        List<BoardPosition> others = new ArrayList<>(reason.cells());
+        others.remove(cell);
+
+        // The units that stop two of the other spots both taking the digit: shared, and one copy short.
+        Set<Unit> links = new LinkedHashSet<>();
+        for (int i = 0; i < others.size(); i++) {
+            for (int j = i + 1; j < others.size(); j++) {
+                for (Unit shared : Unit.unitsOf(others.get(i), rules)) {
+                    if (!shared.equals(unit) && shared.contains(others.get(j), rules)
+                            && SearchUtils.remaining(state, shared, digit) == 1) {
+                        links.add(shared);
+                        break;
+                    }
+                }
+            }
+        }
+        List<BoardPosition> blockers = new ArrayList<>();
+        for (Unit link : links) {
+            for (BoardPosition p : link.cells(rules)) {
+                if (state.getValue(p) == digit && !blockers.contains(p)) blockers.add(p);
+            }
+        }
+
+        String start = capitalize(unit(unit, rules)) + " still needs both its " + digit + "s, and only these "
+                + number(reason.cells().size()) + " cells can take " + a(digit) + ". ";
+        String text;
+        if (others.size() == 2 && links.size() == 1) {
+            Unit link = links.iterator().next();
+            text = start + "The other two are both in " + unit(link, rules) + ", which already has one " + digit
+                    + ", so they can't both be " + digit + "s: one " + digit + " goes there, and the other must go here.";
+        } else {
+            text = start + "No two of the others can both be " + digit + "s, because each pair shares a row, column or box "
+                    + "that already has one, so only one " + digit + " fits among them and the other must go here.";
+        }
+        List<Unit> units = new ArrayList<>();
+        units.add(unit);
+        units.addAll(links);
+        return new Explanation(StrategyEnum.TWIN_SPLIT, cell, digit, List.of(), units, reason.cells(), blockers, text);
     }
 
     /** " (a 1 or 5 only once there are two)" for the digits π repeats, or nothing if none repeat. */

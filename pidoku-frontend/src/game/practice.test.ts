@@ -151,6 +151,21 @@ describe('practiceHint', () => {
     expect(practiceHint('NAKED_SINGLE', move, 2, 9).highlight.pattern).toEqual([move.cell]);
   });
 
+  it('points a twin split at the unit needing both copies, then at what links two of its spots', () => {
+    const move = step('TWIN_SPLIT');
+    const one = practiceHint('TWIN_SPLIT', move, 1, 9);
+    expect(one.text).toMatch(/^Look at (row|column|box) \d\.$/);
+    expect(one.highlight.area).toHaveLength(9);
+    expect(one.highlight.blockers).toEqual([]);
+    const two = practiceHint('TWIN_SPLIT', move, 2, 9);
+    expect(two.text).toContain(`still needs both its ${move.digit}s`);
+    expect(two.highlight.blockers).toEqual(move.blockers);
+    expect(two.highlight.area.length).toBeGreaterThan(9);
+    // Never the cell itself: that's Show me.
+    expect(two.highlight.target).toBeNull();
+    expect(two.highlight.pattern).toEqual([]);
+  });
+
   it('shows a pattern, then where candidates come out, but never which digit', () => {
     const move = step('X_WING');
     const one = practiceHint('X_WING', move, 1, 9);

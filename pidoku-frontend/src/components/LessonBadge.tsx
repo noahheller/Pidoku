@@ -23,6 +23,7 @@ const BLUSH = '#f06595';
 const VEST = '#fd7e14';
 const STOP = '#e03131';
 const CENSOR = '#212529';
+const BANANA = '#ffd43b';
 
 /** A pointy-topped hexagon filling the square. */
 const HEXAGON = 'M32 3 L57.1 17.5 L57.1 46.5 L32 61 L6.9 46.5 L6.9 17.5 Z';
@@ -252,12 +253,34 @@ function WingedW() {
   );
 }
 
+/** A banana split with twin scoops, the same smile on each, and a pair of cherries on one stem. */
+function BananaSplit() {
+  return (
+    <>
+      <path d="M7 24 Q8 36 20 37 L20 32.5 Q13 32 12.5 23.5 Z M57 24 Q56 36 44 37 L44 32.5 Q51 32 51.5 23.5 Z" fill={BANANA} strokeWidth={1.6} />
+      <circle cx={23} cy={32} r={8.5} fill={PAPER} />
+      <circle cx={41} cy={32} r={8.5} fill={PAPER} />
+      <circle cx={20.5} cy={31} r={1} fill="currentColor" stroke="none" />
+      <circle cx={25.5} cy={31} r={1} fill="currentColor" stroke="none" />
+      <circle cx={38.5} cy={31} r={1} fill="currentColor" stroke="none" />
+      <circle cx={43.5} cy={31} r={1} fill="currentColor" stroke="none" />
+      <path d="M21 34 Q23 35.6 25 34 M39 34 Q41 35.6 43 34" strokeWidth={1.4} />
+      <path d="M29 19 Q31 13 33 11 M35 19 Q34 14 33 11" strokeWidth={1.4} />
+      <circle cx={29} cy={21} r={2.6} fill={STOP} strokeWidth={1.4} />
+      <circle cx={35} cy={21} r={2.6} fill={STOP} strokeWidth={1.4} />
+      <path d="M8 37 H56 Q54 49 32 50 Q10 49 8 37 Z" fill={PAPER} />
+      <path d="M27 50 L25 55 H39 L37 50" fill={PAPER} />
+    </>
+  );
+}
+
 /** Each lesson's drawing, by technique. A test checks every lesson has one. */
 const ART: Partial<Record<string, () => ReactNode>> = {
   HIDDEN_SINGLE_BOX: GhostInBox,
   HIDDEN_SINGLE_LINE: GhostBehindPost,
   NAKED_SINGLE: NakedSingle,
   NAKED_PAIR: NakedPair,
+  TWIN_SPLIT: BananaSplit,
   INTERSECTION_REMOVAL: CrossingGuard,
   HIDDEN_PAIR: HiddenPair,
   NAKED_TRIPLE: NakedTriple,

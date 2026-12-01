@@ -48,14 +48,14 @@ test('a hint shows where to look, what to look for, then the answer, and each st
   await fill(page, hard);
   await expect(page.getByRole('heading', { name: 'Solved!' })).toBeVisible();
   await expect(page.getByText('Ranked as')).toBeVisible();
-  await expect(page.getByLabel('Share line')).toContainText('+1:35 1✗ (3 hints)');
+  await expect(page.getByLabel('Share line')).toContainText('+1:42 1✗ (3 hints)');
   // On the leaderboard, with the time added.
-  const you = page.getByRole('list', { name: /^Everyone/ }).getByRole('listitem').filter({ hasText: '+1:35' });
+  const you = page.getByRole('list', { name: /^Everyone/ }).getByRole('listitem').filter({ hasText: '+1:42' });
   await expect(you.first()).toBeVisible();
 
   // Recent on the home screen shows it too.
   await page.goto('/');
-  await expect(page.getByRole('region', { name: 'Recent' }).getByRole('button', { name: /Daily Hard/ })).toContainText('+1:35');
+  await expect(page.getByRole('region', { name: 'Recent' }).getByRole('button', { name: /Daily Hard/ })).toContainText('+1:42');
   await context.close();
 });
 
@@ -70,8 +70,8 @@ test('there is no hint while the board has a wrong digit', async ({ browser, req
 
   await page.getByRole('button', { name: 'Hint', exact: true }).click();
   await expect(page.getByRole('status', { name: 'Hint' })).toContainText('Fix the red digits first');
-  // Only the mistake's 5 s, no hint charged.
-  await expect(page.getByTitle('Penalty', { exact: true })).toContainText('+5s');
+  // Only the mistake's 12 s, no hint charged.
+  await expect(page.getByTitle('Penalty', { exact: true })).toContainText('+12s');
   await context.close();
 });
 

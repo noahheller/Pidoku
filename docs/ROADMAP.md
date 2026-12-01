@@ -759,8 +759,11 @@ Streaks are the reason to come back, but nothing reminds a player that today's i
   eliminations the player's notes already show. A test solves a whole puzzle by following hints.
   An elimination is shown in full in one tap (at step 1's price), and the digit it leads to starts
   at step 2, so the pair still takes three taps instead of six.
-- Penalties (`attempt/Penalties.java`, `game/penalties.ts`): mistakes escalate, 5 s x mistakes²
-  (5 s, 20 s, 45 s, 1:20…), so one slip is cheap but guessing isn't; hint steps 10, 20 and 60 s.
+- Penalties (`attempt/Penalties.java`, `game/penalties.ts`): mistakes escalate, 12 s x mistakes²
+  (12 s, 48 s, 1:48, 3:12, 5:00…), so one slip is cheap but guessing isn't; hint steps 10, 20 and 60 s.
+  Mistakes cost 5 s x mistakes² until 2026-12-01 (raised to fit target totals of about 10 s, 30 s,
+  2:00, 3:20, 7:00, 10:00 and 20:00 for 1–6 and 10 mistakes). V18 redefines the generated column,
+  so past solves were repriced too.
   Hint cost (changed 2026-11-25, branch `hint-fix`), charged once per step revealed:
 
   | Hint | Taps | Cost |
@@ -773,7 +776,7 @@ Streaks are the reason to come back, but nothing reminds a player that today's i
 
   So an elimination and the digit it leads to cost 90 s, the same as any other hint, where before
   they were charged as two full hints (180 s).
-  `attempts.penalty_ms` is a generated column (5 s x mistakes² + `hint_penalty_ms`).
+  `attempts.penalty_ms` is a generated column (12 s x mistakes² + `hint_penalty_ms`; V12, V18).
   Leaderboards, the daily cards' fastest times and profile best times rank the game's time plus
   it. The mistake part applies to past solves too. "Clean" now means no mistakes and no hints.
   Shown as "4:12 +40s" in the game header, on the result screen, on leaderboard rows (with a
@@ -1071,6 +1074,22 @@ are done before v1 is called done.
        `List<Integer>` in the subset strategies, with the golden test guarding ordering).
     2. For the backtracker, updating the 20 peers' masks on `place`/`remove` instead of recomputing in
        `findNextCell`. Less valuable now that a cell's mask is three ANDs.
+- **Twin split, the first technique only Pidoku has** (engine 1.3.0, 2026-12-01, branch
+  `engine-tuning`). A unit needs both its 1s (or 5s) in three spots, and two of them share a unit that
+  already has its copy, so they can't both hold one: the third does. Easy tier, cost 5 (7.5 a step with
+  the ×1.5 for placing a 1 or 5). It places a digit, so it's taken before any pair. Of 40 new Hard
+  puzzles, 65% have it as their hardest step (before, 88% were Intersection Removal); Medium (singles
+  only) and Expert are unaffected. `V19__regenerate_future_dailies_engine_1_3.sql` clears the
+  unserved dailies, and the generator job re-cuts practice drills for 1.3.0. In practice mode it's an
+  Easy lesson judged on the digits alone, like the singles, with its own hints (the unit needing both
+  copies, then the unit linking two of its spots) and a banana-split badge. It has no combo lesson: a
+  combo's second step is a single (`StrategyEnum.isSingle`), and twin split's own move is a placement.
+  The twin split moved several lesson and combo boards off their technique; they were re-picked.
+  Found with the strategy experiment (`./gradlew :pidoku-engine:strategyExperiment`, report in
+  `analysis/out/strategies.md`). Built but not registered yet: X-Chains (Skyscraper/Kite), XY-Wing,
+  XY-Chain, AIC, Twin Squeeze, and counting fish (Swordfish, twin X-Wing). Links for 1 and 5 come
+  from `DigitLinks`: a weak link needs a shared unit with one copy left, and three spots for two
+  copies give "twin links".
 - **Techniques only Pidoku has.** The doubled digits allow deductions classic Sudoku doesn't.
   The engine already has one: a unit with exactly two places left for its two 5s (the doubled
   hidden single, costed ×1.5). X-Wing and W-Wing only handle digits that appear once. A counting

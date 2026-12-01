@@ -1,0 +1,129 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Pidoku is Sudoku where every row, column and box holds the first nine digits of π (3 1 4 1 5 9 2 6 5):
+**1 and 5 appear twice, 7 and 8 never**. Standard Sudoku logic and tooling don't carry over, so the
+generator, solver, hint logic and difficulty rating are all custom. Plans, design decisions and
+milestones are in `docs/ROADMAP.md`. Running locally and deploying are covered in `docs/DEVELOPMENT.md`,
+and the endpoints in `docs/API.md`.
+
+## Rules
+
+- **Never read `pidoku-api/.env`** or use its values. It holds the Neon credentials. To run the API
+  without it, use `./gradlew :pidoku-api:bootTestRun` (Testcontainers Postgres, runs from `build/e2e`
+  so `.env` is never loaded, port 8181). `scripts/dev.sh` and plain `bootRun` load `.env`; don't run them.
+- **Never `git commit` or `git push`.** Leave changes uncommitted for the developer. Create new branches with `--no-track`.
+- Never edit a Flyway migration that has run on a shared database. Add the next `V<n>__*.sql` instead.
+  Don't use `flyway repair`.
+
+## Commands
+
+Requires JDK 25, Node 22+, and Docker for the API tests (Testcontainers).
+
+```bash
+./gradlew build                                   # engine + API: compile and all tests (what CI runs)
+./gradlew :pidoku-engine:test
+./gradlew :pidoku-engine:test --tests 'dev.noahheller.pidokuengine.strategy.StrategySoundnessTest'
+./gradlew :pidoku-api:test --tests '*HintControllerTest'
+./gradlew :pidoku-engine:exportTutorial           # regenerate pidoku-frontend/src/tutorial/tutorial.json
+./gradlew :pidoku-api:bootTestRun                 # API on :8181 with a throwaway Postgres + today's dailies
+
+cd pidoku-frontend
+npm run dev                 # :5173, proxies /api to :8080 (API_PROXY=... to point elsewhere)
+npm run lint                # oxlint
+npm test                    # vitest run
+npx vitest run src/game/rules.test.ts        # one file; add -t '<name>' for one test
+npm run build               # tsc -b && vite build
+npm run e2e                 # Playwright; starts bootTestRun + the e2e build itself
+npm run e2e -- --project=phone tutorial      # one project, files matching "tutorial"
+```
+
+CI (`.github/workflows/ci.yml`) runs `./gradlew build`, then frontend lint/test/build, then e2e, on every PR.
+A merge to `main` deploys: image built with the AOT cache, then migrations, then the API, then hosting.
+
+## Architecture
+
+Three modules: `pidoku-engine` (plain Java library), `pidoku-api` (Spring Boot 4, depends on the
+engine), and `pidoku-frontend` (React 19 + Vite, built with npm and not part of the Gradle build).
+
+### Engine (`dev.noahheller.pidokuengine`)
+
+- `PidokuRules` defines the digit multiset. Doubled digits run through everything: a unit needing
+  two 5s with exactly two cells left for them is a placement, and placing a 1 or 5 costs 1.5x in scoring.
+- `strategy/StrategyEnum` is the registry of human techniques, **ordered cheapest first**, each with a
+  `cost` and `Tier`. `HumanPidokuSolver` always takes the easiest available move: placements (singles) first,
+  then eliminations. `nextMove()` is the same step without mutating anything; the API's hints use it.
+- `searching/DifficultyScorer` turns a `SolveTrace` into a score from the hardest step, the top-N
+  step costs, Pelánek's dependency metric (open singles over the first 25 steps) and placements.
+  `DifficultyProfile` (trivial to fiendish) bounds score, tier and strategy uses for generation.
+  `PidokuBuilder` / `HumanPidokuGenerator` generate to a profile from a seed (deterministic).
+  `PidokuBacktrackSolver` checks that a solution is unique.
+- `explain/MoveExplainer` turns a move into player-facing wording and highlights. It feeds the
+  API's hints and drills, the frontend tutorial (via `exportTutorial`) and the practice lessons
+  (`LessonExport`, via `exportLessons`).
+- `practice/DrillExtractor` cuts "find the move" drills out of a solve. Singles are judged on the
+  digits alone, as a player finds them (the app shows no notes); everything else on the solver's
+  notes at that step (from bare digits a pair is nearly always open, so triples and wings would
+  never come up). `DrillGrader` accepts any move of the technique.
+- The engine version in `pidoku-engine/build.gradle` is stamped on every stored puzzle. **Bump it when
+  generation or scoring changes.** Past bumps came with a migration that regenerates future dailies
+  (e.g. `V10__regenerate_future_dailies_engine_1_2.sql`).
+
+**Adding a strategy touches several places.** The `Strategy` implementation and its `StrategyEnum`
+entry (in cost order), `MoveExplainer` wording, and a `TECHNIQUES` entry in
+`pidoku-frontend/src/game/strategies.ts`. `strategies.test.ts` reads `StrategyEnum.java`'s source and
+fails if one is missing. Also check the `DifficultyProfile` limits. `StrategySoundnessTest`
+property-tests every strategy against random solved boards. After changing explanations, rerun
+`exportTutorial` and `exportLessons`: `TutorialExportTest` and `LessonExportTest` fail while
+`tutorial.json`, `lessons.json` or the supporters' `combos.json` (in `pidoku-api` resources, served by the API) is stale. A new technique also needs lesson boards in
+`LessonExport.BOARDS`, picked with `./gradlew :pidoku-engine:lessonBoards --args=150`; if an engine
+change moves a lesson board off its technique, `exportLessons` fails and names it. Practice mode
+also lists lessons in `pidoku-frontend/src/game/practice.ts` (`LESSON_TECHNIQUES`, and `PLACING` for
+one that places digits), `practice/lessonText.ts` and a badge drawing in `components/LessonBadge.tsx`;
+tests fail while any is missing.
+
+### API (`dev.noahheller.pidoku.pidokuapi`)
+
+Packaged by feature (`puzzle`, `daily`, `attempt`, `player`, `friend`, `leaderboard`, `streak`,
+`profile`, `event`, `generation`, `practice`). One container image runs in three modes, chosen by Spring profile:
+
+- **default**: tests, `bootRun`. Flyway migrates on startup and Hibernate runs `ddl-auto=validate`.
+- **`api`**: the Cloud Run service, enabled only through Spring AOT (`-Dspring.aot.enabled=true`;
+  `processAot` is built with this profile). No Flyway, no schema check, no DB connection at startup,
+  all for cold starts. `ApiProfileTest` boots this profile (without AOT). The bean set is fixed at
+  build time, so profile-conditional beans behave as if `api` were active.
+- **`generator`**: `GeneratorJob` fills dailies 31 days ahead, tops up the random pool and cuts
+  practice drills from new pool puzzles (`DrillRefiller`, at most 3 per technique per puzzle), then exits.
+  `EnginePuzzleGenerator` is the only class that calls the engine's generator.
+- **`migrate`**: runs Flyway and exits. CI runs it before deploying the service, so a migration must
+  stay compatible with the previous API version.
+
+Puzzles are never generated per request (Expert and Fiendish take 4–11 s). Attempts are timed by the
+server: it records the start, accepts completion only with the solved grid, and caps the client's
+pause-aware time at observed wall-clock time. `HintService` runs the engine's `nextMove` on the
+player's board and charges `Penalties`, which `pidoku-frontend/src/game/penalties.ts` mirrors for display.
+Practice drills are free up to `PracticeService.FREE_DRILLS` (3) started per rolling 24 hours, unlimited
+for supporters, counted on the server (`pidoku-frontend/src/game/practice.ts` mirrors the number).
+Lessons are free and graded in the browser. A new per-player table must be added to
+`PlayerService.mergeAnonymous` and `delete`, and to the `TRUNCATE` in `support/IntegrationTest`.
+Auth is Firebase ID tokens checked as a plain OAuth2 JWT resource server. The `e2e` profile instead
+accepts `Bearer e2e.<uid>` tokens.
+
+`Difficulty` is stored by name under a CHECK constraint. Adding a value needs a migration and an
+engine profile mapping in `EnginePuzzleGenerator`.
+
+API tests extend `support/IntegrationTest` (full app + Testcontainers Postgres, tables truncated per test).
+
+### Frontend (`pidoku-frontend/src`)
+
+- `game/` holds the pure, Vitest-tested logic. `rules.ts` mirrors the engine's `PidokuRules`. The
+  rest covers notes and auto-notes, hints, penalties, daily stats, localStorage progress and
+  cross-device `sync`. `components/` holds the React UI (daisyUI + Tailwind 4).
+- `api/client.ts` always calls relative `/api` URLs. In production Firebase Hosting rewrites `/api/**`
+  to Cloud Run (`firebase.json`), so the app is same-origin with no CORS. When the API is unreachable,
+  it falls back to bundled puzzles in `src/puzzles/*.json`, which are engine `Main` output from `output/`.
+- Complete daily responses are CDN-cached by Firebase Hosting, so an API change that alters them needs
+  a hosting deploy to clear the cache.
+- "Today" is the player's local date. The API only serves dates that are today somewhere (UTC yesterday
+  to tomorrow). The e2e tests run in UTC.

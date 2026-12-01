@@ -50,7 +50,7 @@ export interface Attempt {
   hintsUsed: number;
   /** Time added for hints so far. */
   hintPenaltyMs: number;
-  /** What leaderboards add to the time: 5 s x recorded mistakes² plus `hintPenaltyMs`. */
+  /** What leaderboards add to the time: 12 s x recorded mistakes² plus `hintPenaltyMs`. */
   penaltyMs: number;
   /** The client's own timer as sent on completion; null if it wasn't sent. */
   activeMs: number | null;

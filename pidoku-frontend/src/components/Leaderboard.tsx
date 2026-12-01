@@ -65,7 +65,7 @@ export function LeaderboardView({ title, ...source }: LeaderboardViewProps) {
         />
       </div>
       <p className="text-xs text-base-content/60">
-        {ranking === 'clean' ? 'Only solves with no mistakes and no hints, fastest first.' : 'Fastest time, plus penalties: 5 s for one mistake, 20 s for two, 45 s for three…, and up to 90 s per hint.'}
+        {ranking === 'clean' ? 'Only solves with no mistakes and no hints, fastest first.' : 'Fastest time, plus penalties: 12 s for one mistake, 48 s for two, 1:48 for three…, and up to 90 s per hint.'}
       </p>
 
       {state.status === 'loading' && <Skeleton />}
