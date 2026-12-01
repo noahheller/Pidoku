@@ -45,7 +45,8 @@ from scratch.
   would, always taking the easiest available step (naked/hidden subsets, intersection removal,
   X-Wing, W-Wing, …), and scores it from the hardest step, the sum of the hardest steps, and
   Pelánek's dependency metric. Doubled digits get their own logic: a unit needing two 5s with exactly
-  two places left for them is a placement.
+  two places left for them is a placement, and the *twin split* (a technique only Pidoku has) places
+  the third of three spots for two 5s when the other two can't both hold one.
 - **Property-tested solver.** `StrategySoundnessTest` runs every solving strategy against thousands
   of random boards with known solutions and fails if any strategy places a wrong digit or removes a
   correct candidate.

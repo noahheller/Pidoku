@@ -1071,6 +1071,19 @@ are done before v1 is called done.
        `List<Integer>` in the subset strategies, with the golden test guarding ordering).
     2. For the backtracker, updating the 20 peers' masks on `place`/`remove` instead of recomputing in
        `findNextCell`. Less valuable now that a cell's mask is three ANDs.
+- **Twin split, the first technique only Pidoku has** (engine 1.3.0, 2026-12-01, branch
+  `engine-tuning`). A unit needs both its 1s (or 5s) in three spots, and two of them share a unit that
+  already has its copy, so they can't both hold one: the third does. Easy tier, cost 5 (7.5 a step with
+  the ×1.5 for placing a 1 or 5). It places a digit, so it's taken before any pair. Of 40 new Hard
+  puzzles, 65% have it as their hardest step (before, 88% were Intersection Removal); Medium (singles
+  only) and Expert are unaffected. **Still to do before merging:** the migration that regenerates
+  future dailies (its V number must come after practice mode's V15/V16), and a lesson board for it in
+  `LessonExport.BOARDS` once practice mode is in.
+  Found with the strategy experiment (`./gradlew :pidoku-engine:strategyExperiment`, report in
+  `analysis/out/strategies.md`). Built but not registered yet: X-Chains (Skyscraper/Kite), XY-Wing,
+  XY-Chain, AIC, Twin Squeeze, and counting fish (Swordfish, twin X-Wing). Links for 1 and 5 come
+  from `DigitLinks`: a weak link needs a shared unit with one copy left, and three spots for two
+  copies give "twin links".
 - **Techniques only Pidoku has.** The doubled digits allow deductions classic Sudoku doesn't.
   The engine already has one: a unit with exactly two places left for its two 5s (the doubled
   hidden single, costed ×1.5). X-Wing and W-Wing only handle digits that appear once. A counting

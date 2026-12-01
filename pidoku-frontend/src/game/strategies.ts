@@ -47,6 +47,13 @@ const TECHNIQUES: Record<string, StrategyInfo> = {
       'If two cells in a row, column or box can only take digits from the same pair, and the unit still needs exactly two more of those digits, the two cells must take them. ' +
       'Every other cell in the unit loses those digits as candidates. Nothing is placed yet, but the notes get simpler.',
   },
+  TWIN_SPLIT: {
+    name: 'Twin split',
+    lookFor: 'A row, column or box still needs both its 1s (or 5s) and has three spots for them, but two of those spots can\'t both hold one, so the third must.',
+    explanation:
+      'Every row, column and box holds two 1s and two 5s. When a unit still needs both copies and only three cells can take them, look at two of those cells: if they share a row, column or box that already has its 1 (or 5), only one of them can hold one. ' +
+      'The unit still needs two, so the third cell holds the other. It only works because Pidoku has digits that appear twice.',
+  },
   INTERSECTION_REMOVAL: {
     name: 'Pointing and claiming',
     lookFor: 'Every place left for a digit in this box lies in one row or column (or the reverse: every place in a row or column lies in one box), so the digit comes out of the rest of the other one.',

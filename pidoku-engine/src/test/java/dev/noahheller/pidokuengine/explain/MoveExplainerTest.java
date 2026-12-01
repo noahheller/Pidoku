@@ -200,6 +200,15 @@ class MoveExplainerTest {
             case NAKED_SINGLE -> {
                 assertNotNull(e.cell());
             }
+            case TWIN_SPLIT -> {
+                Unit unit = e.units().getFirst();
+                for (BoardPosition cell : unit.cells(RULES)) {
+                    boolean candidate = SearchUtils.isCandidate(state, cell, e.digit());
+                    if (candidate != e.pattern().contains(cell)) return "pattern isn't every spot for " + e.digit() + " in " + unit;
+                }
+                if (SearchUtils.remaining(state, unit, e.digit()) != 2) return "the unit doesn't need both copies";
+                if (e.units().size() < 2 || e.blockers().isEmpty()) return "nothing shows why the other spots can't both take it";
+            }
         }
         return null;
     }

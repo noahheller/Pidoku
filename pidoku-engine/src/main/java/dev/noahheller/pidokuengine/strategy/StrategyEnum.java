@@ -17,6 +17,10 @@ public enum StrategyEnum {
     // Easy
     // Two cells in a unit whose only candidates are the same two digits, clearing those digits from the unit's other cells.
     NAKED_PAIR(5, Tier.EASY, new NakedSubsetStrategy(2)),
+    // Only Pidoku has this: a unit needs both its 1s (or 5s) in three spots, and two of them can't
+    // both hold one (they share a unit that already has its copy), so the third spot holds one.
+    // Places a digit, so it costs ×1.5 like any 1 or 5 placed (7.5 a step).
+    TWIN_SPLIT(5, Tier.EASY, new TwinSplitStrategy()),
     // Locked candidates / intersection removal (pointing/claiming).
     INTERSECTION_REMOVAL(6, Tier.EASY, new IntersectionRemovalStrategy()),
     // Digits in a unit that can only go in the same cells, clearing those cells' other candidates.
@@ -53,8 +57,8 @@ public enum StrategyEnum {
         return strategy;
     }
 
-    /** True for the strategies that place a digit (the singles). */
+    /** True for the strategies that place a digit (the singles and the twin split). */
     public boolean placesDigits() {
-        return this == HIDDEN_SINGLE_BOX || this == HIDDEN_SINGLE_LINE || this == NAKED_SINGLE;
+        return this == HIDDEN_SINGLE_BOX || this == HIDDEN_SINGLE_LINE || this == NAKED_SINGLE || this == TWIN_SPLIT;
     }
 }
