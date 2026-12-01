@@ -14,7 +14,7 @@ import java.time.Instant;
  *                  its own copy is newer
  * @param autoNotesUsed the player used Auto notes during the attempt
  * @param hintPenaltyMs time added for hints so far
- * @param penaltyMs     what the leaderboards add to the time: 5 s x recorded mistakes² plus
+ * @param penaltyMs     what the leaderboards add to the time: 12 s x recorded mistakes² plus
  *                      {@code hintPenaltyMs} (mistakes are only recorded on completion)
  */
 public record AttemptResponse(

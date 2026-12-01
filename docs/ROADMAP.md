@@ -759,8 +759,11 @@ Streaks are the reason to come back, but nothing reminds a player that today's i
   eliminations the player's notes already show. A test solves a whole puzzle by following hints.
   An elimination is shown in full in one tap (at step 1's price), and the digit it leads to starts
   at step 2, so the pair still takes three taps instead of six.
-- Penalties (`attempt/Penalties.java`, `game/penalties.ts`): mistakes escalate, 5 s x mistakes²
-  (5 s, 20 s, 45 s, 1:20…), so one slip is cheap but guessing isn't; hint steps 10, 20 and 60 s.
+- Penalties (`attempt/Penalties.java`, `game/penalties.ts`): mistakes escalate, 12 s x mistakes²
+  (12 s, 48 s, 1:48, 3:12, 5:00…), so one slip is cheap but guessing isn't; hint steps 10, 20 and 60 s.
+  Mistakes cost 5 s x mistakes² until 2026-12-01 (raised to fit target totals of about 10 s, 30 s,
+  2:00, 3:20, 7:00, 10:00 and 20:00 for 1–6 and 10 mistakes). V18 redefines the generated column,
+  so past solves were repriced too.
   Hint cost (changed 2026-11-25, branch `hint-fix`), charged once per step revealed:
 
   | Hint | Taps | Cost |
@@ -773,7 +776,7 @@ Streaks are the reason to come back, but nothing reminds a player that today's i
 
   So an elimination and the digit it leads to cost 90 s, the same as any other hint, where before
   they were charged as two full hints (180 s).
-  `attempts.penalty_ms` is a generated column (5 s x mistakes² + `hint_penalty_ms`).
+  `attempts.penalty_ms` is a generated column (12 s x mistakes² + `hint_penalty_ms`; V12, V18).
   Leaderboards, the daily cards' fastest times and profile best times rank the game's time plus
   it. The mistake part applies to past solves too. "Clean" now means no mistakes and no hints.
   Shown as "4:12 +40s" in the game header, on the result screen, on leaderboard rows (with a

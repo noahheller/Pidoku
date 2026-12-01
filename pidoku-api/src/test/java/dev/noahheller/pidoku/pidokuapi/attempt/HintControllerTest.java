@@ -260,9 +260,9 @@ class HintControllerTest extends IntegrationTest {
 
         json.extractingPath("$.hintsUsed").asNumber().isEqualTo(1);
         json.extractingPath("$.hintPenaltyMs").asNumber().isEqualTo(10_000);
-        // 5 s x 2² for the mistakes, plus 10 s for the hint.
-        json.extractingPath("$.penaltyMs").asNumber().isEqualTo(30_000);
-        assertThat(jdbc.queryForObject("SELECT penalty_ms FROM attempts", Long.class)).isEqualTo(30_000L);
+        // 12 s x 2² for the mistakes, plus 10 s for the hint.
+        json.extractingPath("$.penaltyMs").asNumber().isEqualTo(58_000);
+        assertThat(jdbc.queryForObject("SELECT penalty_ms FROM attempts", Long.class)).isEqualTo(58_000L);
     }
 
     @Test

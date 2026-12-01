@@ -30,7 +30,7 @@ import java.util.Optional;
  *
  * <p>Each player is ranked by their first finished attempt at the puzzle, timed by the game's own
  * clock ({@code active_ms}, paused while the tab is hidden), or by the server's wall-clock
- * {@code elapsed_ms} for solves recorded without one, plus {@code penalty_ms}: 5 s x mistakes²
+ * {@code elapsed_ms} for solves recorded without one, plus {@code penalty_ms}: 12 s x mistakes²
  * and the hints' penalties (see {@code Penalties}); replays are recorded but don't rank. Late solves rank too, marked as late.
  * A player who started the puzzle before its date began anywhere (it was a pool puzzle before
  * migration V5) isn't ranked, since they could have seen it in advance. Solving an old daily later,
