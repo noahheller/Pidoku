@@ -60,9 +60,10 @@ public class PracticeController {
     }
 
     /**
-     * A drill of the technique: the player's unfinished one if they have one, else a new one. 429
-     * with {@code nextDrillAt} when a player without a supporter badge has used their free
-     * drills; 404 if there are no drills of the technique yet.
+     * A drill of the technique: the player's unfinished one if they have one, else a new one. 403
+     * until the player has finished the technique's lesson; 429 with {@code nextDrillAt} when a
+     * player without a supporter badge has used their free drills; 404 if there are no drills of
+     * the technique yet.
      */
     @PostMapping("/drills")
     public PracticeResponses.Drill start(@AuthenticationPrincipal Jwt token, @Valid @RequestBody StartRequest request) {

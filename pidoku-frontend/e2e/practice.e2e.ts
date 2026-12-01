@@ -70,8 +70,12 @@ test('a lesson walks through an example and three boards, and is recorded as don
   }
 
   await expect(page.getByRole('heading', { name: 'Lesson done' })).toBeVisible();
+  // Drills open once the server has the lesson down as done.
+  await expect(page.getByRole('link', { name: 'Drill' })).toBeVisible();
   await page.getByRole('link', { name: 'All techniques' }).click();
-  await expect(page.getByRole('article').filter({ hasText: 'Hidden single (box)' }).getByText('Lesson done')).toBeVisible();
+  const card = page.getByRole('article').filter({ hasText: 'Hidden single (box)' });
+  await expect(card.getByText('Lesson done')).toBeVisible();
+  await expect(card.getByRole('link', { name: 'Drill' })).toBeVisible();
   await context.close();
 });
 
@@ -193,12 +197,20 @@ function hiddenSingleBox(board: number[], notes: number[]): { cell: number; digi
   throw new Error('No hidden single in a box on this board');
 }
 
-test('drills come from the server, a few a day for free', async ({ browser }) => {
-  const { page, context } = await newPlayer(browser);
+test('drills open once the lesson is done, then come from the server, a few a day for free', async ({ browser, request }) => {
+  const player = await newPlayer(browser);
+  const { page, context } = player;
   const drill = () => page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/practice/drills');
 
-  let started = drill();
+  // Locked until the lesson is done, on the card and on the drill page itself.
+  await page.goto('/practice');
+  await expect(page.getByRole('article').filter({ hasText: 'Hidden single (box)' }).getByLabel('Drill: finish the lesson first')).toBeVisible();
   await page.goto('/practice/HIDDEN_SINGLE_BOX/drill');
+  await expect(page.getByRole('heading', { name: 'Finish the lesson first' })).toBeVisible();
+  await api(request, player, 'PUT', '/api/practice/lessons/HIDDEN_SINGLE_BOX');
+
+  let started = drill();
+  await page.reload();
   let body = (await (await started).json()) as { board: number[]; notes: number[]; drillsLeft: number };
   expect(body.drillsLeft).toBe(FREE_DRILLS - 1);
 

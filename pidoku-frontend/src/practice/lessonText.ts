@@ -1,7 +1,7 @@
 /**
  * What each practice lesson says about its technique, before the worked example. Written for
  * someone meeting the technique for the first time: the idea in plain words, then short bullets.
- * A technique that comes in more than one form (pointing and claiming, an X-Wing in rows or in
+ * A technique that comes in more than one form (intersection removal's pointing and claiming, an X-Wing in rows or in
  * columns) gets a bullet per form rather than one sentence covering both.
  *
  * Hints keep their own one-sentence wording in game/strategies.ts; this is longer on purpose.
@@ -220,18 +220,14 @@ export function comboTitle(name: string): string {
   return `${name} → single`;
 }
 
-/**
- * How a combo lesson names its technique inside a sentence: "the X-Wing", "the naked pair". Pointing
- * and claiming is two forms, so it's "the pointing or claiming move".
- */
-export function comboSubject(strategy: string, name: string): string {
-  if (strategy === 'INTERSECTION_REMOVAL') return 'the pointing or claiming move';
+/** How a combo lesson names its technique inside a sentence: "the X-Wing", "the naked pair". */
+export function comboSubject(name: string): string {
   return `the ${techniqueNoun(name)}`;
 }
 
 /** What a combo lesson (the technique, then the single it leaves) says before its example. */
-export function comboText(strategy: string, name: string): LessonText {
-  const subject = comboSubject(strategy, name);
+export function comboText(name: string): LessonText {
+  const subject = comboSubject(name);
   return {
     summary: `Find ${subject}, then the single it leaves.`,
     idea: `${capitalize(subject)} doesn’t fill a cell by itself, but the candidates it takes out often leave a single straight away. In a real solve that’s how the two come: here you find both.`,

@@ -48,10 +48,10 @@ const TECHNIQUES: Record<string, StrategyInfo> = {
       'Every other cell in the unit loses those digits as candidates. Nothing is placed yet, but the notes get simpler.',
   },
   INTERSECTION_REMOVAL: {
-    name: 'Pointing and claiming',
+    name: 'Intersection removal',
     lookFor: 'Every place left for a digit in this box lies in one row or column (or the reverse: every place in a row or column lies in one box), so the digit comes out of the rest of the other one.',
     explanation:
-      'Pointing: if all of a box\'s remaining spots for a digit sit in one row, and that row needs no more copies than the box does, the box\'s copies cover the row, so the digit can\'t go in the row outside the box. ' +
+      'It works two ways. Pointing: if all of a box\'s remaining spots for a digit sit in one row, and that row needs no more copies than the box does, the box\'s copies cover the row, so the digit can\'t go in the row outside the box. ' +
       'Claiming is the same the other way round: a row or column whose spots for a digit all sit in one box takes the box\'s copies, so the digit leaves the rest of the box.',
   },
   HIDDEN_PAIR: {

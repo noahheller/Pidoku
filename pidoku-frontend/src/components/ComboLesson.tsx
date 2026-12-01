@@ -48,7 +48,7 @@ function SupportersOnly({ strategy, name }: { strategy: string; name: string }) 
     <Card title={<><Lock className="size-5 text-secondary" aria-hidden="true" /> A lesson for supporters</>}>
       <p>
         Combo lessons are a thank-you for supporting Pidoku on Ko-fi: a technique, then the single it leaves, the way they come up in a real solve. The lesson on{' '}
-        {comboSubject(strategy, name)} by itself is free.
+        {comboSubject(name)} by itself is free.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         {KOFI_URL !== null && (
@@ -71,7 +71,7 @@ function ComboSteps({ lesson, name }: { lesson: ComboLesson; name: string }) {
   const tries = lesson.practice;
   const tryIndex = index - 2;
   const done = index >= 2 + tries.length;
-  const text = comboText(lesson.strategy, name);
+  const text = comboText(name);
 
   useEffect(() => {
     if (done) completeCombo(lesson.strategy).catch(() => {});
@@ -98,7 +98,7 @@ function ComboSteps({ lesson, name }: { lesson: ComboLesson; name: string }) {
           <h2 id="try-title" className="text-lg font-semibold">
             Your turn ({tryIndex + 1} of {tries.length})
           </h2>
-          <ComboTry key={tryIndex} board={tries[tryIndex]} subject={comboSubject(lesson.strategy, name)} onFinished={() => setFinished(true)} />
+          <ComboTry key={tryIndex} board={tries[tryIndex]} subject={comboSubject(name)} onFinished={() => setFinished(true)} />
           {finished && (
             <button
               type="button"

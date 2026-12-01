@@ -60,7 +60,14 @@ class PracticeControllerTest extends IntegrationTest {
         assertThat(drillRefiller.refill()).isPositive();
     }
 
+    /** Starts a drill, finishing the technique's lesson first (drills open once it's done). */
     private MvcTestResult start(String uid, String strategy) {
+        assertThat(mvc.put().uri("/api/practice/lessons/{strategy}", strategy).with(player(uid)).exchange())
+                .hasStatus(HttpStatus.NO_CONTENT);
+        return startWithoutLesson(uid, strategy);
+    }
+
+    private MvcTestResult startWithoutLesson(String uid, String strategy) {
         return mvc.post().uri("/api/practice/drills").with(player(uid))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"strategy\": \"" + strategy + "\"}")
@@ -316,7 +323,7 @@ class PracticeControllerTest extends IntegrationTest {
     void badRequestsAreRejected() throws Exception {
         long id = body(start("alice", "HIDDEN_SINGLE_BOX")).get("attemptId").asLong();
 
-        assertThat(start("alice", "GUESSING")).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(startWithoutLesson("alice", "GUESSING")).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(start("alice", "NAKED_QUAD")).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(answer("alice", id, "{\"cell\": 0, \"digit\": 1, \"eliminations\": []}")).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(answer("alice", id, "{\"cell\": 0}")).hasStatus(HttpStatus.BAD_REQUEST);
@@ -330,6 +337,18 @@ class PracticeControllerTest extends IntegrationTest {
         assertThat(answer("bob", id, "{\"cell\": 0, \"digit\": 1}")).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(reveal("bob", id)).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(mvc.get().uri("/api/practice").exchange()).hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void drillsOpenOnceTheLessonIsDoneEvenForSupporters() throws Exception {
+        makeSupporter("alice");
+        assertThat(problem(startWithoutLesson("alice", "NAKED_PAIR"), HttpStatus.FORBIDDEN).get("detail").asString())
+                .contains("NAKED_PAIR lesson");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM drill_attempts", Integer.class)).isZero();
+        // Another technique's lesson doesn't count.
+        assertThat(mvc.put().uri("/api/practice/lessons/X_WING").with(player("alice")).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(startWithoutLesson("alice", "NAKED_PAIR")).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(start("alice", "NAKED_PAIR")).hasStatusOk();
     }
 
     @Test

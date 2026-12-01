@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, CircleCheck, Coffee, Dumbbell, Eye, Infinity as Unlimited, Lock, Repeat, Target, Workflow } from 'lucide-react';
+import { ArrowRight, BookOpen, CircleCheck, Coffee, Dumbbell, Eye, Infinity as Unlimited, Lock, Repeat, RotateCw, Target, Workflow } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import {
@@ -81,7 +81,7 @@ export function PracticePage() {
       </p>
       <p className="text-base-content/70">
         Each lesson is free and provides: what to look for, a worked example, and three boards to try. Each lesson also has drills which are boards from
-        real puzzles where the next move needs the technique.
+        real puzzles where the next move needs the technique. Finish a lesson to unlock its drills.
       </p>
       <IntroLink />
       {state.status === 'loading' && <Loading />}
@@ -157,7 +157,7 @@ function ComboCard({ combo, open }: { combo: PracticeCombo; open: boolean }) {
   return (
     <li>
       {open ? (
-        <Link to={`/practice/combos/${combo.strategy}`} className="card border border-base-300 bg-base-100 shadow-sm transition-colors hover:bg-base-200" title={comboText(combo.strategy, name).summary}>
+        <Link to={`/practice/combos/${combo.strategy}`} className="card border border-base-300 bg-base-100 shadow-sm transition-colors hover:bg-base-200" title={comboText(name).summary}>
           {body}
         </Link>
       ) : (
@@ -226,6 +226,8 @@ function SupporterLink() {
 
 function TechniqueCard({ lesson, progress, drillsKnown }: { lesson: Lesson; progress: PracticeTechnique | null; drillsKnown: boolean }) {
   const info = strategyInfo(lesson.strategy)!;
+  // Drills open once the lesson is done (the server checks too).
+  const drillsLocked = drillsKnown && !(progress?.lessonDone ?? false);
   const drillsOpen = !drillsKnown || (progress?.drillsAvailable ?? false);
   return (
     <article className="card border border-base-300 bg-base-100 shadow-sm">
@@ -248,7 +250,11 @@ function TechniqueCard({ lesson, progress, drillsKnown }: { lesson: Lesson; prog
           <Link to={`/practice/${lesson.strategy}`} className={`btn btn-sm ${progress?.lessonDone ? 'btn-plain' : 'btn-primary'}`}>
             <BookOpen className="size-4" aria-hidden="true" /> {progress?.lessonDone ? 'Lesson again' : 'Lesson'}
           </Link>
-          {drillsOpen ? (
+          {drillsLocked ? (
+            <span className="btn btn-sm btn-disabled" aria-disabled="true" aria-label="Drill: finish the lesson first" title="Finish the lesson to unlock its drills">
+              <Lock className="size-4" aria-hidden="true" /> Drill
+            </span>
+          ) : drillsOpen ? (
             <Link to={`/practice/${lesson.strategy}/drill`} className={`btn btn-sm ${progress?.lessonDone ? 'btn-primary' : 'btn-plain'}`}>
               <Target className="size-4" aria-hidden="true" /> Drill
             </Link>
@@ -281,11 +287,17 @@ function LessonSteps({ lesson }: { lesson: Lesson }) {
   const tryIndex = index - 2;
   const done = index >= 2 + tries.length;
 
+  // The lesson itself works offline; only the record of finishing it needs the server, and the
+  // drills wait for that record. Starts out saving, so only a retry needs to say so.
+  const [record, setRecord] = useState<{ status: 'saving' | 'saved' } | { status: 'failed'; message: string }>({ status: 'saving' });
+  const save = useCallback(() => {
+    completeLesson(lesson.strategy)
+      .then(() => setRecord({ status: 'saved' }))
+      .catch((e: unknown) => setRecord({ status: 'failed', message: errorMessage(e) }));
+  }, [lesson.strategy]);
   useEffect(() => {
-    if (!done) return;
-    // The lesson itself works offline; only the record of finishing it needs the server.
-    completeLesson(lesson.strategy).catch(() => {});
-  }, [done, lesson.strategy]);
+    if (done) save();
+  }, [done, save]);
 
   return (
     <SubPage back={{ to: '/practice', label: 'Practice' }} icon={BookOpen} title={info.name}>
@@ -346,10 +358,32 @@ function LessonSteps({ lesson }: { lesson: Lesson }) {
               You earned the <strong>{info.name}</strong> badge. Now find {techniqueNoun(info.name)}s in boards from real puzzles.
             </p>
           </div>
+          {record.status === 'failed' && (
+            <p role="alert" className="text-sm text-error">
+              Couldn't save that you finished the lesson, so its drills are still locked. {record.message}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
-            <Link to={`/practice/${lesson.strategy}/drill`} className="btn btn-primary btn-sm">
-              <Target className="size-4" aria-hidden="true" /> Drill
-            </Link>
+            {record.status === 'saved' ? (
+              <Link to={`/practice/${lesson.strategy}/drill`} className="btn btn-primary btn-sm">
+                <Target className="size-4" aria-hidden="true" /> Drill
+              </Link>
+            ) : record.status === 'saving' ? (
+              <span className="btn btn-primary btn-sm btn-disabled" aria-disabled="true">
+                <span className="loading loading-spinner loading-xs" aria-hidden="true" /> Drill
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  setRecord({ status: 'saving' });
+                  save();
+                }}
+              >
+                <RotateCw className="size-4" aria-hidden="true" /> Try again
+              </button>
+            )}
             <Link to="/practice" className="btn btn-plain btn-sm">
               All techniques
             </Link>
@@ -392,6 +426,7 @@ type DrillState =
   | { status: 'ready'; drill: ApiDrill; finished: boolean }
   | { status: 'limit'; nextDrillAt: string }
   | { status: 'none' }
+  | { status: 'locked' }
   | { status: 'failed'; message: string };
 
 /** `/practice/{strategy}/drill`: drills of the technique, one after another. */
@@ -413,6 +448,7 @@ function DrillSession({ strategy }: { strategy: string }) {
       .catch((e: unknown) => {
         if (e instanceof DrillLimitError) setState({ status: 'limit', nextDrillAt: e.nextDrillAt });
         else if (e instanceof ApiError && e.status === 404) setState({ status: 'none' });
+        else if (e instanceof ApiError && e.status === 403) setState({ status: 'locked' });
         else setState({ status: 'failed', message: errorMessage(e) });
       });
   }, [strategy]);
@@ -436,6 +472,14 @@ function DrillSession({ strategy }: { strategy: string }) {
         <Card>
           <p>There are no {techniqueNoun(name)} drills yet. They come from new puzzles, so check back soon.</p>
           <Link to={`/practice/${strategy}`} className="btn btn-plain btn-sm w-fit">
+            <BookOpen className="size-4" aria-hidden="true" /> The lesson
+          </Link>
+        </Card>
+      )}
+      {state.status === 'locked' && (
+        <Card title={<><Lock className="size-5 text-primary" aria-hidden="true" /> Finish the lesson first</>}>
+          <p>{name} drills open once you've done its lesson: what to look for, a worked example, and three boards to try.</p>
+          <Link to={`/practice/${strategy}`} className="btn btn-primary btn-sm w-fit">
             <BookOpen className="size-4" aria-hidden="true" /> The lesson
           </Link>
         </Card>

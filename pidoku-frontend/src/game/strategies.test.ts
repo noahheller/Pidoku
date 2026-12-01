@@ -11,7 +11,7 @@ describe('strategyName', () => {
   it("names the engine's techniques for players", () => {
     expect(strategyName('HIDDEN_SINGLE_BOX')).toBe('Hidden single (box)');
     expect(strategyName('X_WING')).toBe('X-Wing');
-    expect(strategyName('INTERSECTION_REMOVAL')).toBe('Pointing and claiming');
+    expect(strategyName('INTERSECTION_REMOVAL')).toBe('Intersection removal');
   });
 
   it('turns a technique it has no name for into words', () => {

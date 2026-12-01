@@ -8,6 +8,7 @@ import dev.noahheller.pidoku.pidokuapi.practice.PracticeExceptions.DrillLimitExc
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeExceptions.DrillNotFoundException;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeExceptions.DrillOutdatedException;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeExceptions.InvalidDrillAnswerException;
+import dev.noahheller.pidoku.pidokuapi.practice.PracticeExceptions.LessonRequiredException;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeExceptions.NoComboException;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeExceptions.NoDrillsException;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeExceptions.SupportersOnlyException;
@@ -51,6 +52,9 @@ import java.util.Set;
 /**
  * Practice mode: technique drills and lesson progress. Lessons are free and bundled with the
  * frontend; the server only records which ones a player has finished.
+ *
+ * <p>A technique's drills open once the player has finished its lesson, for supporters too: the
+ * lesson is where they learn what the drill asks for.
  *
  * <p>Drills are free up to {@value #FREE_DRILLS} started in any 24 hours (a rolling window, so
  * there's no "today" to argue about) and unlimited for supporters. The count is kept here because
@@ -182,14 +186,16 @@ public class PracticeService {
      * there is any, else the one they saw longest ago. An unfinished one that an engine change has
      * left unanswerable is dropped (and doesn't count towards the limit), and a new one handed out.
      *
-     * @throws DrillLimitException if they're out of free drills (only for a new one)
-     * @throws NoDrillsException   if there are no drills of the technique
+     * @throws LessonRequiredException if they haven't finished the technique's lesson
+     * @throws DrillLimitException     if they're out of free drills (only for a new one)
+     * @throws NoDrillsException       if there are no drills of the technique
      */
     @Transactional
     public PracticeResponses.Drill start(Player player, StrategyEnum strategy) {
         Instant now = clock.instant();
         // One start at a time per player, so two at once can't both take the last free drill.
         jdbc.sql("SELECT id FROM players WHERE id = :id FOR UPDATE").param("id", player.getId()).query(Long.class).single();
+        if (!lessonDone(player, strategy.name())) throw new LessonRequiredException(strategy);
 
         Optional<Open> open = openAttempt(player, strategy);
         if (open.isPresent()) {
@@ -296,6 +302,14 @@ public class PracticeService {
     @Transactional
     public void completeLesson(Player player, StrategyEnum strategy) {
         complete(player, strategy.name());
+    }
+
+    private boolean lessonDone(Player player, String lesson) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM lesson_completions WHERE player_id = :player AND strategy = :lesson)")
+                .param("player", player.getId())
+                .param("lesson", lesson)
+                .query(Boolean.class)
+                .single();
     }
 
     /** A lesson finished: a technique's, or a combo's ({@link ComboLessons#completionKey}). */

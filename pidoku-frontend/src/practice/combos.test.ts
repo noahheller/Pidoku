@@ -42,13 +42,13 @@ describe('combo lessons', () => {
   it('names each combo and keeps its wording short', () => {
     for (const { strategy } of lessons) {
       const name = strategyName(strategy)!;
-      const text = comboText(strategy, name);
+      const text = comboText(name);
       expect(text.summary.split('. ')).toHaveLength(1);
       for (const section of text.sections) for (const point of section.points) expect((typeof point === 'string' ? point : point.text).split(' ').length).toBeLessThanOrEqual(35);
     }
     expect(comboTitle('X-Wing')).toBe('X-Wing → single');
-    expect(comboText('X_WING', 'X-Wing').summary).toBe('Find the X-Wing, then the single it leaves.');
-    expect(comboText('INTERSECTION_REMOVAL', 'Pointing and claiming').summary).toBe('Find the pointing or claiming move, then the single it leaves.');
-    expect(comboText('NAKED_PAIR', 'Naked pair').idea).toMatch(/^The naked pair doesn’t/);
+    expect(comboText('X-Wing').summary).toBe('Find the X-Wing, then the single it leaves.');
+    expect(comboText('Intersection removal').summary).toBe('Find the intersection removal, then the single it leaves.');
+    expect(comboText('Naked pair').idea).toMatch(/^The naked pair doesn’t/);
   });
 });

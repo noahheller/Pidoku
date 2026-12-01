@@ -34,6 +34,14 @@ final class PracticeExceptions {
         }
     }
 
+    /** Drills of a technique open once the player has finished its lesson. 403. */
+    static class LessonRequiredException extends ApiException {
+
+        LessonRequiredException(StrategyEnum strategy) {
+            super(HttpStatus.FORBIDDEN, "Finish the " + strategy.name() + " lesson to unlock its drills.");
+        }
+    }
+
     /** Combo lessons are a thank-you for supporters. 403. */
     static class SupportersOnlyException extends ApiException {
 
