@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, Navigate } from 'react-router';
 import type { Account } from '../api/auth';
 import { createSupporterCode, errorMessage, type Player, type SupporterCode } from '../api/client';
+import { FREE_DRILLS } from '../game/practice';
 import { KOFI_URL } from '../support';
 import { Card, LoadStatus, SubPage } from './SubPage';
 import { usePlayer } from './usePlayer';
@@ -25,7 +26,7 @@ export function SupportPage() {
 
 /**
  * A tip on Ko-fi with the player's single-use code in its message gives them a supporter badge on
- * leaderboards and unlocks the supporter looks (LookAndFeel). The code is how the tip finds the
+ * leaderboards, unlimited practice drills, the combo lessons and the supporter looks (LookAndFeel). The code is how the tip finds the
  * player: Ko-fi's details about the payer (name, email) are never kept.
  */
 export function SupportSection({ player, account, kofiUrl = KOFI_URL }: { player: Player; account: Account | null; kofiUrl?: string | null }) {
@@ -35,7 +36,11 @@ export function SupportSection({ player, account, kofiUrl = KOFI_URL }: { player
         <Coffee className="size-4 shrink-0 text-secondary" aria-hidden="true" />
         <span>
           Supporter since {new Date(player.supporterSince).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}. Thank you! Your badge shows next to your name on
-          leaderboards, and every theme, ink, digit style and celebration under{' '}
+          leaderboards, you have unlimited{' '}
+          <Link to="/practice" className="link link-primary">
+            practice drills
+          </Link>{' '}
+          and the combo lessons, and every theme, ink, digit style and celebration under{' '}
           <Link to="/me/look" className="link link-primary">
             Look &amp; feel
           </Link>{' '}
@@ -74,7 +79,11 @@ function SupportSteps({ kofiUrl, anonymous }: { kofiUrl: string; anonymous: bool
     <div className="grid gap-3">
       <p className="text-sm text-base-content/70">
         Pidoku is free and has no ads. If you enjoy it, a tip on Ko-fi helps pay for the servers. You get a <Coffee className="inline size-3.5 text-secondary" aria-hidden="true" /> supporter
-        badge next to your name on leaderboards, and all the board themes, inks, digit styles and solve celebrations under{' '}
+        badge next to your name on leaderboards, unlimited{' '}
+        <Link to="/practice" className="link link-primary">
+          practice drills
+        </Link>{' '}
+        (everyone gets {FREE_DRILLS} a day, and the lessons are free), the combo lessons (a technique, then the single it leaves), and all the board themes, inks, digit styles and solve celebrations under{' '}
         <Link to="/me/look" className="link link-primary">
           Look &amp; feel
         </Link>

@@ -4,10 +4,12 @@ import dev.noahheller.pidoku.pidokuapi.attempt.AttemptSql;
 import dev.noahheller.pidoku.pidokuapi.daily.DailyPuzzleService;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.player.ProfileVisibility;
+import dev.noahheller.pidoku.pidokuapi.practice.ComboLessons;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
 import dev.noahheller.pidoku.pidokuapi.streak.InvalidTodayException;
 import dev.noahheller.pidoku.pidokuapi.streak.Streak;
 import dev.noahheller.pidoku.pidokuapi.streak.StreakService;
+import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +21,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Player profiles, as their {@link ProfileVisibility} allows: everyone sees their own, friends see
@@ -102,8 +105,34 @@ public class ProfileService {
                 .thenComparing(PlayerProfile.RecentSolve::difficulty));
         Map<String, Long> bestById = new LinkedHashMap<>();
         bestTimes.forEach((difficulty, ms) -> bestById.put(difficulty.id(), ms));
+        // Lessons and combos (kept as COMBO_<technique>), each in the engine's order, cheapest
+        // technique first; one the engine has since dropped is left out.
+        List<PlayerProfile.Lesson> lessons = new ArrayList<>();
+        List<PlayerProfile.Lesson> combos = new ArrayList<>();
+        jdbc.sql("SELECT strategy, completed_at FROM lesson_completions WHERE player_id = :playerId")
+                .param("playerId", playerId)
+                .query(PlayerProfile.Lesson.class)
+                .list()
+                .forEach(l -> {
+                    Optional<StrategyEnum> combo = ComboLessons.comboOf(l.strategy());
+                    if (combo.isPresent()) combos.add(new PlayerProfile.Lesson(combo.get().name(), l.completedAt()));
+                    else if (known(l.strategy())) lessons.add(l);
+                });
+        Comparator<PlayerProfile.Lesson> easiestFirst = Comparator.comparing(l -> StrategyEnum.valueOf(l.strategy()));
+        lessons.sort(easiestFirst);
+        combos.sort(easiestFirst);
         return new PlayerProfile(playerId, target.displayName(), target.you(), target.visibility(),
                 target.historyVisibility(), target.historyVisible(), target.friendsSince(),
-                streak.current(), streak.best(), solves.size(), clean, bestById, List.copyOf(recent));
+                streak.current(), streak.best(), solves.size(), clean, bestById, List.copyOf(recent),
+                target.supporterSince(), List.copyOf(lessons), List.copyOf(combos));
+    }
+
+    private static boolean known(String strategy) {
+        try {
+            StrategyEnum.valueOf(strategy);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 }

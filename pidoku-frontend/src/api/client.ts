@@ -195,11 +195,14 @@ export interface DailyPuzzles {
 export class ApiError extends Error {
   /** The HTTP status, or null when the API couldn't be reached at all. */
   readonly status: number | null;
+  /** The problem details body the API sent with the error, if any (e.g. a drill limit's `nextDrillAt`). */
+  readonly problem: Record<string, unknown> | null;
 
-  constructor(message: string, status: number | null) {
+  constructor(message: string, status: number | null, problem: Record<string, unknown> | null = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.problem = problem;
   }
 }
 
@@ -464,6 +467,165 @@ export async function mergeAnonymousPlayer(anonymousToken: string): Promise<void
   await request<void>('/api/players/me/merge', { method: 'POST', body: { anonymousToken }, token: await requireToken() }, BUSY);
 }
 
+/** One technique's practice progress (pidoku-api's PracticeResponses.Technique). */
+export interface PracticeTechnique {
+  /** The engine's name, e.g. NAKED_PAIR. */
+  strategy: string;
+  lessonDone: boolean;
+  /** There are drills of it to practise. */
+  drillsAvailable: boolean;
+  /** Drills finished (solved or given up on). */
+  drillsTried: number;
+  drillsSolved: number;
+  /** Solved without a wrong answer or a hint. */
+  firstTry: number;
+}
+
+/** The player's practice page. */
+export interface Practice {
+  techniques: PracticeTechnique[];
+  freeDrills: number;
+  /** Drills they can still start in the last 24 hours; null for a supporter (unlimited). */
+  drillsLeft: number | null;
+  /** When the next free drill comes, if they have none left. */
+  nextDrillAt: string | null;
+  /** The player has a supporter badge, so the combo lessons are open to them. */
+  supporter: boolean;
+  /** The combo lessons, cheapest technique first: listed for everyone, open to supporters. */
+  combos: PracticeCombo[];
+}
+
+/** A combo lesson: the technique, then the single it leaves. */
+export interface PracticeCombo {
+  strategy: string;
+  tier: string;
+  done: boolean;
+}
+
+/** One stage of a combo board, as the engine wrote it (see practice/combos.ts). */
+export interface ApiComboStage {
+  strategy: string;
+  board: number[];
+  notes: number[];
+  solution: number[];
+  /** Every move that counts. For the single, each comes with its own explanation. */
+  moves: ({ cell: number; digit: number; step?: ExplainedMove } | { eliminations: { cell: number; digit: number }[] })[];
+  /** The move to show: the solver's. */
+  step: ExplainedMove;
+}
+
+/** A combo lesson from the API: an example and the boards to try, each the technique then the single. */
+export interface ApiComboLesson {
+  strategy: string;
+  tier: string;
+  size: number;
+  example: { first: ApiComboStage; then: ApiComboStage };
+  practice: { first: ApiComboStage; then: ApiComboStage }[];
+}
+
+/** A drill to solve: find a move the technique makes on this board. */
+export interface ApiDrill {
+  attemptId: number;
+  strategy: string;
+  size: number;
+  /** Digits, 0 for empty. */
+  board: number[];
+  /** Each cell's candidates as a bitmask (bit 1 << digit), 0 for a filled cell. */
+  notes: number[];
+  wrongTries: number;
+  /** The player has seen every drill of the technique, so this one again. */
+  repeat: boolean;
+  /** As in Practice, this drill counted. */
+  drillsLeft: number | null;
+  /** Where to look: the rows, columns and boxes of the solver's move. Shaded for techniques that work on notes. */
+  area: UnitRef[];
+  /** Hints already looked at (0 to 2), shown again when the drill is picked up. */
+  hintsUsed: number;
+}
+
+/** A move as the engine explains it (a hint's last step, or a lesson's step). */
+export interface ExplainedMove {
+  strategy: string;
+  units: UnitRef[];
+  pattern: number[];
+  blockers: number[];
+  /** The cell a digit goes in; null for a move that only removes candidates. */
+  cell: number | null;
+  digit: number | null;
+  eliminations: { cell: number; digit: number }[];
+  text: string;
+}
+
+/** What came of an answer, or of giving up. */
+export interface DrillResult {
+  verdict: 'CORRECT' | 'NOT_THIS_TECHNIQUE' | 'WRONG' | 'REVEALED';
+  wrongTries: number;
+  /** The technique's move, once the drill is finished. */
+  explanation?: ExplainedMove;
+}
+
+/** The player has used their free drills; another frees up at `nextDrillAt`. */
+export class DrillLimitError extends ApiError {
+  readonly nextDrillAt: string;
+
+  constructor(error: ApiError) {
+    super(error.message, error.status, error.problem);
+    this.name = 'DrillLimitError';
+    this.nextDrillAt = typeof error.problem?.nextDrillAt === 'string' ? error.problem.nextDrillAt : new Date(Date.now() + 86_400_000).toISOString();
+  }
+}
+
+export async function fetchPractice(signal?: AbortSignal): Promise<Practice> {
+  return request<Practice>('/api/practice', { token: await requireToken(), signal }, BUSY);
+}
+
+/**
+ * A drill of the technique: the player's unfinished one, or a new one.
+ *
+ * @throws DrillLimitError when they're out of free drills; ApiError 404 if there are none of the technique yet
+ */
+export async function startDrill(strategy: string): Promise<ApiDrill> {
+  try {
+    return await request<ApiDrill>('/api/practice/drills', { method: 'POST', body: { strategy }, token: await requireToken() }, BUSY);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 429 && e.problem?.nextDrillAt !== undefined) throw new DrillLimitError(e);
+    throw e;
+  }
+}
+
+/** Grades an answer: a digit for a cell, or candidates removed. */
+export async function answerDrill(attemptId: number, answer: { cell: number; digit: number } | { eliminations: { cell: number; digit: number }[] }): Promise<DrillResult> {
+  return request<DrillResult>(`/api/practice/drills/${attemptId}/answer`, { method: 'POST', body: answer, token: await requireToken() }, BUSY);
+}
+
+/**
+ * Hint `level` (1 or 2) on a drill: the server records it (a drill solved after a hint isn't first
+ * try) and sends the move, which the app reveals a level at a time.
+ */
+export async function hintDrill(attemptId: number, level: number): Promise<{ hintsUsed: number; explanation: ExplainedMove }> {
+  return request(`/api/practice/drills/${attemptId}/hint`, { method: 'POST', body: { level }, token: await requireToken() }, BUSY);
+}
+
+/** Gives up on a drill and gets the move to learn from. */
+export async function revealDrill(attemptId: number): Promise<DrillResult> {
+  return request<DrillResult>(`/api/practice/drills/${attemptId}/reveal`, { method: 'POST', token: await requireToken() }, BUSY);
+}
+
+/** Records a technique's lesson as finished. */
+export async function completeLesson(strategy: string): Promise<void> {
+  await request<void>(`/api/practice/lessons/${encodeURIComponent(strategy)}`, { method: 'PUT', token: await requireToken() }, BUSY);
+}
+
+/** A combo lesson, for a supporter. An ApiError with status 403 for anyone else. */
+export async function fetchCombo(strategy: string, signal?: AbortSignal): Promise<ApiComboLesson> {
+  return request<ApiComboLesson>(`/api/practice/combos/${encodeURIComponent(strategy)}`, { token: await requireToken(), signal }, BUSY);
+}
+
+/** Records a combo lesson as finished. */
+export async function completeCombo(strategy: string): Promise<void> {
+  await request<void>(`/api/practice/combos/${encodeURIComponent(strategy)}`, { method: 'PUT', token: await requireToken() }, BUSY);
+}
+
 /** The player's current and best streak, as of their own local date. */
 export async function fetchStreak(signal?: AbortSignal, now: Date = new Date()): Promise<Streak> {
   return request<Streak>(`/api/players/me/streak?today=${localDate(now)}`, { token: await requireToken(), signal }, BUSY);
@@ -537,6 +699,12 @@ export interface PlayerProfile {
   bestTimes: Partial<Record<Difficulty, number>>;
   /** The last week of dailies, newest date first. `penaltyMs` is added for mistakes and hints. */
   recent: { date: string; difficulty: Difficulty; elapsedMs: number; penaltyMs: number; mistakes: number; hintsUsed: number; late: boolean }[];
+  /** When they first supported Pidoku on Ko-fi (ISO timestamp); null if they don't have the badge. */
+  supporterSince: string | null;
+  /** The practice lessons they've finished, easiest technique first: badges on the profile. */
+  lessons: { strategy: string; completedAt: string }[];
+  /** The combo lessons (supporters only) they've finished, by technique, the same way. */
+  combos: { strategy: string; completedAt: string }[];
 }
 
 /**
@@ -729,19 +897,19 @@ async function request<T>(url: string, { method = 'GET', body, token, signal, ke
   if (response.status === 502 || response.status === 504) throw new ApiError(UNREACHABLE, response.status);
   // Other server errors are bugs; their details mean nothing to a player.
   if (response.status >= 500) throw new ApiError('Something went wrong on the Pidoku server. Try again in a moment.', response.status);
-  throw new ApiError((await problemDetail(response)) ?? `The server returned an error (${response.status}).`, response.status);
+  const problem = await problemBody(response);
+  const detail = typeof problem?.detail === 'string' ? problem.detail : null;
+  throw new ApiError(detail ?? `The server returned an error (${response.status}).`, response.status, problem);
 }
 
 const BUSY = 'The Pidoku server is busy. Try again in a moment.';
 const UNREACHABLE = "Couldn't reach the Pidoku server. Check your connection and try again.";
 
-/** The `detail` of an RFC 9457 problem details body, if the response has one. */
-async function problemDetail(response: Response): Promise<string | null> {
+/** An RFC 9457 problem details body, if the response has one. */
+async function problemBody(response: Response): Promise<Record<string, unknown> | null> {
   try {
     const body: unknown = await response.json();
-    if (typeof body === 'object' && body !== null && typeof (body as { detail?: unknown }).detail === 'string') {
-      return (body as { detail: string }).detail;
-    }
+    if (typeof body === 'object' && body !== null && !Array.isArray(body)) return body as Record<string, unknown>;
   } catch {
     // Not JSON (e.g. an HTML error page from a proxy).
   }

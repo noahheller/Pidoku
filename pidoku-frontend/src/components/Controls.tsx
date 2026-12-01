@@ -11,7 +11,14 @@ interface ControlsProps {
   onHint?: () => void;
   /** A hint is on its way. */
   hintBusy?: boolean;
+  /** No more hints to give (practice, once both are shown). */
+  hintDisabled?: boolean;
+  /** What Hint does, as its tooltip. Defaults to the game's, with its leaderboard penalties. */
+  hintTitle?: string;
 }
+
+const GAME_HINT_TITLE =
+  'A hint for the next move, a step at a time. Each step adds time on the leaderboard: 10 s for where to look, 20 s for what to look for, 60 s for the answer. A step that only clears candidates comes in full for 10 s, and the digit it leads to starts at what to look for.';
 
 const BUTTON =
   'btn max-sm:btn-sm border-base-300 bg-base-100 font-normal enabled:hover:border-primary enabled:hover:bg-primary/10 enabled:hover:text-primary';
@@ -30,7 +37,7 @@ export function spans(count: number): string[] {
   return phone.map((span, i) => `${span} ${lastAlone && i === count - 1 ? 'sm:col-span-2' : 'sm:col-span-1'}`);
 }
 
-export function Controls({ state, dispatch, restart = true, onHint, hintBusy = false }: ControlsProps) {
+export function Controls({ state, dispatch, restart = true, onHint, hintBusy = false, hintDisabled = false, hintTitle = GAME_HINT_TITLE }: ControlsProps) {
   const locked = state.completed;
   const rest: ((span: string) => ReactNode)[] = [
     (span) => (
@@ -68,8 +75,8 @@ export function Controls({ state, dispatch, restart = true, onHint, hintBusy = f
         type="button"
         className={`${BUTTON} ${span}`}
         onClick={onHint}
-        disabled={locked || hintBusy}
-        title="A hint for the next move, a step at a time. Each step adds time on the leaderboard: 10 s for where to look, 20 s for what to look for, 60 s for the answer. A step that only clears candidates comes in full for 10 s, and the digit it leads to starts at what to look for."
+        disabled={locked || hintBusy || hintDisabled}
+        title={hintTitle}
       >
         {hintBusy ? <span className="loading loading-spinner loading-xs" aria-hidden="true" /> : <Lightbulb className="size-4 shrink-0" aria-hidden="true" />} Hint
       </button>

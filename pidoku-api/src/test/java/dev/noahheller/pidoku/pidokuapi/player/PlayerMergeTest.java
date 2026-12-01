@@ -114,6 +114,43 @@ class PlayerMergeTest extends IntegrationTest {
                 .exchange();
     }
 
+    /** A drill of the technique on the fixture puzzle, at the given solve step. */
+    private long drill(String strategy, int step) {
+        return jdbc.queryForObject("""
+                INSERT INTO drills (puzzle_id, step, strategy, board, notes, empty_cells, engine_version)
+                VALUES (?, ?, ?, ?, '0', 50, 'test') RETURNING id
+                """, Long.class, puzzle.getId(), step, strategy, TestPuzzles.GIVENS);
+    }
+
+    private void drillAttempt(String uid, long drillId, String strategy, boolean finished) {
+        jdbc.update("""
+                INSERT INTO drill_attempts (player_id, drill_id, strategy, started_at, finished_at, outcome)
+                SELECT id, ?, ?, now(), CASE WHEN ? THEN now() END, CASE WHEN ? THEN 'CORRECT' END
+                FROM players WHERE firebase_uid = ?
+                """, drillId, strategy, finished, finished, uid);
+    }
+
+    @Test
+    void movesPracticeKeepingTheGooglePlayersOpenDrillAndEveryLesson() {
+        long google = addPlayer("google-uid", "Noah");
+        addPlayer("anon-uid", "Anonymous Pi");
+        long a = drill("NAKED_PAIR", 1), b = drill("NAKED_PAIR", 2), c = drill("X_WING", 3);
+        drillAttempt("google-uid", a, "NAKED_PAIR", false);
+        drillAttempt("anon-uid", b, "NAKED_PAIR", false); // clashes with the Google player's open one
+        drillAttempt("anon-uid", a, "NAKED_PAIR", true);
+        drillAttempt("anon-uid", c, "X_WING", false);
+        jdbc.update("INSERT INTO lesson_completions (player_id, strategy, completed_at) SELECT id, 'NAKED_PAIR', now() FROM players WHERE firebase_uid = 'anon-uid'");
+        jdbc.update("INSERT INTO lesson_completions (player_id, strategy, completed_at) SELECT id, s, now() FROM players, unnest(ARRAY['NAKED_PAIR', 'X_WING']) s WHERE firebase_uid = 'google-uid'");
+
+        assertThat(merge(googlePlayer("google-uid", "Noah"), "anonymous.anon-uid")).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(count("SELECT count(*) FROM drill_attempts WHERE player_id = ?", google)).isEqualTo(3);
+        assertThat(count("SELECT count(*) FROM drill_attempts WHERE player_id = ? AND finished_at IS NULL AND drill_id = ?", google, a)).isOne();
+        assertThat(count("SELECT count(*) FROM drill_attempts WHERE drill_id = ?", b)).isZero();
+        assertThat(count("SELECT count(*) FROM lesson_completions WHERE player_id = ?", google)).isEqualTo(2);
+        assertThat(count("SELECT count(*) FROM lesson_completions")).isEqualTo(2);
+    }
+
     @Test
     void movesTheAnonymousSolveOntoTheGooglePlayersLeaderboardEntry() {
         addPlayer("google-uid", "Noah");

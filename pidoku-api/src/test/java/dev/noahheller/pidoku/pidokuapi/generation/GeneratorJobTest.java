@@ -5,6 +5,7 @@ import dev.noahheller.pidoku.pidokuapi.daily.DailyPuzzle;
 import dev.noahheller.pidoku.pidokuapi.daily.DailyPuzzleRepository;
 import dev.noahheller.pidoku.pidokuapi.daily.DailyPuzzleService;
 import dev.noahheller.pidoku.pidokuapi.daily.DailySlot;
+import dev.noahheller.pidoku.pidokuapi.practice.DrillRefiller;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleService;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleSource;
@@ -52,6 +53,9 @@ class GeneratorJobTest extends IntegrationTest {
 
     @Autowired
     DailyPuzzleScheduler dailyPuzzleScheduler;
+
+    @Autowired
+    DrillRefiller drillRefiller;
 
     @Autowired
     PuzzleService puzzleService;
@@ -263,12 +267,21 @@ class GeneratorJobTest extends IntegrationTest {
 
     @Test
     void jobLeavesAFullPoolAndEveryUpcomingSlotFilled() {
-        new GeneratorJob(poolRefiller, dailyPuzzleScheduler).run(null);
+        new GeneratorJob(poolRefiller, dailyPuzzleScheduler, drillRefiller).run(null);
 
         for (Difficulty difficulty : Difficulty.values()) {
             assertThat(puzzleService.countInPool(difficulty)).as(difficulty.id()).isEqualTo(POOL_SIZE);
         }
         assertThat(dailies.count()).isEqualTo(DAILY_SLOTS);
         assertThat(generator.totalCalls()).isEqualTo(POOL_SIZE * DIFFICULTIES + DAILY_SLOTS);
+        // Every pool puzzle has drills, and no daily does.
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM puzzles p
+                WHERE p.source = 'POOL' AND NOT EXISTS (SELECT 1 FROM drills d WHERE d.puzzle_id = p.id)
+                """, Long.class)).isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM drills d JOIN puzzles p ON p.id = d.puzzle_id WHERE p.source <> 'POOL'
+                """, Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM drills", Long.class)).isPositive();
     }
 }
