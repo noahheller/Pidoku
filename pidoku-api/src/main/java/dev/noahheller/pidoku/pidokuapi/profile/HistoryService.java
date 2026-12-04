@@ -138,7 +138,8 @@ public class HistoryService {
 
     /**
      * Whose solves may show next to the player's: the viewer (unless it's their own history), and
-     * the viewer's friends whose profile and history a friend may see. Never the player themselves.
+     * the viewer's friends whose profile and history a friend may see, unless they're shadow-banned
+     * (V20). Never the player themselves.
      */
     private List<Long> company(Player viewer, long playerId) {
         record Friend(long id, String profileVisibility, String historyVisibility) {
@@ -151,7 +152,7 @@ public class HistoryService {
                         SELECT p.id, p.profile_visibility, p.history_visibility
                         FROM friendships f
                         JOIN players p ON p.id = f.friend_id
-                        WHERE f.player_id = :viewerId AND p.id <> :playerId
+                        WHERE f.player_id = :viewerId AND p.id <> :playerId AND p.banned_at IS NULL
                         """)
                 .param("viewerId", viewer.getId())
                 .param("playerId", playerId)

@@ -185,6 +185,18 @@ class ProfileControllerTest extends IntegrationTest {
     }
 
     @Test
+    void aShadowBannedPlayersProfileIsHiddenFromEveryoneButThemselves() {
+        name("bob", "Bob");
+        befriend("alice", "bob");
+        visibility("bob", "public");
+        jdbc.update("UPDATE players SET banned_at = now() WHERE firebase_uid = 'bob'");
+
+        assertThat(profile("alice", "bob")).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(profile("carol", "bob")).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(profile("bob", "bob")).hasStatusOk().bodyJson().extractingPath("$.you").isEqualTo(true);
+    }
+
+    @Test
     void aMissingPlayerLooksLikeAHiddenOne() {
         name("alice", "Alice");
 

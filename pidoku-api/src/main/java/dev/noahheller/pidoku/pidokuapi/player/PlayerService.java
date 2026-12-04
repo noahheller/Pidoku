@@ -177,6 +177,13 @@ public class PlayerService {
                         WHERE t.id = :to AND f.id = :from AND f.supporter_since IS NOT NULL
                         """)
                 .param("from", from).param("to", to).update();
+        // A shadow ban (V20) comes along with the games, or moving them would unhide them.
+        jdbc.sql("""
+                        UPDATE players t SET banned_at = COALESCE(t.banned_at, f.banned_at)
+                        FROM players f
+                        WHERE t.id = :to AND f.id = :from AND f.banned_at IS NOT NULL
+                        """)
+                .param("from", from).param("to", to).update();
 
         // At most one unfinished attempt per puzzle (attempts_open_key): keep the Google player's.
         jdbc.sql("""

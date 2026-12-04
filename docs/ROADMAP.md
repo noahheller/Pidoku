@@ -487,6 +487,10 @@ Decisions made while building it:
 - Cheating: the client still has the solution, so a determined player can cheat. That's
   accepted for a game among friends; server-side timing removes the easiest cheat
   (posting any time you like).
+  - Shadow ban (2026-12-04): `players.banned_at` (V20), set by hand (see `docs/DEVELOPMENT.md`),
+    hides a player's solves and profile from everyone but themselves. It's a shadow ban, not a
+    hard one, because anonymous accounts are free: a cheater who could tell they were banned would
+    just start over.
 - **Google sign-in.** Let players upgrade the anonymous account to Google (Firebase account
   linking keeps the same uid, so the `players` row and its attempts carry over). Until they do,
   the account lives in one browser's storage: clearing it loses the streak. Prompt for it once

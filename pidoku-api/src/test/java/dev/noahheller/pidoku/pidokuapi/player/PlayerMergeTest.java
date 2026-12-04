@@ -236,6 +236,17 @@ class PlayerMergeTest extends IntegrationTest {
     }
 
     @Test
+    void aShadowBanComesAlongSoTheMovedSolvesStayHidden() {
+        addPlayer("google-uid", "Noah");
+        long anon = addPlayer("anon-uid", null);
+        jdbc.update("UPDATE players SET banned_at = now() WHERE id = ?", anon);
+
+        assertThat(merge(googlePlayer("google-uid", "Noah"), "anonymous.anon-uid")).hasStatus2xxSuccessful();
+
+        assertThat(count("SELECT count(*) FROM players WHERE id = ? AND banned_at IS NOT NULL", id("google-uid"))).isOne();
+    }
+
+    @Test
     void takesTheAnonymousNameOnlyWhenTheGooglePlayerHasNone() {
         addPlayer("google-uid", null);
         addPlayer("anon-uid", "Pi Fan");
