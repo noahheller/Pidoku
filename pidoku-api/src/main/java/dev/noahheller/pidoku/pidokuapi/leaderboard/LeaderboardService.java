@@ -38,6 +38,9 @@ import java.util.Optional;
  *
  * <p>Two rankings: fastest overall, with the penalties added, and clean, which ranks only solves
  * with no mistakes and no hints.
+ *
+ * <p>A shadow-banned player ({@code players.banned_at}, V20) is left out of everything here except
+ * what they see themselves: their own boards rank them as before, so they can't tell.
  */
 @Service
 public class LeaderboardService {
@@ -93,6 +96,7 @@ public class LeaderboardService {
                             FROM firsts f
                             JOIN players p ON p.id = f.player_id
                             WHERE f.started_at >= :opensAt
+                              AND (p.banned_at IS NULL OR f.player_id = :viewerId)
                         ),
                         fastest AS (
                             SELECT DISTINCT ON (puzzle_id) puzzle_id, display_name, elapsed_ms, you
@@ -238,7 +242,8 @@ public class LeaderboardService {
                                    COUNT(*) OVER () AS total
                             FROM firsts f
                             JOIN players p ON p.id = f.player_id
-                            WHERE true
+                            -- Shadow-banned players only rank on their own boards.
+                            WHERE (p.banned_at IS NULL OR f.player_id = :viewerId)
                         """.formatted(AttemptSql.GAME_MS, AttemptSql.RANKED_MS) + (opensAt != null ? """
                               AND f.started_at >= :opensAt
                         """ : "") + (cleanOnly ? """

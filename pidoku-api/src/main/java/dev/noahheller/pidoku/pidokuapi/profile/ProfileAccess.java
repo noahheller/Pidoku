@@ -40,7 +40,8 @@ class ProfileAccess {
 
     /**
      * The player with this id, if the viewer may see their profile: their own, a friend's that
-     * isn't private, or a public one. Someone else's needs a Google sign-in.
+     * isn't private, or a public one. Someone else's needs a Google sign-in. A shadow-banned
+     * player's (V20) is only theirs to see; to others it looks like a private one.
      *
      * @throws GoogleSignInRequiredException if it's someone else's and the viewer is anonymous
      * @throws ProfileNotFoundException      if there's no such player, or the viewer may not see them
@@ -51,13 +52,14 @@ class ProfileAccess {
             throw new GoogleSignInRequiredException();
         }
         record Row(String displayName, String profileVisibility, String historyVisibility, Instant friendsSince,
-                   Instant supporterSince) {
+                   Instant supporterSince, boolean banned) {
         }
         // The badge as the leaderboards show it: from the first tip until any end date.
         Row row = jdbc.sql("""
                         SELECT p.display_name, p.profile_visibility, p.history_visibility, f.created_at AS friends_since,
                                CASE WHEN p.supporter_until IS NULL OR p.supporter_until > now()
-                                    THEN p.supporter_since END AS supporter_since
+                                    THEN p.supporter_since END AS supporter_since,
+                               p.banned_at IS NOT NULL AS banned
                         FROM players p
                         LEFT JOIN friendships f ON f.player_id = :viewerId AND f.friend_id = p.id
                         WHERE p.id = :playerId
@@ -68,7 +70,7 @@ class ProfileAccess {
                 .optional()
                 .orElseThrow(() -> new ProfileNotFoundException(playerId));
         ProfileVisibility visibility = ProfileVisibility.fromId(row.profileVisibility());
-        if (!visibility.visibleTo(you, row.friendsSince() != null)) {
+        if (!visibility.visibleTo(you, row.friendsSince() != null) || (row.banned() && !you)) {
             throw new ProfileNotFoundException(playerId);
         }
         return new Target(playerId, row.displayName(), you, visibility,

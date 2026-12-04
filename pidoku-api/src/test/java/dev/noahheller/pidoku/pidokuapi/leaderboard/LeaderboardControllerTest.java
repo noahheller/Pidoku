@@ -77,6 +77,10 @@ class LeaderboardControllerTest extends IntegrationTest {
                 """, a, b, b, a);
     }
 
+    private void ban(String uid) {
+        jdbc.update("UPDATE players SET banned_at = now() WHERE firebase_uid = ?", uid);
+    }
+
     private MvcTestResult leaderboard(String query) {
         return mvc.get().uri("/api/puzzles/daily/{date}/leaderboard?" + query, today).exchange();
     }
@@ -602,5 +606,77 @@ class LeaderboardControllerTest extends IntegrationTest {
     void aPuzzleBoardIsNotCached() {
         assertThat(puzzleLeaderboard(hard.getShareCode(), "")).headers()
                 .hasValue("Cache-Control", "no-cache, no-store, max-age=0, must-revalidate");
+    }
+
+    @Test
+    void aShadowBannedPlayerIsLeftOutForEveryoneElse() {
+        // The cheater has the fastest time, and the only clean one.
+        solve("cheater", hard, 30, 10, false, 0);
+        solve("alice", 200);
+        solve("bob", 300);
+        ban("cheater");
+
+        for (MvcTestResult board : List.of(leaderboard("difficulty=hard"), leaderboardAs("alice", "difficulty=hard"),
+                puzzleLeaderboard(hard.getShareCode(), ""))) {
+            assertThat(board).bodyJson().satisfies(json -> {
+                assertThat(json).extractingPath("$.total").isEqualTo(2);
+                assertThat(json).extractingPath("$.entries[*].rank").isEqualTo(List.of(1, 2));
+                assertThat(json).extractingPath("$.entries[*].elapsedMs").isEqualTo(List.of(200000, 300000));
+                assertThat(json).extractingPath("$.fastestClean").isNull();
+            });
+        }
+    }
+
+    @Test
+    void aShadowBannedPlayerStillSeesThemselvesRanked() {
+        solve("cheater", hard, 30, 10, false, 0);
+        solve("alice", 200);
+        ban("cheater");
+
+        assertThat(leaderboardAs("cheater", "difficulty=hard")).bodyJson().satisfies(json -> {
+            assertThat(json).extractingPath("$.total").isEqualTo(2);
+            assertThat(json).extractingPath("$.entries[*].you").isEqualTo(List.of(true, false));
+            assertThat(json).extractingPath("$.you.rank").isEqualTo(1);
+            assertThat(json).extractingPath("$.fastestClean.you").isEqualTo(true);
+        });
+    }
+
+    @Test
+    void aShadowBannedFriendIsLeftOutOfTheFriendsBoard() {
+        solve("alice", 200);
+        solve("cheater", 30);
+        befriend("alice", "cheater");
+        ban("cheater");
+
+        assertThat(leaderboardAs("alice", "difficulty=hard&friends=true")).bodyJson().satisfies(json -> {
+            assertThat(json).extractingPath("$.total").isEqualTo(1);
+            assertThat(json).extractingPath("$.entries[*].you").isEqualTo(List.of(true));
+        });
+    }
+
+    @Test
+    void theSummaryLeavesOutAShadowBannedPlayerForEveryoneElse() {
+        addPlayer("alice", "Alice");
+        addPlayer("cheater", "Cheater");
+        solve("alice", 200);
+        solve("cheater", 30);
+        befriend("alice", "cheater");
+        ban("cheater");
+
+        for (MvcTestResult summary : List.of(summary(), summaryAs("alice"))) {
+            assertThat(summary).bodyJson().satisfies(json -> {
+                assertThat(json).extractingPath("$.dailies[0].solved").isEqualTo(1);
+                assertThat(json).extractingPath("$.dailies[0].fastest.displayName").isEqualTo("Alice");
+            });
+        }
+        assertThat(summaryAs("alice")).bodyJson().satisfies(json -> {
+            assertThat(json).extractingPath("$.dailies[0].friendsSolved").isEqualTo(0);
+            assertThat(json).extractingPath("$.dailies[0].friendsFastest.displayName").isEqualTo("Alice");
+        });
+        assertThat(summaryAs("cheater")).bodyJson().satisfies(json -> {
+            assertThat(json).extractingPath("$.dailies[0].solved").isEqualTo(2);
+            assertThat(json).extractingPath("$.dailies[0].fastest.you").isEqualTo(true);
+            assertThat(json).extractingPath("$.dailies[0].friendsSolved").isEqualTo(1);
+        });
     }
 }

@@ -208,6 +208,27 @@ If the token ever leaks (in a log, a screenshot), regenerate it in Ko-fi and add
 version; the next revision picks it up. A leaked token can only hand out badges, which never
 affect the ranking: unwanted ones can be cleared with `supporter_since = NULL`.
 
+## Banning a cheater
+
+A shadow ban (`players.banned_at`, V20) hides a player from everyone but themselves: they're
+left out of every leaderboard and daily summary, their profile and history look private, and
+friends' puzzle histories leave out their times. To the banned player nothing changes, so
+they have no reason to start over with a new account. They stay in friends' lists, and they can
+still be added by friend code.
+
+Find the player by the name on the leaderboard, or by the id in their profile link
+(`/players/{id}`). Then, on the database:
+
+```sql
+SELECT id, firebase_uid, display_name, created_at FROM players WHERE display_name = '<name>';
+UPDATE players SET banned_at = now() WHERE id = <id>;   -- ban
+UPDATE players SET banned_at = NULL WHERE id = <id>;    -- lift the ban
+```
+
+It takes effect on the next request: leaderboards and summaries aren't cached. If a banned
+anonymous player signs in with Google, the ban moves to the Google account along with their
+solves.
+
 ## Deploying by hand
 
 CI/CD normally does this: GitHub Actions (`.github/workflows/ci.yml`) tests every pull request

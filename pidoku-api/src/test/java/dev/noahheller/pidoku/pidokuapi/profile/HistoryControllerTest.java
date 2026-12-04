@@ -211,6 +211,24 @@ class HistoryControllerTest extends IntegrationTest {
     }
 
     @Test
+    void aShadowBannedFriendsSolvesArentShown() {
+        name("alice", "Alice");
+        name("dave", "Dave");
+        name("cheater", "Cheater");
+        befriend("alice", "dave");
+        befriend("alice", "cheater");
+        jdbc.update("UPDATE players SET banned_at = now() WHERE firebase_uid = 'cheater'");
+        Puzzle shared = pool();
+        solve("alice", shared, 250, 0, 0);
+        solve("dave", shared, 200, 0, 1);
+        solve("cheater", shared, 30, 0, 2);
+
+        assertThat(history("alice", "alice")).hasStatusOk().bodyJson()
+                .extractingPath("$.entries[0].others[*].displayName").isEqualTo(List.of("Dave"));
+        assertThat(history("alice", "cheater")).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
     void inCommonKeepsOnlyPuzzlesTheViewerOrTheirFriendsSolvedToo() {
         name("bob", "Bob");
         befriend("alice", "bob");
