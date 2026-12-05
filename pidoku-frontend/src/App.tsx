@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType, useParams } from 'react-router';
 import { existingIdToken } from './api/auth';
 import { fetchByShareCode, fetchPlayer, fetchPuzzleLeaderboard } from './api/client';
@@ -13,6 +13,7 @@ import { currentCosmetics, setSupporter } from './components/cosmetics';
 import { AccountPage } from './components/AccountPage';
 import { AddFriendPage, FriendsPage } from './components/FriendsPage';
 import { LookAndFeelPage } from './components/LookAndFeel';
+import { NotFoundPage } from './components/NotFoundPage';
 import { PuzzlePicker, type PlayOptions } from './components/PuzzlePicker';
 import { StatsPage } from './components/StatsPage';
 import { Failed, Loading } from './components/SubPage';
@@ -25,6 +26,8 @@ import { hasLockedChoice } from './game/cosmetics';
 import { addRecent } from './game/recent';
 import { clearProgress, clearResult, hasAccount, loadProgress, loadRecentPuzzles, saveRecentPuzzles } from './game/storage';
 import { bundledPuzzles } from './puzzles';
+import { loadedPractice, loadPractice } from './practiceLoader';
+import { applyPageMeta } from './seo';
 
 /** Whether this browser had never signed in when the page loaded, before anything here signs it in. */
 const firstVisit = !hasAccount();
@@ -54,7 +57,10 @@ const firstVisit = !hasAccount();
  *
  * Any of them opened with `?ref=share` (share links carry it) records a share-link visit.
  *
- * firebase.json serves index.html for every path, so these all load the app.
+ * The public ones (home, tutorial, practice, its intro and lessons, privacy) are prerendered to
+ * their own HTML at build time; firebase.json serves app.html for the rest, and 404.html (the
+ * NotFoundPage) with a 404 for any other address. seo.ts gives each its title and whether search
+ * engines index it, and seo.test.ts checks firebase.json covers every route here.
  */
 function App() {
   const [recent, setRecent] = useState(loadRecentPuzzles);
@@ -62,6 +68,7 @@ function App() {
   useShareArrival();
   useSupporterCheck();
   useScrollToTopOnNewPage();
+  usePageMeta();
 
   // Solves the API couldn't be told about at the time (see api/completions.ts), and analytics
   // events waiting to be sent: try again now, and whenever the connection comes back.
@@ -114,23 +121,40 @@ function App() {
       <Route path="/f/:code" element={<AddFriendPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/tutorial" element={<TutorialPage />} />
-      <Route path="/practice" element={<Lazy><PracticePage /></Lazy>} />
-      <Route path="/practice/intro" element={<Lazy><PracticeIntroPage /></Lazy>} />
-      <Route path="/practice/combos/:strategy" element={<Lazy><ComboPage /></Lazy>} />
-      <Route path="/practice/:strategy" element={<Lazy><LessonPage /></Lazy>} />
-      <Route path="/practice/:strategy/drill" element={<Lazy><DrillPage /></Lazy>} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="/practice" element={<PracticePage />} />
+      <Route path="/practice/intro" element={<PracticeIntroPage />} />
+      <Route path="/practice/combos/:strategy" element={<ComboPage />} />
+      <Route path="/practice/:strategy" element={<LessonPage />} />
+      <Route path="/practice/:strategy/drill" element={<DrillPage />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }
 
-// Practice, with its bundled lessons, loads the first time it's opened rather than with the home screen.
-const practice = () => import('./components/Practice');
-const PracticePage = lazy(() => practice().then((m) => ({ default: m.PracticePage })));
-const LessonPage = lazy(() => practice().then((m) => ({ default: m.LessonPage })));
-const DrillPage = lazy(() => practice().then((m) => ({ default: m.DrillPage })));
-const PracticeIntroPage = lazy(() => practice().then((m) => ({ default: m.PracticeIntroPage })));
-const ComboPage = lazy(() => practice().then((m) => ({ default: m.ComboPage })));
+/**
+ * A practice page: straight away once practice has loaded, otherwise on demand with a spinner.
+ * Which of the two is picked once, when the page opens, so it isn't remounted (losing a lesson's
+ * place) when practice finishes loading.
+ */
+function practicePage(name: 'PracticePage' | 'LessonPage' | 'DrillPage' | 'PracticeIntroPage' | 'ComboPage') {
+  const OnDemand = lazy(() => loadPractice().then((m) => ({ default: m[name] })));
+  return function PracticeRoute() {
+    const [Loaded] = useState<ComponentType | null>(() => loadedPractice()?.[name] ?? null);
+    return Loaded ? (
+      <Loaded />
+    ) : (
+      <Lazy>
+        <OnDemand />
+      </Lazy>
+    );
+  };
+}
+
+const PracticePage = practicePage('PracticePage');
+const LessonPage = practicePage('LessonPage');
+const DrillPage = practicePage('DrillPage');
+const PracticeIntroPage = practicePage('PracticeIntroPage');
+const ComboPage = practicePage('ComboPage');
 
 /** A page loaded on demand, with a spinner until it's there. */
 function Lazy({ children }: { children: ReactNode }) {
@@ -172,6 +196,12 @@ function useScrollToTopOnNewPage() {
   useEffect(() => {
     if (navigationType !== 'POP') window.scrollTo(0, 0);
   }, [pathname, navigationType]);
+}
+
+/** The tab's title, and what search engines are told about the page (seo.ts). */
+function usePageMeta() {
+  const { pathname } = useLocation();
+  useEffect(() => applyPageMeta(document, pathname), [pathname]);
 }
 
 function useSupporterCheck() {
