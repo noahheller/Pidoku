@@ -1,8 +1,9 @@
-import type { ExplainedMove } from '../api/client';
+import type { ExplainedMove, UnitRef } from '../api/client';
 import type { BoardHighlight } from '../components/Board';
 import { newGame, type GameState } from './game';
 import { cellsOfUnits, whereToLook } from './hints';
-import { EMPTY, rulesFor } from './rules';
+import { boxOf, colOf, EMPTY, rowOf, rulesFor, unitIsFullFor } from './rules';
+import { strategyName } from './strategies';
 
 /**
  * Practice mode: technique lessons and "find the move" drills. A drill board is a moment from a
@@ -132,16 +133,60 @@ export function techniqueNoun(name: string): string {
   return /^[A-Z]-/.test(name) ? name : name.toLowerCase();
 }
 
-/** What to tell the player about an answer that wasn't it. */
-export function verdictMessage(verdict: Exclude<Verdict, 'CORRECT'>, answer: DrillAnswer, techniqueName: string): string {
+/**
+ * Why `digit` can't go in `cell`: the first of its row, column and box that already has all the
+ * copies π allows ("row 3 already has a 4", "box 5 already has both its 5s"), or null if none does.
+ */
+export function whyNot(size: number, values: readonly number[], cell: number, digit: number): string | null {
+  const rules = rulesFor(size);
+  const names = [`row ${rowOf(rules, cell) + 1}`, `column ${colOf(rules, cell) + 1}`, `box ${boxOf(rules, cell) + 1}`];
+  const full = rules.unitsOf[cell].findIndex((unit) => unitIsFullFor(rules, values, unit, digit));
+  if (full < 0) return null;
+  return `${names[full]} already has ${rules.frequency[digit] > 1 ? `both its ${digit}s` : `a ${digit}`}`;
+}
+
+/**
+ * What to tell the player about an answer that wasn't it. A wrong digit says why when the board
+ * shows it (`why`, from {@link whyNot}): feedback that explains teaches more than "wrong".
+ */
+export function verdictMessage(verdict: Exclude<Verdict, 'CORRECT'>, answer: DrillAnswer, techniqueName: string, why: string | null = null): string {
   if (verdict === 'WRONG') {
-    return answer.kind === 'place'
-      ? `That ${answer.digit} doesn't go there. Have another look.`
-      : 'One of those candidates is the answer for its cell, so it can’t come out. Have another look.';
+    if (answer.kind === 'remove') return 'One of those notes is the answer for its cell, so it has to stay. Have another look.';
+    return why
+      ? `That ${answer.digit} can’t go there: ${why}.`
+      : `Nothing rules a ${answer.digit} out there, but nothing makes it the only choice either. Have another look.`;
   }
   return answer.kind === 'place'
     ? `That's the right digit, but it isn't found with ${article(techniqueName)} ${techniqueNoun(techniqueName)}. Look for one.`
-    : `Those candidates can come out, but not because of ${article(techniqueName)} ${techniqueNoun(techniqueName)}. Look for one.`;
+    : `Those notes can come out, but not because of ${article(techniqueName)} ${techniqueNoun(techniqueName)}. Look for one.`;
+}
+
+/** What a placing board's first step asks the player to find. */
+const FIND: Record<string, string> = {
+  HIDDEN_SINGLE_BOX: 'Find a box where a digit has only one place left.',
+  HIDDEN_SINGLE_LINE: 'Find a row or column where a digit has only one place left.',
+  NAKED_SINGLE: 'Find a cell that can only take one digit.',
+  TWIN_SPLIT: 'Find a row, column or box missing both its 1s or both its 5s, with three places for them.',
+};
+
+/**
+ * What to do on a board, as numbered steps shown above it: what to find, then what to tap.
+ *
+ * @param lookIn   the shaded area for a technique that works on notes (null if none)
+ * @param notesOn  whether Notes is on right now: the steps say to switch it if it's the wrong way round
+ * @param anySingle a combo's second stage: any single the technique left counts, so don't name one
+ */
+export function boardSteps(strategy: string, lookIn: readonly UnitRef[] | null, notesOn: boolean, anySingle = false): string[] {
+  if (placesDigits(strategy)) {
+    const find = anySingle ? 'Find a cell down to one note, or a digit with one place left in a row, column or box.' : (FIND[strategy] ?? 'Find the cell.');
+    return [find, notesOn ? 'Turn Notes off, then tap that cell and the digit.' : 'Tap that cell, then the digit.'];
+  }
+  const noun = techniqueNoun(strategyName(strategy) ?? strategy);
+  return [
+    lookIn ? `${whereToLook(lookIn)} Find the ${noun} in the shaded cells.` : `Find the ${noun}.`,
+    `${notesOn ? 'Tap a cell, then a digit' : 'Turn Notes on, then tap a cell and a digit'}, to take that note out. Do it for each note the ${noun} rules out.`,
+    'Press Check.',
+  ];
 }
 
 /** "an" before "X-Wing" and "intersection", "a" otherwise. */

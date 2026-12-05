@@ -1,16 +1,17 @@
-import { CircleAlert, CircleCheck, Eye, Lightbulb, Pencil, Trash2 } from 'lucide-react';
+import { CircleAlert, CircleCheck, Eye, Lightbulb, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { errorMessage, type ExplainedMove, type UnitRef } from '../api/client';
 import { gameReducer, type GameAction } from '../game/game';
-import { cellsOfUnits, whereToLook } from '../game/hints';
+import { cellsOfUnits } from '../game/hints';
 import { actionForKey } from '../game/keys';
-import { answerOf, asShown, drillGame, placesDigits, PRACTICE_HINTS, practiceHint, techniqueNoun, verdictMessage, type DrillAnswer, type DrillBoardDef, type Verdict } from '../game/practice';
+import { answerOf, asShown, boardSteps, drillGame, placesDigits, PRACTICE_HINTS, practiceHint, techniqueNoun, verdictMessage, whyNot, type DrillAnswer, type DrillBoardDef, type Verdict } from '../game/practice';
 import { EMPTY } from '../game/rules';
 import { strategyName } from '../game/strategies';
 import { moveHighlight, notesAfter } from '../practice/lessons';
 import { Board } from './Board';
 import { Controls } from './Controls';
 import { NumberPad } from './NumberPad';
+import { PiSays, type PiMood } from './PiGuide';
 
 interface DrillBoardProps {
   def: DrillBoardDef;
@@ -29,7 +30,7 @@ interface DrillBoardProps {
   area?: readonly UnitRef[] | null;
   /** Hint `level` (1 or 2): the move to hint towards. Locally for a lesson; the server records it for a drill. */
   hint: (level: number) => Promise<ExplainedMove>;
-  /** Hints already looked at, for a drill picked up again. */
+  /** Hints shown from the start: those already looked at, for a drill picked up again, or a lesson's free first one. */
   initialHints?: number;
   /**
    * Show the notes even for a single: a combo's single is found on the notes the technique before
@@ -84,7 +85,8 @@ export function DrillBoard({ def, strategy, grade, reveal, onFinished, area = nu
     fetchHint(level);
   };
 
-  // A drill picked up again shows the hints the player had already seen (asking again is free).
+  // A drill picked up again shows the hints the player had already seen (asking again is free),
+  // and a lesson board for a technique that places a digit starts with its first.
   // hintBusy starts out true for it. Only once: `hint` is a new function on every render of the
   // page, and asking again after the drill is finished would get a 409 in place of the result.
   const replayed = useRef(false);
@@ -120,12 +122,13 @@ export function DrillBoard({ def, strategy, grade, reveal, onFinished, area = nu
             onFinished?.(true);
           } else {
             reset();
-            setStatus({ kind: 'playing', message: verdictMessage(verdict, answer, strategyName(strategy) ?? strategy) });
+            const why = answer.kind === 'place' ? whyNot(def.size, def.board, answer.cell, answer.digit) : null;
+            setStatus({ kind: 'playing', message: verdictMessage(verdict, answer, strategyName(strategy) ?? strategy, why) });
           }
         })
         .catch((e: unknown) => setStatus({ kind: 'failed', message: errorMessage(e) }));
     },
-    [grade, show, reset, onFinished, strategy],
+    [grade, show, reset, onFinished, strategy, def],
   );
 
   const giveUp = () => {
@@ -167,6 +170,17 @@ export function DrillBoard({ def, strategy, grade, reveal, onFinished, area = nu
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [state.rules, play]);
 
+  const mood: PiMood =
+    status.kind === 'done'
+      ? status.solved
+        ? 'happy'
+        : 'talk'
+      : status.kind === 'failed' || (status.kind === 'playing' && status.message)
+        ? 'oops'
+        : shownHint
+          ? 'think'
+          : 'talk';
+
   const highlight =
     status.kind === 'done' && status.move
       ? moveHighlight(def.size, status.move)
@@ -180,44 +194,47 @@ export function DrillBoard({ def, strategy, grade, reveal, onFinished, area = nu
 
   return (
     <div className="grid gap-3">
-      <div className="min-h-12" aria-live="polite">
-        {status.kind === 'done' ? (
-          <div className={`alert alert-soft ${status.solved ? 'alert-success' : 'alert-info'} items-start`}>
-            {status.solved ? <CircleCheck className="size-5 shrink-0" aria-hidden="true" /> : <Eye className="size-5 shrink-0" aria-hidden="true" />}
-            <div className="grid gap-1">
-              <p className="font-semibold">{status.solved ? `That's the ${doneName(status.move, name)}.` : `Here's the ${doneName(status.move, name)}.`}</p>
-              {status.move && <p className="text-sm text-base-content">{status.move.text}</p>}
-            </div>
+      <PiSays mood={mood}>
+        <div className="grid gap-2 text-sm">
+          <div aria-live="polite">
+            {status.kind === 'done' ? (
+              <div className="grid gap-1">
+                <p className="flex items-start gap-1.5 font-semibold">
+                  {status.solved ? <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" /> : <Eye className="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />}
+                  {status.solved ? `That's the ${doneName(status.move, name)}.` : `Here's the ${doneName(status.move, name)}.`}
+                </p>
+                {status.move && <p>{status.move.text}</p>}
+              </div>
+            ) : status.kind === 'failed' ? (
+              <p role="alert" className="flex items-start gap-1.5 text-error">
+                <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {status.message}
+              </p>
+            ) : status.kind === 'playing' && status.message ? (
+              <p role="alert" className="flex items-start gap-1.5">
+                <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" /> {status.message}
+              </p>
+            ) : (
+              <ol aria-label="What to do" className="grid list-decimal gap-0.5 pl-4">
+                {boardSteps(strategy, lookIn, state.notesMode, keepNotes).map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            )}
           </div>
-        ) : status.kind === 'failed' ? (
-          <p role="alert" className="flex items-start gap-1.5 text-sm text-error">
-            <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {status.message}
-          </p>
-        ) : status.kind === 'playing' && status.message ? (
-          <p role="alert" className="flex items-start gap-1.5 text-sm text-warning">
-            <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {status.message}
-          </p>
-        ) : (
-          <p className="flex items-start gap-1.5 text-sm text-base-content/70">
-            <Pencil className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            {placesDigits(strategy)
-              ? 'Find the cell, then write its digit with Notes off.'
-              : `${lookIn ? `${whereToLook(lookIn)} The pattern is in the shaded cells. Find it, then take` : 'Find the pattern, then take'} the candidates it rules out of the notes (Notes on: tap a cell, then the digit), and press Check.`}
-          </p>
-        )}
-      </div>
-      {shownHint && status.kind !== 'done' && (
-        <section role="status" aria-label="Hint" className="flex items-start gap-1.5 rounded-box border border-warning/40 bg-warning/10 p-3 text-sm">
-          <Lightbulb className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-          <p>
-            <span className="font-semibold">
-              Hint {hints!.level} of {PRACTICE_HINTS}:
-            </span>{' '}
-            {shownHint.text}{' '}
-            <span className="text-base-content/70">{hints!.level < PRACTICE_HINTS ? 'Tap Hint again to get closer.' : 'Still stuck? Show me gives you the move.'}</span>
-          </p>
-        </section>
-      )}
+          {shownHint && status.kind !== 'done' && (
+            <section role="status" aria-label="Hint" className="flex items-start gap-1.5 rounded-field bg-warning/10 p-2">
+              <Lightbulb className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+              <p>
+                <span className="font-semibold">
+                  Hint {hints!.level} of {PRACTICE_HINTS}:
+                </span>{' '}
+                {shownHint.text}{' '}
+                <span className="text-base-content/70">{hints!.level < PRACTICE_HINTS ? 'Tap Hint again to get closer.' : 'Still stuck? Show me gives you the move.'}</span>
+              </p>
+            </section>
+          )}
+        </div>
+      </PiSays>
 
       <div className="flex flex-wrap items-start justify-center gap-6">
         <Board state={state} onSelect={(i) => playing && dispatch({ type: 'select', index: i })} highlight={highlight} />
