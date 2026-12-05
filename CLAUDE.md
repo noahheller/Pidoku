@@ -123,6 +123,13 @@ API tests extend `support/IntegrationTest` (full app + Testcontainers Postgres, 
 - `api/client.ts` always calls relative `/api` URLs. In production Firebase Hosting rewrites `/api/**`
   to Cloud Run (`firebase.json`), so the app is same-origin with no CORS. When the API is unreachable,
   it falls back to bundled puzzles in `src/puzzles/*.json`, which are engine `Main` output from `output/`.
+- `npm run build` prerenders the public pages (home, tutorial, practice and its lessons, privacy) to their
+  own HTML (`src/prerender/`, `scripts/prerender.mjs`), plus `404.html` and `sitemap.xml`. `seo.ts` holds
+  each page's title, description and canonical link, and whether it's indexed. Other routes are served
+  `app.html`, the unrendered shell, marked noindex; anything else gets a real 404. **A new route needs a
+  rewrite and an `X-Robots-Tag` header in `firebase.json`**, or a place in `seo.ts` if it's public;
+  `seo.test.ts` fails until it has one. Prerendering runs the app in Node with no storage and no effects,
+  so code that runs during render must cope with `localStorage` being missing.
 - Complete daily responses are CDN-cached by Firebase Hosting, so an API change that alters them needs
   a hosting deploy to clear the cache.
 - "Today" is the player's local date. The API only serves dates that are today somewhere (UTC yesterday

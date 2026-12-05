@@ -3,6 +3,8 @@
     "public": "pidoku-frontend/dist",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "predeploy": ["npm --prefix pidoku-frontend run build"],
+    "cleanUrls": true,
+    "trailingSlash": false,
     "rewrites": [
       {
         "source": "/api/**",
@@ -12,7 +14,10 @@
         "source": "/actuator/health/liveness",
         "run": { "serviceId": "pidoku-api-service", "region": "us-east4" }
       },
-      { "source": "**", "destination": "/index.html" }
+      { "source": "/@(me|friends)", "destination": "/app.html" },
+      { "source": "/@(p|local|leaderboard|me|friends|players|f)/**", "destination": "/app.html" },
+      { "source": "/practice/combos/**", "destination": "/app.html" },
+      { "source": "/practice/*/drill", "destination": "/app.html" }
     ],
     "headers": [
       {
@@ -22,6 +27,22 @@
       {
         "source": "/assets/**",
         "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+      },
+      {
+        "source": "/@(me|friends|app)",
+        "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+      },
+      {
+        "source": "/@(p|local|leaderboard|me|friends|players|f)/**",
+        "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+      },
+      {
+        "source": "/practice/combos/**",
+        "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+      },
+      {
+        "source": "/practice/*/drill",
+        "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
       }
     ]
   }

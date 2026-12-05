@@ -434,3 +434,9 @@
   outline: none;
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 22%, transparent);
 }
+
+/* A prerendered page (scripts/prerender.mjs) holds its animations until the app replaces it (main.tsx),
+   so the home page's digits write in once rather than starting, then starting again. */
+#root[data-prerendered] * {
+  animation-play-state: paused !important;
+}

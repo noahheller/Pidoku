@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && npm run prerender",
+    "prerender": "vite build --ssr src/prerender/entry.tsx --outDir dist-ssr && node scripts/prerender.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "build:e2e": "tsc -b && VITE_E2E_AUTH=1 vite build --outDir dist-e2e",
+    "build:e2e": "tsc -b && VITE_E2E_AUTH=1 vite build --outDir dist-e2e && npm run prerender -- dist-e2e",
     "e2e": "playwright test"
   },
   "dependencies": {
