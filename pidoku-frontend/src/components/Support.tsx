@@ -1,5 +1,5 @@
 import { Check, Coffee, Copy, ExternalLink, TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState, type MouseEvent } from 'react';
 import { Link, Navigate } from 'react-router';
 import type { Account } from '../api/auth';
 import { createSupporterCode, errorMessage, type Player, type SupporterCode } from '../api/client';
@@ -55,13 +55,23 @@ export function SupportSection({ player, account, kofiUrl = KOFI_URL }: { player
 
 type CodeState = { status: 'none' } | { status: 'loading' } | { status: 'ready'; code: SupporterCode } | { status: 'failed'; message: string };
 
+/**
+ * The tip only finds the player through the code in its message, so "Tip on Ko-fi" waits until
+ * they've got the code and copied it (with the button or by hand). Pressed before that, it says
+ * which step is missing and points at its button instead of opening Ko-fi.
+ */
 function SupportSteps({ kofiUrl, anonymous }: { kofiUrl: string; anonymous: boolean }) {
   const [state, setState] = useState<CodeState>({ status: 'none' });
   const [copied, setCopied] = useState(false);
+  const [tipBlocked, setTipBlocked] = useState(false);
+  const getButton = useRef<HTMLButtonElement>(null);
+  const copyButton = useRef<HTMLButtonElement>(null);
+  const canTip = state.status === 'ready' && copied;
 
   const getCode = () => {
     setState({ status: 'loading' });
     setCopied(false);
+    setTipBlocked(false);
     createSupporterCode()
       .then((code) => setState({ status: 'ready', code }))
       .catch((e: unknown) => setState({ status: 'failed', message: errorMessage(e) }));
@@ -70,9 +80,17 @@ function SupportSteps({ kofiUrl, anonymous }: { kofiUrl: string; anonymous: bool
     try {
       await navigator.clipboard.writeText(code);
       setCopied(true);
+      setTipBlocked(false);
     } catch {
       // No clipboard access: the code is on screen to copy by hand.
     }
+  };
+
+  const tip = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (canTip) return;
+    e.preventDefault();
+    setTipBlocked(true);
+    (state.status === 'ready' ? copyButton : getButton).current?.focus();
   };
 
   return (
@@ -90,8 +108,8 @@ function SupportSteps({ kofiUrl, anonymous }: { kofiUrl: string; anonymous: bool
         . None of it changes your rank.
       </p>
       <ol className="list-decimal grid gap-1 pl-5 text-sm">
-        <li>Get your code (it works once, for 30 days).</li>
-        <li>Paste it into the message of your tip on Ko-fi.</li>
+        <li>Get your code (it works once, for 30 days) and copy it.</li>
+        <li>Paste it into the message of your tip on Ko-fi. Without it, the tip can't find you.</li>
         <li>Your badge and the rest appear once Ko-fi tells us about the tip, usually within a minute. Reload this page to see them.</li>
       </ol>
       {anonymous && (
@@ -108,12 +126,18 @@ function SupportSteps({ kofiUrl, anonymous }: { kofiUrl: string; anonymous: bool
       )}
 
       {state.status === 'ready' ? (
-        <div className="grid gap-2 rounded-box bg-base-200 p-3">
+        <div
+          className="grid gap-2 rounded-box bg-base-200 p-3"
+          onCopy={() => {
+            setCopied(true);
+            setTipBlocked(false);
+          }}
+        >
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xl font-bold tracking-wider select-all" aria-label={`Your supporter code: ${state.code.code.split('').join(' ')}`}>
               {state.code.code}
             </span>
-            <button type="button" className="btn btn-plain btn-sm ml-auto" onClick={() => copy(state.code.code)}>
+            <button ref={copyButton} type="button" className="btn btn-plain btn-sm ml-auto" onClick={() => copy(state.code.code)}>
               {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
               {copied ? 'Copied' : 'Copy code'}
             </button>
@@ -121,7 +145,7 @@ function SupportSteps({ kofiUrl, anonymous }: { kofiUrl: string; anonymous: bool
           <p className="text-xs text-base-content/60">Only the code links your tip to you: Pidoku keeps nothing Ko-fi knows about you, such as your name or email.</p>
         </div>
       ) : (
-        <button type="button" className="btn btn-plain btn-sm w-fit" onClick={getCode} disabled={state.status === 'loading'}>
+        <button ref={getButton} type="button" className="btn btn-plain btn-sm w-fit" onClick={getCode} disabled={state.status === 'loading'}>
           {state.status === 'loading' && <span className="loading loading-spinner loading-xs" aria-hidden="true" />}
           Get my supporter code
         </button>
@@ -132,7 +156,17 @@ function SupportSteps({ kofiUrl, anonymous }: { kofiUrl: string; anonymous: bool
         </p>
       )}
 
-      <a href={kofiUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-secondary w-fit">
+      {tipBlocked && !canTip && (
+        <p role="alert" className="flex items-start gap-2 text-sm text-warning">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>
+            {state.status === 'ready'
+              ? "Copy your code first, then paste it into the message of your tip. Without it, the tip can't find you."
+              : "Get your supporter code and copy it first, then paste it into the message of your tip. Without it, the tip can't find you."}
+          </span>
+        </p>
+      )}
+      <a href={kofiUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-secondary w-fit" onClick={tip}>
         <Coffee className="size-4" aria-hidden="true" /> Tip on Ko-fi <ExternalLink className="size-3.5" aria-hidden="true" />
       </a>
     </div>
