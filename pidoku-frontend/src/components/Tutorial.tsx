@@ -8,6 +8,7 @@ import { highlightFor, isDone, lessons, nextStep, tutorialPuzzle, type Lesson } 
 import { Board, type BoardHighlight } from './Board';
 import { Controls } from './Controls';
 import { NumberPad } from './NumberPad';
+import { PiSays } from './PiGuide';
 
 interface TutorialProps {
   /** Called once the player finishes or skips it (it's then remembered as seen). */
@@ -114,9 +115,9 @@ export function Tutorial({ onDone, doneLabel, onBack }: TutorialProps) {
               <h2 id="lesson-title" className="flex items-center gap-1.5 text-lg font-bold">
                 <Trophy className="size-5 text-success" aria-hidden="true" /> That's Pidoku
               </h2>
-              <p>
+              <PiSays mood="happy">
                 You solved it{state.mistakes > 0 ? ` with ${state.mistakes} mistake${state.mistakes === 1 ? '' : 's'}` : ' without a mistake'}. Every puzzle follows the same rules.
-              </p>
+              </PiSays>
               <button type="button" className="btn btn-primary mt-1 sm:w-fit" onClick={() => finish('completed')} autoFocus>
                 {doneLabel} <ArrowRight className="size-4" aria-hidden="true" />
               </button>
@@ -126,19 +127,23 @@ export function Tutorial({ onDone, doneLabel, onBack }: TutorialProps) {
               <h2 id="lesson-title" className="text-lg font-bold">
                 {lesson.title}
               </h2>
-              <p>{lesson.body}</p>
-              {lesson.kind === 'place' && <p className="text-sm text-base-content/70">{lesson.instruction}</p>}
-              {hint && <p className="flex items-start gap-1.5 text-sm"><Lightbulb className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" /> {hint}</p>}
-              {wrong && (
-                <p role="alert" className="flex items-start gap-1.5 text-sm text-error">
-                  <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> That's not it: a wrong digit shows in red and counts as a mistake. Tap Erase or Undo, then try again.
-                </p>
-              )}
-              {writingNotes && !wrong && (
-                <p className="flex items-start gap-1.5 text-sm text-secondary">
-                  <Pencil className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> Notes is on, so digits go in as notes. Turn it off to write one.
-                </p>
-              )}
+              <PiSays mood={wrong ? 'oops' : hint ? 'think' : 'talk'}>
+                <div className="grid gap-2">
+                  <p>{lesson.body}</p>
+                  {lesson.kind === 'place' && <p className="text-sm text-base-content/70">{lesson.instruction}</p>}
+                  {hint && <p className="flex items-start gap-1.5 text-sm"><Lightbulb className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" /> {hint}</p>}
+                  {wrong && (
+                    <p role="alert" className="flex items-start gap-1.5 text-sm text-error">
+                      <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> That's not it: a wrong digit shows in red and counts as a mistake. Tap Erase or Undo, then try again.
+                    </p>
+                  )}
+                  {writingNotes && !wrong && (
+                    <p className="flex items-start gap-1.5 text-sm text-secondary">
+                      <Pencil className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> Notes is on, so digits go in as notes. Turn it off to write one.
+                    </p>
+                  )}
+                </div>
+              </PiSays>
               <div className="mt-1 flex flex-wrap gap-2">
                 {lesson.kind === 'info' && (
                   <button type="button" className="btn btn-primary btn-sm" onClick={() => setIndex((i) => i + 1)} autoFocus>

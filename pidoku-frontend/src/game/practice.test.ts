@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import lessonsFile from '../practice/lessons.json';
 import type { ExplainedMove } from '../api/client';
 import { gameReducer } from './game';
-import { answerOf, asShown, drillGame, LESSON_TECHNIQUES, drillsLeftText, FREE_DRILLS, gradeLocally, nextDrillText, placesDigits, practiceHint, techniqueNoun, verdictMessage, type DrillAnswer, type DrillBoardDef, type DrillMove } from './practice';
+import { answerOf, asShown, boardSteps, drillGame, LESSON_TECHNIQUES, drillsLeftText, FREE_DRILLS, gradeLocally, nextDrillText, placesDigits, practiceHint, techniqueNoun, verdictMessage, whyNot, type DrillAnswer, type DrillBoardDef, type DrillMove } from './practice';
 
 interface LessonBoard extends DrillBoardDef {
   moves: DrillMove[];
@@ -217,10 +217,56 @@ describe('wording', () => {
   it('says what was wrong with an answer', () => {
     const place: DrillAnswer = { kind: 'place', cell: 0, digit: 4 };
     const remove: DrillAnswer = { kind: 'remove', eliminations: [{ cell: 0, digit: 4 }] };
-    expect(verdictMessage('WRONG', place, 'X-Wing')).toContain("That 4 doesn't go there");
+    expect(verdictMessage('WRONG', place, 'X-Wing')).toContain('Nothing rules a 4 out there');
+    expect(verdictMessage('WRONG', place, 'X-Wing', 'row 3 already has a 4')).toBe('That 4 can’t go there: row 3 already has a 4.');
     expect(verdictMessage('WRONG', remove, 'X-Wing')).toContain('is the answer for its cell');
     expect(verdictMessage('NOT_THIS_TECHNIQUE', place, 'X-Wing')).toContain('found with an X-Wing');
     expect(verdictMessage('NOT_THIS_TECHNIQUE', remove, 'Naked pair')).toContain('because of a naked pair');
     expect(verdictMessage('NOT_THIS_TECHNIQUE', remove, 'Intersection')).toContain('because of an intersection');
+  });
+});
+
+describe('boardSteps', () => {
+  it('asks a single to find the cell, then tap it and the digit', () => {
+    expect(boardSteps('HIDDEN_SINGLE_BOX', null, false)).toEqual(['Find a box where a digit has only one place left.', 'Tap that cell, then the digit.']);
+    expect(boardSteps('NAKED_SINGLE', null, true)[1]).toBe('Turn Notes off, then tap that cell and the digit.');
+  });
+
+  it("doesn't name the single after a combo's technique, since any one counts", () => {
+    expect(boardSteps('HIDDEN_SINGLE_LINE', null, false, true)[0]).toBe('Find a cell down to one note, or a digit with one place left in a row, column or box.');
+  });
+
+  it('walks an elimination through where to look, taking notes out, and Check', () => {
+    expect(boardSteps('NAKED_PAIR', [{ type: 'row', index: 2 }], true)).toEqual([
+      'Look at row 3. Find the naked pair in the shaded cells.',
+      'Tap a cell, then a digit, to take that note out. Do it for each note the naked pair rules out.',
+      'Press Check.',
+    ]);
+    expect(boardSteps('X_WING', null, false)[0]).toBe('Find the X-Wing.');
+    expect(boardSteps('X_WING', null, false)[1]).toMatch(/^Turn Notes on, then tap a cell and a digit, to take that note out\./);
+  });
+});
+
+describe('whyNot', () => {
+  const board = new Array<number>(81).fill(0);
+
+  it('names the row, column or box that already has the digit', () => {
+    const values = [...board];
+    values[5] = 4; // row 1
+    expect(whyNot(9, values, 0, 4)).toBe('row 1 already has a 4');
+    values[5] = 0;
+    values[27] = 4; // column 1
+    expect(whyNot(9, values, 0, 4)).toBe('column 1 already has a 4');
+    values[27] = 0;
+    values[20] = 4; // box 1
+    expect(whyNot(9, values, 0, 4)).toBe('box 1 already has a 4');
+  });
+
+  it('only blocks a 1 or 5 once both are in', () => {
+    const values = [...board];
+    values[3] = 5;
+    expect(whyNot(9, values, 0, 5)).toBeNull();
+    values[7] = 5;
+    expect(whyNot(9, values, 0, 5)).toBe('row 1 already has both its 5s');
   });
 });

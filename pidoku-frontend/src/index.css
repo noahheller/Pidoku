@@ -262,6 +262,15 @@
     }
   }
 
+  /* Pi, the lessons' guide, when the player finds the move (components/PiGuide.tsx). */
+  --animate-pi-hop: pi-hop 520ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+
+  @keyframes pi-hop {
+    40% {
+      transform: translateY(-18%) rotate(-6deg);
+    }
+  }
+
   /* Solve celebrations (components/Celebration.tsx). */
   --animate-pi-fall: pi-fall 1700ms cubic-bezier(0.45, 0, 0.75, 1) both;
   --animate-pie-burst: pie-burst 1800ms cubic-bezier(0.15, 0.7, 0.3, 1) both;

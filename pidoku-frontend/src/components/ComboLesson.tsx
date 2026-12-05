@@ -12,6 +12,8 @@ import { KOFI_URL } from '../support';
 import { Board } from './Board';
 import { DrillBoard } from './DrillBoard';
 import { LessonIntro } from './LessonIntro';
+import { PiSays } from './PiGuide';
+import { useScrollToTop } from './useScrollToTop';
 import { Card, Failed, Loading, SubPage } from './SubPage';
 
 /**
@@ -72,6 +74,7 @@ function ComboSteps({ lesson, name }: { lesson: ComboLesson; name: string }) {
   const tryIndex = index - 2;
   const done = index >= 2 + tries.length;
   const text = comboText(name);
+  useScrollToTop(index);
 
   useEffect(() => {
     if (done) completeCombo(lesson.strategy).catch(() => {});
@@ -136,7 +139,7 @@ function ComboExample({ board, name, onNext }: { board: ComboBoard; name: string
       <ExampleStage heading={`1. The ${name}`} stage={board.first} keepNotes={false} />
       <ExampleStage heading="2. The single it leaves" stage={board.then} keepNotes />
       <button type="button" className="btn btn-primary btn-sm w-fit" onClick={onNext} autoFocus>
-        Your turn <ArrowRight className="size-4" aria-hidden="true" />
+        Try for yourself <ArrowRight className="size-4" aria-hidden="true" />
       </button>
     </section>
   );
@@ -147,7 +150,7 @@ function ExampleStage({ heading, stage, keepNotes }: { heading: string; stage: C
   return (
     <div className="grid gap-2">
       <h3 className="font-semibold">{heading}</h3>
-      <p>{stage.step.text}</p>
+      <PiSays>{stage.step.text}</PiSays>
       <div className="flex justify-center">
         <Board state={state} onSelect={() => {}} highlight={moveHighlight(stage.size, stage.step)} />
       </div>
@@ -161,6 +164,8 @@ function ExampleStage({ heading, stage, keepNotes }: { heading: string; stage: C
  */
 function ComboTry({ board, subject, onFinished }: { board: ComboBoard; subject: string; onFinished: () => void }) {
   const [stage, setStage] = useState<'first' | 'firstDone' | 'then'>('first');
+  // Up to the second stage's instructions; not on finding the first, whose explanation sits by the board.
+  useScrollToTop(stage === 'then');
   return (
     <div className="grid gap-3">
       {stage !== 'then' ? (

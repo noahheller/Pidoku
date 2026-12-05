@@ -39,26 +39,26 @@ test('a lesson walks through an example and three boards, and is recorded as don
   await page.getByRole('button', { name: 'See one' }).click();
   await expect(page.getByRole('heading', { name: 'An example' })).toBeVisible();
   await expect(page.getByRole('gridcell', { name: /fill this cell/ })).toHaveCount(1);
-  await page.getByRole('button', { name: 'Your turn' }).click();
+  await page.getByRole('button', { name: 'Try for yourself' }).click();
 
   for (const [i, board] of lesson.practice.entries()) {
     const move = board.moves[0] as { cell: number; digit: number };
+    const hint = page.getByRole('status', { name: 'Hint' });
+    // Every board starts with the first hint, free: the box to look in.
+    await expect(hint).toContainText(/Hint 1 of 2: Look at box \d\./);
     if (i === 0) {
-      // A single is found from the digits, as in a game: no notes, and nothing shaded to point at it.
+      // A single is found from the digits, as in a game: no notes, and no cell marked to give it away.
       await expect(cell(page, move.cell)).toHaveText('');
       await expect(page.getByRole('gridcell', { name: /highlighted/ })).toHaveCount(0);
-      // The right digit in a cell that isn't this box's single, or a wrong one, says so and lets them try again.
+      // A wrong digit says why (what already rules it out, or that nothing forces it) and lets them try again.
       const other = board.board.findIndex((v, c) => v === 0 && c !== move.cell);
       const wrong = [1, 2, 3, 4, 5, 6, 9].find((d) => d !== board.solution[other])!;
       await tap(page, other, wrong);
-      await expect(page.getByRole('alert')).toContainText("doesn't go there");
+      await expect(page.getByRole('alert')).toContainText(new RegExp(`That ${wrong} can’t go there: (row|column|box) \\d already has|Nothing rules a ${wrong} out there`));
       await expect(cell(page, other)).toHaveAccessibleName(/empty/);
     }
     if (i === 1) {
-      // Two hints, each a step closer, then nothing more but Show me.
-      const hint = page.getByRole('status', { name: 'Hint' });
-      await page.getByRole('button', { name: 'Hint', exact: true }).click();
-      await expect(hint).toContainText(/Hint 1 of 2: Look at box \d\./);
+      // The second hint is a step closer, then there's nothing more but Show me.
       await page.getByRole('button', { name: 'Hint', exact: true }).click();
       await expect(hint).toContainText(`Hint 2 of 2: Where can a ${move.digit} go?`);
       await expect(page.getByRole('gridcell', { name: /rules the digit out/ }).first()).toBeVisible();
@@ -84,12 +84,12 @@ test('an elimination lesson takes candidates out of the notes and checks them', 
   const lesson = lessons.lessons.find((l) => l.strategy === 'NAKED_PAIR')!;
   await page.goto('/practice/NAKED_PAIR');
   await page.getByRole('button', { name: 'See one' }).click();
-  await page.getByRole('button', { name: 'Your turn' }).click();
+  await page.getByRole('button', { name: 'Try for yourself' }).click();
 
   const board = lesson.practice[0];
   const { eliminations } = board.moves[0] as { eliminations: { cell: number; digit: number }[] };
   // A board full of notes says where the pattern is.
-  await expect(page.getByText(/^Look at (row|column|box) \d+\. The pattern is in the shaded cells/)).toBeVisible();
+  await expect(page.getByText(/^Look at (row|column|box) \d+\. Find the naked pair in the shaded cells\.$/)).toBeVisible();
   // Notes are on from the start, so a tap takes the candidate out.
   await expect(page.getByRole('button', { name: 'Notes on' })).toBeVisible();
   await tap(page, eliminations[0].cell, eliminations[0].digit);
@@ -114,7 +114,7 @@ test('combo lessons are locked until you support Pidoku, then go the technique, 
   await expect(page.getByRole('heading', { level: 1, name: 'X-Wing → single' })).toBeVisible();
   await page.getByRole('button', { name: 'See one' }).click();
   await expect(page.getByRole('heading', { name: '2. The single it leaves' })).toBeVisible();
-  await page.getByRole('button', { name: 'Your turn' }).click();
+  await page.getByRole('button', { name: 'Try for yourself' }).click();
 
   const combo = combos.combos.find((c) => c.strategy === 'X_WING')!;
   for (const [i, board] of combo.practice.entries()) {

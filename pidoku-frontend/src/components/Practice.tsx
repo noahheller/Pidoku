@@ -16,7 +16,7 @@ import {
   type PracticeCombo,
   type PracticeTechnique,
 } from '../api/client';
-import { drillGame, drillsLeftText, FREE_DRILLS, gradeLocally, nextDrillText, techniqueNoun, type DrillAnswer } from '../game/practice';
+import { drillGame, drillsLeftText, FREE_DRILLS, gradeLocally, nextDrillText, placesDigits, techniqueNoun, type DrillAnswer } from '../game/practice';
 import { isPracticeIntroSeen } from '../game/storage';
 import { strategyInfo, strategyName } from '../game/strategies';
 import { lessonFor, LESSONS, moveHighlight, TIERS, type Lesson, type LessonBoard } from '../practice/lessons';
@@ -26,6 +26,8 @@ import { Board } from './Board';
 import { DrillBoard } from './DrillBoard';
 import { LessonBadge } from './LessonBadge';
 import { LessonIntro } from './LessonIntro';
+import { PiSays } from './PiGuide';
+import { useScrollToTop } from './useScrollToTop';
 import { Card, Failed, Loading, SubPage } from './SubPage';
 
 export { ComboPage } from './ComboLesson';
@@ -286,6 +288,7 @@ function LessonSteps({ lesson }: { lesson: Lesson }) {
   const tries = lesson.practice;
   const tryIndex = index - 2;
   const done = index >= 2 + tries.length;
+  useScrollToTop(index);
 
   // The lesson itself works offline; only the record of finishing it needs the server, and the
   // drills wait for that record. Starts out saving, so only a retry needs to say so.
@@ -331,6 +334,8 @@ function LessonSteps({ lesson }: { lesson: Lesson }) {
             strategy={lesson.strategy}
             area={tries[tryIndex].step.units}
             hint={async () => tries[tryIndex].step}
+            // The first hint comes free: where to look. The other techniques already shade that area.
+            initialHints={placesDigits(lesson.strategy) ? 1 : 0}
             grade={localGrade(tries[tryIndex])}
             reveal={async () => tries[tryIndex].step}
             onFinished={() => setFinished(true)}
@@ -410,12 +415,12 @@ function Example({ board, onNext }: { board: LessonBoard; onNext: () => void }) 
       <h2 id="example-title" className="text-lg font-semibold">
         An example
       </h2>
-      <p>{board.step.text}</p>
+      <PiSays>Here’s one, marked on the board. {board.step.text}</PiSays>
       <div className="flex justify-center">
         <Board state={state} onSelect={() => {}} highlight={moveHighlight(board.size, board.step)} />
       </div>
       <button type="button" className="btn btn-primary btn-sm w-fit" onClick={onNext} autoFocus>
-        Your turn <ArrowRight className="size-4" aria-hidden="true" />
+        Try for yourself <ArrowRight className="size-4" aria-hidden="true" />
       </button>
     </section>
   );
@@ -440,6 +445,7 @@ export function DrillPage() {
 
 function DrillSession({ strategy }: { strategy: string }) {
   const [state, setState] = useState<DrillState>({ status: 'loading' });
+  useScrollToTop(state.status === 'ready' ? state.drill.attemptId : null);
 
   // Starts out loading, so only Next and Retry need to say so.
   const fetchDrill = useCallback(() => {
