@@ -6,10 +6,15 @@ import App from './App.tsx'
 import { loadPractice } from './practiceLoader'
 import { warmUpApi } from './api/client'
 import { applyCosmetics } from './components/cosmetics'
+import { takeMoveArrival } from './components/useDomainMove'
 
-warmUpApi()
-// The player's theme and digits before anything renders, so the page doesn't flash the default.
-applyCosmetics()
+// The site moved to pidoku.com: a browser with nothing to lose on the old address goes straight there.
+const leaving = takeMoveArrival()
+if (!leaving) {
+  warmUpApi()
+  // The player's theme and digits before anything renders, so the page doesn't flash the default.
+  applyCosmetics()
+}
 
 /**
  * A public page arrives prerendered (scripts/prerender.mjs) and stays on screen until the app's
@@ -28,5 +33,7 @@ function start() {
   )
 }
 
-if (location.pathname.startsWith('/practice')) loadPractice().catch(() => undefined).finally(start)
+if (leaving) {
+  // Nothing to start: the page is on its way to pidoku.com.
+} else if (location.pathname.startsWith('/practice')) loadPractice().catch(() => undefined).finally(start)
 else start()

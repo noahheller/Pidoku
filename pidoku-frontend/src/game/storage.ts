@@ -20,6 +20,7 @@ const TUTORIAL_SEEN_KEY = 'pidoku:tutorial-seen';
 const PRACTICE_INTRO_SEEN_KEY = 'pidoku:practice-intro-seen';
 const COSMETICS_KEY = 'pidoku:cosmetics';
 const SUPPORTER_KEY = 'pidoku:supporter';
+const MOVED_WITHOUT_GOOGLE_KEY = 'pidoku:moved-without-google';
 
 export function read<T>(key: string): T | null {
   try {
@@ -259,6 +260,19 @@ export function loadSupporterFlag(): boolean {
 
 export function saveSupporterFlag(supporter: boolean): void {
   write(SUPPORTER_KEY, supporter);
+}
+
+/**
+ * Whether the player gave up their progress on pidoku.web.app rather than sign in with Google
+ * (see components/DomainMove.tsx): pidoku.com then keeps offering the way back until they sign in.
+ */
+export function movedWithoutGoogle(): boolean {
+  return read<boolean>(MOVED_WITHOUT_GOOGLE_KEY) === true;
+}
+
+export function setMovedWithoutGoogle(moved: boolean): void {
+  if (moved) write(MOVED_WITHOUT_GOOGLE_KEY, true);
+  else remove(MOVED_WITHOUT_GOOGLE_KEY);
 }
 
 /** Forgets everything Pidoku keeps in this browser: progress, results, puzzles, settings. */

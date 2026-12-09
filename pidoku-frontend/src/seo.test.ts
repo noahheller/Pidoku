@@ -110,7 +110,7 @@ describe('pageMeta', () => {
 });
 
 describe('canonicalUrl', () => {
-  it('points indexed pages at pidoku.web.app, without a trailing slash', () => {
+  it('points indexed pages at pidoku.com, without a trailing slash', () => {
     expect(canonicalUrl('/')).toBe(`${SITE_URL}/`);
     expect(canonicalUrl('/practice/')).toBe(`${SITE_URL}/practice`);
     expect(canonicalUrl('/practice/X_WING')).toBe(`${SITE_URL}/practice/X_WING`);

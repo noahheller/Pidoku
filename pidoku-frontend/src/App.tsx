@@ -11,6 +11,8 @@ import { PlayerPage } from './components/PlayerPage';
 import { PrivacyPage } from './components/PrivacyPage';
 import { currentCosmetics, setSupporter } from './components/cosmetics';
 import { AccountPage } from './components/AccountPage';
+import { MovedBanner, MoveScreen } from './components/DomainMove';
+import { useDomainMove } from './components/useDomainMove';
 import { AddFriendPage, FriendsPage } from './components/FriendsPage';
 import { LookAndFeelPage } from './components/LookAndFeel';
 import { NotFoundPage } from './components/NotFoundPage';
@@ -69,6 +71,7 @@ function App() {
   useSupporterCheck();
   useScrollToTopOnNewPage();
   usePageMeta();
+  const move = useDomainMove();
 
   // Solves the API couldn't be told about at the time (see api/completions.ts), and analytics
   // events waiting to be sent: try again now, and whenever the connection comes back.
@@ -99,35 +102,41 @@ function App() {
     void navigate(path, { state: { puzzle, replay, notice, timeToBeat } satisfies HistoryState });
   };
 
+  // An anonymous player on the old address can't use the app until they've moved (DomainMove.tsx).
+  if (move === 'ask') return <MoveScreen />;
+
   return (
-    <Routes>
-      <Route
-        path="/"
-        element={
-          <PuzzlePicker bundled={bundledPuzzles} recent={recent} onPlay={play} />
-        }
-      />
-      <Route path="/p/:shareCode" element={<SharedPuzzle />} />
-      <Route path="/local/:id" element={<LocalPuzzle puzzles={[...bundledPuzzles, ...recent]} />} />
-      <Route path="/leaderboard/:date" element={<LeaderboardPage />} />
-      <Route path="/friends" element={<FriendsPage />} />
-      <Route path="/me" element={<YouPage />} />
-      <Route path="/me/stats" element={<StatsPage />} />
-      <Route path="/me/look" element={<LookAndFeelPage />} />
-      <Route path="/me/support" element={<SupportPage />} />
-      <Route path="/me/account" element={<AccountPage />} />
-      <Route path="/players/:id" element={<PlayerPage onPlay={play} />} />
-      <Route path="/friends/:id" element={<PlayerPage onPlay={play} />} />
-      <Route path="/f/:code" element={<AddFriendPage />} />
-      <Route path="/privacy" element={<PrivacyPage />} />
-      <Route path="/tutorial" element={<TutorialPage />} />
-      <Route path="/practice" element={<PracticePage />} />
-      <Route path="/practice/intro" element={<PracticeIntroPage />} />
-      <Route path="/practice/combos/:strategy" element={<ComboPage />} />
-      <Route path="/practice/:strategy" element={<LessonPage />} />
-      <Route path="/practice/:strategy/drill" element={<DrillPage />} />
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    <>
+      <MovedBanner />
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <PuzzlePicker bundled={bundledPuzzles} recent={recent} onPlay={play} />
+          }
+        />
+        <Route path="/p/:shareCode" element={<SharedPuzzle />} />
+        <Route path="/local/:id" element={<LocalPuzzle puzzles={[...bundledPuzzles, ...recent]} />} />
+        <Route path="/leaderboard/:date" element={<LeaderboardPage />} />
+        <Route path="/friends" element={<FriendsPage />} />
+        <Route path="/me" element={<YouPage />} />
+        <Route path="/me/stats" element={<StatsPage />} />
+        <Route path="/me/look" element={<LookAndFeelPage />} />
+        <Route path="/me/support" element={<SupportPage />} />
+        <Route path="/me/account" element={<AccountPage />} />
+        <Route path="/players/:id" element={<PlayerPage onPlay={play} />} />
+        <Route path="/friends/:id" element={<PlayerPage onPlay={play} />} />
+        <Route path="/f/:code" element={<AddFriendPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/tutorial" element={<TutorialPage />} />
+        <Route path="/practice" element={<PracticePage />} />
+        <Route path="/practice/intro" element={<PracticeIntroPage />} />
+        <Route path="/practice/combos/:strategy" element={<ComboPage />} />
+        <Route path="/practice/:strategy" element={<LessonPage />} />
+        <Route path="/practice/:strategy/drill" element={<DrillPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </>
   );
 }
 
