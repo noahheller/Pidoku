@@ -152,6 +152,21 @@ export async function currentAccount(): Promise<Account | null> {
 }
 
 /**
+ * The account this browser already has, or null if it has none (or sign-in isn't possible). Unlike
+ * `currentAccount`, never creates an anonymous one.
+ */
+export async function existingAccount(): Promise<Account | null> {
+  if (E2E_AUTH) return hasAccount() && e2eToken(false) ? { isAnonymous: true, email: null } : null;
+  if (!firebaseConfig || !hasAccount()) return null;
+  try {
+    const user = (await getAuthInstance(firebaseConfig)).currentUser;
+    return user ? { isAnonymous: user.isAnonymous, email: user.email } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * What signing in with Google did:
  * - `linked`: the anonymous account is now a Google account, with the same player.
  * - `switched`: that Google account was already a player (signed in on another device), so this

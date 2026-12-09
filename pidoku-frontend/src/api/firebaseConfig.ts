@@ -9,7 +9,7 @@ import type { FirebaseOptions } from 'firebase/app';
  */
 export const firebaseConfig: FirebaseOptions | null = {
   apiKey: 'AIzaSyDDptF9XWOrk_j5xAYPiAMQ_r2AQwsZSEc',
-  authDomain: 'pidoku.firebaseapp.com',
+  authDomain: 'pidoku.com',
   projectId: 'pidoku',
   appId: '1:816584687259:web:6f4fe427a62ae6786ad03e',
 };

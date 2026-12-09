@@ -3,4 +3,4 @@ Allow: /
 # Firebase's own sign-in helper pages. They have no title, so a search engine names them itself.
 Disallow: /__/
 
-Sitemap: https://pidoku.web.app/sitemap.xml
+Sitemap: https://pidoku.com/sitemap.xml

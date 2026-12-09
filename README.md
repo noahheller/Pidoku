@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://pidoku.web.app"><strong>▶ Play it at pidoku.web.app</strong></a>
+  <a href="https://pidoku.com"><strong>▶ Play it at pidoku.com</strong></a>
 </p>
 
 <p align="center">

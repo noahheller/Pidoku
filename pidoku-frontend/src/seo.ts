@@ -14,8 +14,8 @@ import { lessonText } from './practice/lessonText';
  * against the routes in App.tsx.
  */
 
-/** The canonical host. pidoku.firebaseapp.com serves the same site; canonical links point here. */
-export const SITE_URL = 'https://pidoku.web.app';
+/** The canonical host. pidoku.web.app and pidoku.firebaseapp.com serve the same site; canonical links point here. */
+export const SITE_URL = 'https://pidoku.com';
 
 export interface PageMeta {
   title: string;
