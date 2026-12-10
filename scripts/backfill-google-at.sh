@@ -37,7 +37,8 @@ done
 
 if [[ -z "$from" ]]; then
   if [[ -z "$project" ]]; then
-    project="$(node -e 'console.log(require(process.argv[1]).projects.default)' "$ROOT/.firebaserc")"
+    # Parsed as JSON by hand: require() only does that for a .json file name.
+    project="$(node -e 'console.log(JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).projects.default)' "$ROOT/.firebaserc")"
   fi
   tmp="$(mktemp -d)"
   chmod 700 "$tmp"
