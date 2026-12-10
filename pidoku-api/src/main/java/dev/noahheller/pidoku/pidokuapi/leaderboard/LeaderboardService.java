@@ -39,6 +39,11 @@ import java.util.Optional;
  * <p>Two rankings: fastest overall, with the penalties added, and clean, which ranks only solves
  * with no mistakes and no hints.
  *
+ * <p>Only players who have signed in with Google ({@code players.google_at}, V21) rank for
+ * everyone: anonymous accounts are free, so a cheater could start over after every ban. An
+ * anonymous player still sees themselves ranked, with {@link Leaderboard#signInToRank()} set so the
+ * game can say why no one else does, and their friends see them too.
+ *
  * <p>A shadow-banned player ({@code players.banned_at}, V20) is left out of everything here except
  * what they see themselves: their own boards rank them as before, so they can't tell.
  */
@@ -47,6 +52,18 @@ public class LeaderboardService {
 
     /** How many entries a leaderboard lists. */
     public static final int TOP = 50;
+
+    /**
+     * Whose solves a viewer sees, as a condition on the player {@code p} of a solve {@code f}:
+     * their own always; anyone else's only if they've signed in with Google (V21) and aren't
+     * shadow-banned. An anonymous player's solves are also shown to their friends, so a group of
+     * friends keeps its boards before everyone signs in.
+     */
+    private static final String LISTED = """
+            (f.player_id = :viewerId
+             OR (p.banned_at IS NULL
+                 AND (p.google_at IS NOT NULL
+                      OR f.player_id IN (SELECT friend_id FROM friendships WHERE player_id = :viewerId))))""";
 
     private final JdbcClient jdbc;
     private final DailyPuzzleService dailyPuzzleService;
@@ -96,7 +113,7 @@ public class LeaderboardService {
                             FROM firsts f
                             JOIN players p ON p.id = f.player_id
                             WHERE f.started_at >= :opensAt
-                              AND (p.banned_at IS NULL OR f.player_id = :viewerId)
+                              AND %s
                         ),
                         fastest AS (
                             SELECT DISTINCT ON (puzzle_id) puzzle_id, display_name, elapsed_ms, you
@@ -132,7 +149,7 @@ public class LeaderboardService {
                         LEFT JOIN fastest f ON f.puzzle_id = d.puzzle_id
                         LEFT JOIN friends_fastest ff ON ff.puzzle_id = d.puzzle_id
                         LEFT JOIN mine m ON m.puzzle_id = d.puzzle_id
-                        """.formatted(AttemptSql.RANKED_MS, AttemptSql.GAME_MS))
+                        """.formatted(AttemptSql.RANKED_MS, LISTED, AttemptSql.GAME_MS))
                 .param("date", date)
                 .param("opensAt", OffsetDateTime.ofInstant(DailyPuzzleService.opensAt(date), ZoneOffset.UTC))
                 .param("viewerId", viewerId)
@@ -242,9 +259,8 @@ public class LeaderboardService {
                                    COUNT(*) OVER () AS total
                             FROM firsts f
                             JOIN players p ON p.id = f.player_id
-                            -- Shadow-banned players only rank on their own boards.
-                            WHERE (p.banned_at IS NULL OR f.player_id = :viewerId)
-                        """.formatted(AttemptSql.GAME_MS, AttemptSql.RANKED_MS) + (opensAt != null ? """
+                            WHERE %s
+                        """.formatted(AttemptSql.GAME_MS, AttemptSql.RANKED_MS, LISTED) + (opensAt != null ? """
                               AND f.started_at >= :opensAt
                         """ : "") + (cleanOnly ? """
                               AND f.mistakes = 0 AND f.hints_used = 0
@@ -277,8 +293,9 @@ public class LeaderboardService {
         Leaderboard.Entry fastestClean = rows.stream().filter(Row::fastestClean).findFirst()
                 .map(row -> row.toEntry(viewerId)).orElse(null);
         int total = rows.isEmpty() ? 0 : (int) rows.getFirst().total();
+        boolean signInToRank = viewer.map(player -> !player.isGoogle()).orElse(false);
         return new Leaderboard(dailyDate, puzzle.getDifficulty(), puzzle.getShareCode(), friendsOnly, cleanOnly, total,
-                entries, you, fastestClean);
+                entries, you, fastestClean, signInToRank);
     }
 
     /** One row of the ranking query; JdbcClient maps the snake_case columns onto it. */

@@ -15,7 +15,7 @@ import { reloadCosmetics } from './cosmetics';
 import { LeaderboardView } from './Leaderboard';
 import { GoogleButton } from './GoogleButton';
 
-/** A streak this long is worth keeping: past it, players without an account are asked to sign in with Google. */
+/** A streak this long is worth keeping: past it, players without an account are asked to sign in with Google (and on every ranked solve). */
 const STREAK_WORTH_KEEPING = 3;
 
 /** What the server knows about this solve. */
@@ -52,7 +52,8 @@ interface ResultProps {
  * Shown above the board once the puzzle is solved: the time (as saved on the server, when it has it),
  * mistakes, for a daily the streak, the leaderboard and a button to the next daily, and a line to
  * share with friends. The first time a solve is recorded, it also asks for the name friends will
- * see; once there's a streak worth keeping, it suggests signing in with Google.
+ * see. A player without a Google account is asked to sign in: on a puzzle with a leaderboard, to be
+ * ranked for everyone; otherwise once there's a streak worth keeping.
  */
 export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, penaltyMs, recorded, onExit }: ResultProps) {
   const isRecorded = recorded.status === 'recorded';
@@ -60,6 +61,10 @@ export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, 
   const dailyDifficulty = DAILY_DIFFICULTIES.find((d) => d === puzzle.difficulty?.toLowerCase());
   const time = isRecorded ? recorded.elapsedMs : elapsedMs;
   const url = puzzle.shareCode ? shareUrl(puzzle.shareCode) : null;
+  // Dailies and shared puzzles have a leaderboard below, which ranks only Google accounts.
+  const ranked = isRecorded && (puzzle.dailyDate !== undefined || puzzle.shareCode !== undefined);
+  // Bumped after signing in with Google, to load the leaderboard again with the player on it.
+  const [boardKey, setBoardKey] = useState(0);
   const shareDetails = {
     difficulty: puzzle.difficulty,
     dailyDate: puzzle.dailyDate ?? null,
@@ -146,7 +151,7 @@ export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, 
         )}
 
         {isRecorded && <NamePrompt />}
-        {streak && streak.current >= STREAK_WORTH_KEEPING && <GooglePrompt streak={streak.current} />}
+        <GooglePrompt ranked={ranked} streak={streak?.current ?? 0} onSignedIn={() => setBoardKey((k) => k + 1)} />
 
         <div className="grid gap-2 sm:flex sm:items-end">
           <pre className="min-w-0 flex-1 overflow-x-auto rounded-field bg-base-200 px-3 py-2 font-sans text-sm whitespace-pre-wrap" aria-label="Share line">
@@ -168,7 +173,7 @@ export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, 
         {/* Once the solve is saved (or couldn't be), so the player's own time is on it. */}
         {puzzle.dailyDate && dailyDifficulty && recorded.status !== 'saving' && (
           <div className="border-t border-base-300 pt-4">
-            <LeaderboardView date={puzzle.dailyDate} difficulty={dailyDifficulty} title="Leaderboard" />
+            <LeaderboardView key={boardKey} date={puzzle.dailyDate} difficulty={dailyDifficulty} title="Leaderboard" />
             <Link to={`/leaderboard/${puzzle.dailyDate}?difficulty=${dailyDifficulty}`} className="link link-primary mt-2 inline-block text-sm">
               Today's other leaderboards
             </Link>
@@ -177,7 +182,7 @@ export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, 
         {/* Any other puzzle from the API has a board too: sharing it is a challenge. */}
         {!puzzle.dailyDate && puzzle.shareCode && recorded.status !== 'saving' && (
           <div className="border-t border-base-300 pt-4">
-            <LeaderboardView shareCode={puzzle.shareCode} title="Leaderboard" />
+            <LeaderboardView key={boardKey} shareCode={puzzle.shareCode} title="Leaderboard" />
             <p className="mt-2 text-sm text-base-content/60">Share it to challenge your friends: they'll see the time to beat.</p>
           </div>
         )}
@@ -258,23 +263,35 @@ function StreakStat({ streak }: { streak: Streak }) {
 
 type GoogleState = { status: 'hidden' } | { status: 'asking' } | { status: 'done'; switched: boolean };
 
+interface GooglePromptProps {
+  /** The solve is on a leaderboard, which ranks only players signed in with Google. */
+  ranked: boolean;
+  /** The player's current streak; 0 until it's known. */
+  streak: number;
+  onSignedIn: () => void;
+}
+
 /**
- * Suggests signing in with Google to a player without an account, once their streak is worth
- * keeping: until then it lives in this browser's storage only. "Not now" is remembered.
+ * Asks a player without a Google account to sign in. On a puzzle with a leaderboard it asks every
+ * time, since only Google accounts are ranked for everyone ("Not now" hides it for this result).
+ * Otherwise it asks once their streak is worth keeping, since it lives in this browser's storage
+ * only until then; that "Not now" is remembered.
  */
-function GooglePrompt({ streak }: { streak: number }) {
+function GooglePrompt({ ranked, streak, onSignedIn }: GooglePromptProps) {
   const [state, setState] = useState<GoogleState>({ status: 'hidden' });
+  const keepStreak = streak >= STREAK_WORTH_KEEPING;
+  const wanted = ranked || (keepStreak && !isGooglePromptDismissed());
 
   useEffect(() => {
-    if (isGooglePromptDismissed()) return;
+    if (!wanted) return;
     let cancelled = false;
     void currentAccount().then((account) => {
-      if (!cancelled && account?.isAnonymous) setState({ status: 'asking' });
+      if (!cancelled && account?.isAnonymous) setState((s) => (s.status === 'hidden' ? { status: 'asking' } : s));
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [wanted]);
 
   if (state.status === 'hidden') return null;
   if (state.status === 'done') {
@@ -283,15 +300,25 @@ function GooglePrompt({ streak }: { streak: number }) {
         <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
         {state.switched
           ? 'Signed in. That Google account already had a player, so this browser uses it now, with your games from here added to it.'
-          : 'Signed in. Your streak is saved to your Google account.'}
+          : ranked
+            ? "Signed in. You're on the leaderboard for everyone now."
+            : 'Signed in. Your streak is saved to your Google account.'}
       </p>
     );
   }
+  const streakLine = keepStreak ? ` It also keeps your ${streak}-day streak safe if this browser's data is cleared.` : '';
   return (
     <div className="grid gap-2 rounded-box bg-base-200 p-3">
-      <p className="text-sm">
-        <strong>Keep your {streak}-day streak.</strong> It's only saved in this browser for now. Sign in with Google so clearing your browser data doesn't lose it, and to play on other devices.
-      </p>
+      {ranked ? (
+        <p className="text-sm">
+          <strong>Sign in to show up on the leaderboard.</strong> Only players signed in with Google are ranked for everyone, which keeps cheaters off it. Until then, only you and your friends see your time.
+          {streakLine}
+        </p>
+      ) : (
+        <p className="text-sm">
+          <strong>Keep your {streak}-day streak.</strong> It's only saved in this browser for now. Sign in with Google so clearing your browser data doesn't lose it, and to play on other devices.
+        </p>
+      )}
       <div className="flex flex-wrap items-start gap-2">
         <GoogleButton
           className="btn btn-plain btn-sm"
@@ -301,13 +328,15 @@ function GooglePrompt({ streak }: { streak: number }) {
               reloadCosmetics();
             }
             setState({ status: 'done', switched: result === 'switched' });
+            onSignedIn();
           }}
         />
         <button
           type="button"
           className="btn btn-sm btn-ghost"
           onClick={() => {
-            dismissGooglePrompt();
+            // Remembered only for the streak reminder: a ranked solve asks again next time.
+            if (!ranked) dismissGooglePrompt();
             setState({ status: 'hidden' });
           }}
         >

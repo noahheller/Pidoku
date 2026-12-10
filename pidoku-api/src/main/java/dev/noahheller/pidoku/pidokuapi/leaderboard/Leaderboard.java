@@ -18,9 +18,12 @@ import java.util.List;
  *                     haven't solved it (or aren't signed in)
  * @param fastestClean the fastest solve with no mistakes and no hints, also when beyond
  *                     {@code entries}; null if there's none
+ * @param signInToRank the viewer hasn't signed in with Google, so only they and their friends see
+ *                     their solve here: the game asks them to sign in to be ranked for everyone.
+ *                     False when signed out.
  */
 public record Leaderboard(LocalDate date, Difficulty difficulty, String shareCode, boolean friendsOnly, boolean cleanOnly, int total,
-                          List<Entry> entries, Entry you, Entry fastestClean) {
+                          List<Entry> entries, Entry you, Entry fastestClean, boolean signInToRank) {
 
     /**
      * One player's ranked solve: their first finished attempt at the puzzle.

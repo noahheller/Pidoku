@@ -14,7 +14,7 @@ import java.time.Instant;
 /**
  * One Firebase account (table {@code players}, created in V3). Rows are inserted by
  * {@link PlayerRepository#insertIfAbsent}, never through JPA; afterwards JPA only changes the
- * display name and the profile and history visibility. Supporter status is only ever written by
+ * display name, the profile and history visibility, and when they signed in with Google. Supporter status is only ever written by
  * SupporterService.
  */
 @Getter
@@ -65,8 +65,27 @@ public class Player {
     @Column(name = "supporter_until", insertable = false, updatable = false)
     private Instant supporterUntil;
 
+    /**
+     * When the API first saw them signed in with Google (V21); null while they've only played
+     * anonymously. Only players with one are ranked on leaderboards. Set by PlayerService.
+     */
+    @Column(name = "google_at")
+    private Instant googleAt;
+
     /** For JPA. */
     protected Player() {
+    }
+
+    /** Whether they've signed in with Google, which leaderboards need to rank them. */
+    public boolean isGoogle() {
+        return googleAt != null;
+    }
+
+    /** Records that they're signed in with Google, if it isn't recorded yet. */
+    void markGoogle(Instant now) {
+        if (googleAt == null) {
+            googleAt = now;
+        }
     }
 
     /** Whether they have a supporter badge at {@code now}. Matches LeaderboardService's query. */

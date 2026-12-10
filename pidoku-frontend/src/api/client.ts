@@ -154,6 +154,11 @@ export interface Leaderboard {
   you: LeaderboardEntry | null;
   /** The fastest solve with no mistakes and no hints, also when beyond `entries`; null if there's none. */
   fastestClean: LeaderboardEntry | null;
+  /**
+   * The viewer hasn't signed in with Google, so only they and their friends see their solve here:
+   * leaderboards rank only Google accounts for everyone. False when signed out.
+   */
+  signInToRank: boolean;
 }
 
 /** Which leaderboard: whose times, and whether solves with mistakes count. */

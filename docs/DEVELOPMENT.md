@@ -229,6 +229,20 @@ It takes effect on the next request: leaderboards and summaries aren't cached. I
 anonymous player signs in with Google, the ban moves to the Google account along with their
 solves.
 
+## Marking Google players (V21 backfill)
+
+Leaderboards rank only players with `players.google_at` (V21). The API sets it the first time it
+sees a Google token for a player, so players who signed in with Google before V21 are hidden from
+everyone else until their next visit. To mark them all at once, after V21 is deployed:
+
+```bash
+scripts/backfill-google-at.sh > backfill.sql   # needs `firebase login`; exports Firebase Auth users
+```
+
+Then run `backfill.sql` on the database. It only fills in `google_at` where it's null, so it's
+safe to run again. The Auth export holds email addresses, so the script keeps it in a temporary
+directory and deletes it on exit; the SQL holds only uids.
+
 ## Deploying by hand
 
 CI/CD normally does this: GitHub Actions (`.github/workflows/ci.yml`) tests every pull request

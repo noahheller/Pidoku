@@ -26,6 +26,7 @@ const board = (entries: LeaderboardEntry[], overrides: Partial<Leaderboard> = {}
   entries,
   you: entries.find((e) => e.you) ?? null,
   fastestClean: null,
+  signInToRank: false,
   ...overrides,
 });
 
