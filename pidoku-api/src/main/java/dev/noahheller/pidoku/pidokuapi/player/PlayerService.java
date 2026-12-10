@@ -6,6 +6,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.util.Optional;
 
 /**
@@ -18,17 +19,19 @@ public class PlayerService {
     private final PlayerRepository players;
     private final ShareCodeGenerator codes;
     private final JdbcClient jdbc;
+    private final Clock clock;
 
-    public PlayerService(PlayerRepository players, ShareCodeGenerator codes, JdbcClient jdbc) {
+    public PlayerService(PlayerRepository players, ShareCodeGenerator codes, JdbcClient jdbc, Clock clock) {
         this.players = players;
         this.codes = codes;
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
     /**
      * The player a token belongs to, created on their first request. A player signed in with
      * Google who hasn't picked a display name gets their Google account's name (see
-     * {@link #nameFromGoogle}).
+     * {@link #nameFromGoogle}). A Google sign-in is recorded (see {@link #noteGoogle}).
      */
     @Transactional
     public Player forToken(Jwt token) {
@@ -40,7 +43,20 @@ public class PlayerService {
         if (player.getDisplayName() == null) {
             nameFromGoogle(token).ifPresent(player::rename);
         }
+        noteGoogle(player, token);
         return player;
+    }
+
+    /**
+     * Records that the player is signed in with Google, the first time a token says so: only they
+     * are ranked on leaderboards. A player linked from anonymous keeps their uid, so the next
+     * request after linking marks the same row. Never unmarked: signing out gives the browser a
+     * new anonymous player rather than changing this one.
+     */
+    private void noteGoogle(Player player, Jwt token) {
+        if (!player.isGoogle() && FirebaseTokens.isGoogle(token)) {
+            player.markGoogle(clock.instant());
+        }
     }
 
     /**
@@ -103,11 +119,17 @@ public class PlayerService {
 
     /**
      * The player a token belongs to, if there is a token and its player exists. For endpoints
-     * that work without sign-in and shouldn't create players.
+     * that work without sign-in and shouldn't create players. Records a Google sign-in like
+     * {@link #forToken}, so a player who just linked their account is ranked on the very
+     * leaderboard they look at next.
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public Optional<Player> find(Jwt tokenOrNull) {
-        return Optional.ofNullable(tokenOrNull).flatMap(token -> players.findByFirebaseUid(token.getSubject()));
+        return Optional.ofNullable(tokenOrNull).flatMap(token -> players.findByFirebaseUid(token.getSubject())
+                .map(player -> {
+                    noteGoogle(player, token);
+                    return player;
+                }));
     }
 
     /**

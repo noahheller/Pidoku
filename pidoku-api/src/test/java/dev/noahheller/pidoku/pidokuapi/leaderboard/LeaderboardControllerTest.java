@@ -20,6 +20,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
+import static dev.noahheller.pidoku.pidokuapi.support.TestTokens.googlePlayer;
 import static dev.noahheller.pidoku.pidokuapi.support.TestTokens.player;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -44,8 +45,15 @@ class LeaderboardControllerTest extends IntegrationTest {
         hard = dailyPuzzleService.fillWithNew(new DailySlot(today, Difficulty.HARD), TestPuzzles.generated(Difficulty.HARD)).getPuzzle();
     }
 
+    /** A player who has signed in with Google, so they rank for everyone. */
     private void addPlayer(String uid, String name) {
-        jdbc.update("INSERT INTO players (firebase_uid, display_name) VALUES (?, ?) ON CONFLICT DO NOTHING", uid, name);
+        jdbc.update("INSERT INTO players (firebase_uid, display_name, google_at) VALUES (?, ?, now()) ON CONFLICT DO NOTHING",
+                uid, name);
+    }
+
+    /** A player who has only played anonymously. */
+    private void addAnonymousPlayer(String uid, String name) {
+        jdbc.update("INSERT INTO players (firebase_uid, display_name) VALUES (?, ?)", uid, name);
     }
 
     /**
@@ -109,7 +117,8 @@ class LeaderboardControllerTest extends IntegrationTest {
                      "fastestClean": false, "supporter": false}
                   ],
                   "you": null,
-                  "fastestClean": null
+                  "fastestClean": null,
+                  "signInToRank": false
                 }
                 """.formatted(today, hard.getShareCode()));
     }
@@ -678,5 +687,100 @@ class LeaderboardControllerTest extends IntegrationTest {
             assertThat(json).extractingPath("$.dailies[0].fastest.you").isEqualTo(true);
             assertThat(json).extractingPath("$.dailies[0].friendsSolved").isEqualTo(1);
         });
+    }
+
+    // Only players signed in with Google rank for everyone.
+
+    @Test
+    void anAnonymousPlayerIsLeftOutForEveryoneElse() {
+        addAnonymousPlayer("anon", "Speedy");
+        solve("anon", hard, 30, 10, false, 0);
+        solve("alice", 200);
+        solve("bob", 300);
+
+        for (MvcTestResult board : List.of(leaderboard("difficulty=hard"), leaderboardAs("alice", "difficulty=hard"),
+                puzzleLeaderboard(hard.getShareCode(), ""))) {
+            assertThat(board).bodyJson().satisfies(json -> {
+                assertThat(json).extractingPath("$.total").isEqualTo(2);
+                assertThat(json).extractingPath("$.entries[*].elapsedMs").isEqualTo(List.of(200000, 300000));
+                assertThat(json).extractingPath("$.fastestClean").isNull();
+                assertThat(json).extractingPath("$.signInToRank").isEqualTo(false);
+            });
+        }
+    }
+
+    @Test
+    void anAnonymousPlayerSeesThemselvesRankedAndIsAskedToSignIn() {
+        addAnonymousPlayer("anon", null);
+        solve("anon", 250);
+        solve("alice", 200);
+
+        for (MvcTestResult board : List.of(leaderboardAs("anon", "difficulty=hard"),
+                puzzleLeaderboardAs("anon", hard.getShareCode(), ""))) {
+            assertThat(board).bodyJson().satisfies(json -> {
+                assertThat(json).extractingPath("$.total").isEqualTo(2);
+                assertThat(json).extractingPath("$.you.rank").isEqualTo(2);
+                assertThat(json).extractingPath("$.signInToRank").isEqualTo(true);
+            });
+        }
+    }
+
+    @Test
+    void anAnonymousPlayersFriendsStillSeeThem() {
+        addAnonymousPlayer("anon", "Anon");
+        solve("anon", 100);
+        solve("alice", 200);
+        solve("bob", 300);
+        befriend("alice", "anon");
+
+        assertThat(leaderboardAs("alice", "difficulty=hard")).bodyJson()
+                .extractingPath("$.entries[*].displayName").isEqualTo(java.util.Arrays.asList("Anon", null, null));
+        assertThat(leaderboardAs("alice", "difficulty=hard&friends=true")).bodyJson()
+                .extractingPath("$.total").isEqualTo(2);
+        // Bob isn't their friend.
+        assertThat(leaderboardAs("bob", "difficulty=hard")).bodyJson()
+                .extractingPath("$.total").isEqualTo(2);
+    }
+
+    @Test
+    void signingInWithGoogleRanksThePlayerForEveryone() {
+        addAnonymousPlayer("anon", null);
+        solve("anon", 100);
+        solve("alice", 200);
+
+        // Linking keeps the uid; the first request with the Google token marks the player.
+        assertThat(mvc.get().uri("/api/puzzles/daily/{date}/leaderboard?difficulty=hard", today)
+                .with(googlePlayer("anon", null)).exchange()).bodyJson()
+                .extractingPath("$.signInToRank").isEqualTo(false);
+        assertThat(leaderboard("difficulty=hard")).bodyJson().satisfies(json -> {
+            assertThat(json).extractingPath("$.total").isEqualTo(2);
+            assertThat(json).extractingPath("$.entries[0].elapsedMs").isEqualTo(100000);
+        });
+        // Still marked after going back to an anonymous token (the next request of a stale tab).
+        assertThat(leaderboardAs("anon", "difficulty=hard")).bodyJson()
+                .extractingPath("$.signInToRank").isEqualTo(false);
+    }
+
+    @Test
+    void theSummaryCountsAnAnonymousPlayerOnlyForThemselvesAndTheirFriends() {
+        addAnonymousPlayer("anon", "Anon");
+        addPlayer("alice", "Alice");
+        addPlayer("bob", "Bob");
+        solve("anon", 30);
+        solve("alice", 200);
+        befriend("alice", "anon");
+
+        for (MvcTestResult summary : List.of(summary(), summaryAs("bob"))) {
+            assertThat(summary).bodyJson().satisfies(json -> {
+                assertThat(json).extractingPath("$.dailies[0].solved").isEqualTo(1);
+                assertThat(json).extractingPath("$.dailies[0].fastest.displayName").isEqualTo("Alice");
+            });
+        }
+        assertThat(summaryAs("alice")).bodyJson().satisfies(json -> {
+            assertThat(json).extractingPath("$.dailies[0].solved").isEqualTo(2);
+            assertThat(json).extractingPath("$.dailies[0].friendsFastest.displayName").isEqualTo("Anon");
+        });
+        assertThat(summaryAs("anon")).bodyJson()
+                .extractingPath("$.dailies[0].fastest.you").isEqualTo(true);
     }
 }

@@ -231,7 +231,7 @@ describe('fetchDailySummary', () => {
 });
 
 describe('fetchLeaderboard', () => {
-  const board: Leaderboard = { date: '2026-11-17', difficulty: 'hard', shareCode: 'ABC234', friendsOnly: false, cleanOnly: false, total: 0, entries: [], you: null, fastestClean: null };
+  const board: Leaderboard = { date: '2026-11-17', difficulty: 'hard', shareCode: 'ABC234', friendsOnly: false, cleanOnly: false, total: 0, entries: [], you: null, fastestClean: null, signInToRank: false };
 
   it("asks for a daily's leaderboard, signed in if possible", async () => {
     signIn('token-1');
@@ -275,7 +275,7 @@ describe('fetchLeaderboard', () => {
 });
 
 describe('fetchPuzzleLeaderboard', () => {
-  const board: Leaderboard = { date: null, difficulty: 'fiendish', shareCode: 'K7QX2M', friendsOnly: false, cleanOnly: false, total: 0, entries: [], you: null, fastestClean: null };
+  const board: Leaderboard = { date: null, difficulty: 'fiendish', shareCode: 'K7QX2M', friendsOnly: false, cleanOnly: false, total: 0, entries: [], you: null, fastestClean: null, signInToRank: false };
 
   it("asks for any puzzle's leaderboard by share code", async () => {
     const fetchMock = respond(200, board);

@@ -131,6 +131,11 @@ function Board({ board }: { board: Leaderboard }) {
         </>
       )}
       <Highlights board={board} />
+      {board.signInToRank && board.you && (
+        <p className="text-sm text-base-content/70">
+          Only you and your friends can see your time here. Sign in with Google to show up on the leaderboard for everyone.
+        </p>
+      )}
       <p className="text-xs text-base-content/60">
         {board.total} {board.total === 1 ? 'player has' : 'players have'} solved it{board.cleanOnly ? ' without a mistake or a hint' : ''}. Each player's first solve counts. Times are time spent on the puzzle: the clock pauses while a player is away.
       </p>

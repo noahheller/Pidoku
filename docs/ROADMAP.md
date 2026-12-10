@@ -491,6 +491,13 @@ Decisions made while building it:
     hides a player's solves and profile from everyone but themselves. It's a shadow ban, not a
     hard one, because anonymous accounts are free: a cheater who could tell they were banned would
     just start over.
+  - Google sign-in to rank (2026-12-10): only players who have signed in with Google
+    (`players.google_at`, V21) rank for everyone, so a ban sticks to a Google account rather than a
+    browser. The API sets `google_at` the first time it sees a Google token for the player; the
+    database couldn't tell who had signed in before, so existing Google players are marked as they
+    come back. An anonymous player still sees themselves ranked (like a banned one) and their
+    friends see them too, so a group of friends keeps its boards. The leaderboard response's
+    `signInToRank` tells the game to say so, and the result screen asks them to sign in.
 - **Google sign-in.** Let players upgrade the anonymous account to Google (Firebase account
   linking keeps the same uid, so the `players` row and its attempts carry over). Until they do,
   the account lives in one browser's storage: clearing it loses the streak. Prompt for it once

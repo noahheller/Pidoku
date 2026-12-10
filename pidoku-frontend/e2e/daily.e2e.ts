@@ -15,8 +15,11 @@ test("solving today's easy daily shows the result, streak and share line, then t
   const share = page.getByLabel('Share line');
   await expect(share).toContainText('Pidoku #');
   await expect(share).toContainText(`/p/${easy.shareCode}?ref=share`);
-  // The solve is on the leaderboard under it.
+  // The solve is on the leaderboard under it. Only for them and their friends, though: an
+  // anonymous player is asked to sign in with Google to be ranked for everyone.
   await expect(page.getByRole('list', { name: /^Everyone/ })).toBeVisible();
+  await expect(page.getByText('Sign in to show up on the leaderboard.')).toBeVisible();
+  await expect(page.getByText(/^Only you and your friends can see your time here/)).toBeVisible();
 
   // Copying the share line counts as a share; solving isn't leaving a puzzle unfinished.
   await page.getByRole('button', { name: 'Copy', exact: true }).click();
