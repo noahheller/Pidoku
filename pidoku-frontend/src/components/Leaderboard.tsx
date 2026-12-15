@@ -1,4 +1,4 @@
-import { ChevronRight, CloudOff, Coffee, Lightbulb, Target, UserPlus } from 'lucide-react';
+import { ChevronDown, ChevronRight, CloudOff, Coffee, Lightbulb, Target, UserPlus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { fetchLeaderboard, fetchPuzzleLeaderboard, type Difficulty, type Leaderboard, type LeaderboardEntry } from '../api/client';
@@ -14,6 +14,7 @@ import {
   type LeaderboardRanking,
   type LeaderboardScope,
 } from '../game/storage';
+import { PlayerActions } from './PlayerActions';
 import { Failed } from './SubPage';
 
 /** Which puzzle's board: a daily by its date and difficulty, or any puzzle by its share code. */
@@ -198,25 +199,39 @@ function ColumnHeads({ withPenalty }: { withPenalty: boolean }) {
  */
 function Row({ entry, photoFinish, showClean, withPenalty }: { entry: LeaderboardEntry; photoFinish: boolean; showClean: boolean; withPenalty: boolean }) {
   const medal = entry.rank <= 3 ? ['bg-warning/25', 'bg-base-300', 'bg-orange-300/30'][entry.rank - 1] : 'bg-transparent';
+  // Someone else's row opens what the viewer can do about them: their profile, a friend request.
+  const [open, setOpen] = useState(false);
+  const interactive = entry.you ? entry.profileId !== null : true;
   return (
     <li
-      className={`relative flex items-center gap-2 rounded-field px-2 py-1.5 sm:gap-3 ${entry.you ? 'bg-primary/10 ring-1 ring-primary/40' : ''} ${entry.profileId !== null ? 'transition hover:bg-base-200' : ''}`}
+      className={`relative flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-field px-2 py-1.5 sm:gap-x-3 ${entry.you ? 'bg-primary/10 ring-1 ring-primary/40' : ''} ${interactive ? 'transition hover:bg-base-200' : ''} ${open ? 'bg-base-200' : ''}`}
     >
       <span className={`grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold tabular-nums ${medal}`}>{entry.rank}</span>
       {/* w-0: the name takes only the room left over. Without it, its full unwrapped width (badges
           and all) counts toward the page's minimum width, and long rows made phones zoom out. */}
       <span className="w-0 min-w-0 flex-1 truncate">
-        {entry.profileId !== null ? (
+        {entry.you && entry.profileId !== null ? (
           <Link
             to={`/players/${entry.profileId}`}
             className="after:absolute after:inset-0 after:rounded-field after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary"
-            aria-label={`${entry.you ? 'Your' : `${entry.displayName ?? 'Anonymous'}'s`} profile`}
+            aria-label="Your profile"
           >
             <Name entry={entry} />
           </Link>
+        ) : !entry.you ? (
+          <button
+            type="button"
+            className="cursor-pointer text-left after:absolute after:inset-0 after:rounded-field after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary"
+            aria-expanded={open}
+            aria-label={`${entry.displayName ?? 'Anonymous'}: profile and friend request`}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <Name entry={entry} />
+          </button>
         ) : (
           <Name entry={entry} />
         )}
+        {entry.friend && <span className="ml-2 badge badge-ghost badge-xs align-middle">friend</span>}
         {entry.supporter && <SupporterBadge />}
         {entry.you && <span className="ml-2 badge badge-primary badge-xs align-middle">you</span>}
         {showClean && entry.fastestClean && (
@@ -264,7 +279,16 @@ function Row({ entry, photoFinish, showClean, withPenalty }: { entry: Leaderboar
         </span>
       )}
       {/* Same width either way, so the times stay in one column. */}
-      <ChevronRight className={`size-4 shrink-0 ${entry.profileId !== null ? 'text-base-content/40' : 'invisible'}`} aria-hidden="true" />
+      {entry.you ? (
+        <ChevronRight className={`size-4 shrink-0 ${entry.profileId !== null ? 'text-base-content/40' : 'invisible'}`} aria-hidden="true" />
+      ) : (
+        <ChevronDown className={`size-4 shrink-0 text-base-content/40 transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      )}
+      {open && (
+        <div className="relative z-10 basis-full pl-9">
+          <PlayerActions player={entry} />
+        </div>
+      )}
     </li>
   );
 }

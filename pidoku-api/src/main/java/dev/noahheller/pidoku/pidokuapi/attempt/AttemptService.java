@@ -38,22 +38,24 @@ public class AttemptService {
      *
      * <p>Daily puzzles are ranked, so their clock never restarts: otherwise a player could study
      * the board, restart and solve it fast. Restarting a daily clears the board but keeps the time.
+     * The same goes for a party race's attempts, timed from the party's start.
      *
      * @param restart true when the player restarted the puzzle: an unfinished attempt's clock then
-     *                starts again from now, matching the timer on their screen (ignored for dailies)
+     *                starts again from now, matching the timer on their screen (ignored for dailies
+     *                and races)
      * @throws PuzzleNotFoundException if no puzzle has the id
      */
     @Transactional
     public Attempt start(Player player, long puzzleId, boolean restart) {
         Puzzle puzzle = puzzles.findById(puzzleId)
                 .orElseThrow(() -> new PuzzleNotFoundException("No puzzle has the id " + puzzleId + "."));
-        boolean restartClock = restart && puzzle.getSource() != PuzzleSource.DAILY;
+        boolean restartable = restart && puzzle.getSource() != PuzzleSource.DAILY;
         return attempts.findOpen(player, puzzleId)
                 .map(open -> {
-                    if (restartClock) {
+                    if (restartable && open.getPartyId() == null) {
                         open.restart(clock.instant());
                     } else if (restart) {
-                        // A daily's board was wiped: its penalties stay, but hints start over.
+                        // A daily's (or race's) board was wiped: its penalties stay, but hints start over.
                         open.forgetHint();
                     }
                     return open;
@@ -71,9 +73,11 @@ public class AttemptService {
      *
      * @param grid     the player's finished grid, flat and row-major
      * @param mistakes wrong digits entered along the way, as counted by the client
-     * @param activeMs the client's own timer, paused while the tab was hidden; null if not sent
+     * @param activeMs the client's own timer, paused while the tab was hidden; null if not sent.
+     *                 Ignored for a party race, which is timed by the wall clock.
      * @param lateByMs how long ago the puzzle was solved, for a completion the client couldn't send
-     *                 at the time; null if sent straight away. Taken off the recorded time.
+     *                 at the time; null if sent straight away. Taken off the recorded time, except
+     *                 in a party race.
      * @param autoNotesUsed the player used Auto notes
      * @throws AttemptNotFoundException if the player has no attempt with the id
      * @throws WrongSolutionException   if the grid isn't the solution
@@ -89,8 +93,10 @@ public class AttemptService {
         if (!Arrays.equals(grid, Grids.toCells(attempt.getPuzzle().getSolution()))) {
             throw new WrongSolutionException();
         }
-        attempt.complete(clock.instant(), mistakes, activeMs, lateByMs == null ? null : Duration.ofMillis(lateByMs),
-                autoNotesUsed);
+        // A race is timed by the server alone: what everyone sees as it happens.
+        boolean race = attempt.getPartyId() != null;
+        attempt.complete(clock.instant(), mistakes, race ? null : activeMs,
+                race || lateByMs == null ? null : Duration.ofMillis(lateByMs), autoNotesUsed);
         return attempt;
     }
 

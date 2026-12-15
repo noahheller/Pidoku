@@ -147,11 +147,14 @@ public class PlayerService {
      *     so the anonymous solves rank under the Google player from then on. Where both have an
      *     unfinished attempt at the same puzzle, the Google player's is kept.</li>
      *     <li>Friendships move, except one between the two players and ones the Google player
-     *     already has.</li>
+     *     already has. So do friend requests, except ones between the two and ones to people
+     *     they're now friends with.</li>
      *     <li>Practice drills and finished lessons move. Where both have an unfinished drill of the
      *     same technique, the Google player's is kept.</li>
      *     <li>A supporter badge carries over (the longer of the two), as do Ko-fi payments and
      *     an unused supporter code if the Google player has none.</li>
+     *     <li>Parties they host or are in move, except where both are in the same one; an open
+     *     lobby of theirs closes if the Google player has one open too.</li>
      *     <li>The anonymous player's display name is taken only if the Google player has none.</li>
      * </ul>
      *
@@ -257,13 +260,52 @@ public class PlayerService {
                         """)
                 .param("from", from).param("to", to).update();
         jdbc.sql("DELETE FROM friendships WHERE player_id = :from OR friend_id = :from").param("from", from).update();
+        // Friend requests either way, except ones between the two players and ones to or from
+        // someone the Google player is now friends with. Where both asked the same player, the
+        // Google player's request is kept.
+        jdbc.sql("""
+                        INSERT INTO friend_requests (sender_id, recipient_id, created_at, declined_at)
+                        SELECT :to, recipient_id, created_at, declined_at FROM friend_requests
+                        WHERE sender_id = :from AND recipient_id <> :to
+                        UNION ALL
+                        SELECT sender_id, :to, created_at, declined_at FROM friend_requests
+                        WHERE recipient_id = :from AND sender_id <> :to
+                        ON CONFLICT (sender_id, recipient_id) DO NOTHING
+                        """)
+                .param("from", from).param("to", to).update();
+        jdbc.sql("DELETE FROM friend_requests WHERE sender_id = :from OR recipient_id = :from").param("from", from).update();
+        jdbc.sql("""
+                        DELETE FROM friend_requests r
+                        WHERE (r.sender_id = :to OR r.recipient_id = :to)
+                          AND EXISTS (SELECT 1 FROM friendships f
+                                      WHERE f.player_id = r.sender_id AND f.friend_id = r.recipient_id)
+                        """)
+                .param("to", to).update();
+
+        // Parties (V24, V25). At most one open lobby per host: the Google player's stays open. Where
+        // both are in the same party, the Google player stays in it; their co-op moves all count.
+        jdbc.sql("""
+                        UPDATE parties SET status = 'CANCELLED'
+                        WHERE host_id = :from AND status = 'LOBBY'
+                          AND EXISTS (SELECT 1 FROM parties WHERE host_id = :to AND status = 'LOBBY')
+                        """)
+                .param("from", from).param("to", to).update();
+        jdbc.sql("UPDATE parties SET host_id = :to WHERE host_id = :from").param("from", from).param("to", to).update();
+        jdbc.sql("""
+                        DELETE FROM party_members m
+                        WHERE m.player_id = :from
+                          AND EXISTS (SELECT 1 FROM party_members t WHERE t.party_id = m.party_id AND t.player_id = :to)
+                        """)
+                .param("from", from).param("to", to).update();
+        jdbc.sql("UPDATE party_members SET player_id = :to WHERE player_id = :from").param("from", from).param("to", to).update();
+        jdbc.sql("UPDATE coop_moves SET player_id = :to WHERE player_id = :from").param("from", from).param("to", to).update();
 
         jdbc.sql("DELETE FROM players WHERE id = :from").param("from", from).update();
     }
 
     /**
      * Deletes the player a token belongs to and everything kept about them: their attempts (so
-     * their times leave every leaderboard) with their solve logs, their analytics events, their practice drills and lessons, their friendships in both directions, their
+     * their times leave every leaderboard) with their solve logs, their analytics events, their practice drills and lessons, their friendships and friend requests in both directions, their party memberships and co-op moves, their
      * supporter code and Ko-fi payment records, and the player itself. Does nothing if the player doesn't exist, so deleting twice is harmless. The Firebase
      * account is deleted by the app, which holds the sign-in.
      */
@@ -272,6 +314,7 @@ public class PlayerService {
         players.findByFirebaseUid(token.getSubject()).ifPresent(player -> {
             long id = player.getId();
             jdbc.sql("DELETE FROM friendships WHERE player_id = :id OR friend_id = :id").param("id", id).update();
+            jdbc.sql("DELETE FROM friend_requests WHERE sender_id = :id OR recipient_id = :id").param("id", id).update();
             jdbc.sql("DELETE FROM events WHERE player_id = :id").param("id", id).update();
             jdbc.sql("DELETE FROM drill_attempts WHERE player_id = :id").param("id", id).update();
             jdbc.sql("DELETE FROM lesson_completions WHERE player_id = :id").param("id", id).update();
@@ -280,6 +323,16 @@ public class PlayerService {
             // Supporters' solve logs (V22) belong to their attempts, so they go first.
             solveLogs.deleteFor(id);
             jdbc.sql("DELETE FROM attempts WHERE player_id = :id").param("id", id).update();
+            // Parties: they leave every party (their co-op digits stay on its boards, uncredited),
+            // and ones they host lose their host, closing if not started yet.
+            jdbc.sql("DELETE FROM coop_moves WHERE player_id = :id").param("id", id).update();
+            jdbc.sql("DELETE FROM party_members WHERE player_id = :id").param("id", id).update();
+            jdbc.sql("""
+                            UPDATE parties SET host_id = NULL,
+                                status = CASE WHEN status = 'LOBBY' THEN 'CANCELLED' ELSE status END
+                            WHERE host_id = :id
+                            """)
+                    .param("id", id).update();
             jdbc.sql("DELETE FROM players WHERE id = :id").param("id", id).update();
         });
     }

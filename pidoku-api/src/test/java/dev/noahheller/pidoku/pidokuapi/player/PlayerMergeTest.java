@@ -95,13 +95,6 @@ class PlayerMergeTest extends IntegrationTest {
                 puzzle.getId(), uid);
     }
 
-    private void befriend(String a, String b) {
-        jdbc.update("""
-                INSERT INTO friendships (player_id, friend_id)
-                SELECT x.id, y.id FROM players x, players y
-                WHERE (x.firebase_uid, y.firebase_uid) IN ((?, ?), (?, ?))
-                """, a, b, b, a);
-    }
 
     private int count(String sql, Object... args) {
         return jdbc.queryForObject(sql, Integer.class, args);
@@ -215,6 +208,55 @@ class PlayerMergeTest extends IntegrationTest {
         assertThat(count("SELECT count(*) FROM friendships WHERE player_id = ?", google)).isEqualTo(2);
         assertThat(count("SELECT count(*) FROM friendships WHERE friend_id = ?", google)).isEqualTo(2);
         assertThat(count("SELECT count(*) FROM friendships")).isEqualTo(4);
+    }
+
+    private void request(String from, String to) {
+        jdbc.update("""
+                INSERT INTO friend_requests (sender_id, recipient_id)
+                SELECT x.id, y.id FROM players x, players y WHERE x.firebase_uid = ? AND y.firebase_uid = ?
+                """, from, to);
+    }
+
+    @Test
+    void movesPartiesWithoutDoublingAMemberOrAnOpenLobby() {
+        long google = addPlayer("google-uid", "Noah");
+        long anon = addPlayer("anon-uid", null);
+        // Each hosts an open lobby; both are in the Google player's.
+        jdbc.update("INSERT INTO parties (code, mode, host_id) VALUES ('GOOGLE23', 'RACE', ?), ('ANONYM23', 'RACE', ?)", google, anon);
+        jdbc.update("""
+                INSERT INTO party_members (party_id, player_id)
+                SELECT pa.id, p.id FROM parties pa, players p
+                WHERE (pa.code, p.firebase_uid) IN (('GOOGLE23', 'google-uid'), ('GOOGLE23', 'anon-uid'), ('ANONYM23', 'anon-uid'))
+                """);
+
+        assertThat(merge(googlePlayer("google-uid", "Noah"), "anonymous.anon-uid")).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(count("SELECT count(*) FROM party_members WHERE player_id = ?", google)).isEqualTo(2);
+        assertThat(count("SELECT count(*) FROM party_members")).isEqualTo(2);
+        assertThat(count("SELECT count(*) FROM parties WHERE host_id = ?", google)).isEqualTo(2);
+        assertThat(count("SELECT count(*) FROM parties WHERE status = 'LOBBY'")).isOne();
+    }
+
+    @Test
+    void movesFriendRequestsWithoutOnesBetweenTheTwoOrToFriends() {
+        long google = addPlayer("google-uid", "Noah");
+        addPlayer("anon-uid", null);
+        long bob = addPlayer("bob", "Bob");
+        long carol = addPlayer("carol", "Carol");
+        long dave = addPlayer("dave", "Dave");
+        request("anon-uid", "bob");
+        request("carol", "anon-uid");
+        request("anon-uid", "google-uid");
+        // Already the Google player's friend: the anonymous request to them goes.
+        befriend("google-uid", "dave");
+        request("anon-uid", "dave");
+
+        assertThat(merge(googlePlayer("google-uid", "Noah"), "anonymous.anon-uid")).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(count("SELECT count(*) FROM friend_requests")).isEqualTo(2);
+        assertThat(count("SELECT count(*) FROM friend_requests WHERE sender_id = ? AND recipient_id = ?", google, bob)).isOne();
+        assertThat(count("SELECT count(*) FROM friend_requests WHERE sender_id = ? AND recipient_id = ?", carol, google)).isOne();
+        assertThat(count("SELECT count(*) FROM friend_requests WHERE recipient_id = ?", dave)).isZero();
     }
 
     @Test

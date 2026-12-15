@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { api, fill, newPlayer, solveViaApi, type ApiPuzzle } from './support.ts';
+import { api, befriend, fill, newPlayer, solveViaApi, type ApiPuzzle } from './support.ts';
 
 test("a friend's puzzle history leaves out unfinished puzzles, and opens one with their time to beat", async ({ browser, request }) => {
   // Bob solves a random easy through the API, and starts another he doesn't finish.
-  const bob = await newPlayer(browser);
+  const bob = await newPlayer(browser, { google: true });
   const bobName = `Bob ${bob.uid.slice(-6)}`;
-  const { id: bobId, friendCode } = await api<{ id: number; friendCode: string }>(request, bob, 'PATCH', '/api/players/me', { displayName: bobName });
+  const { id: bobId } = await api<{ id: number }>(request, bob, 'PATCH', '/api/players/me', { displayName: bobName });
   const solved = await api<ApiPuzzle>(request, bob, 'GET', '/api/puzzles/random?difficulty=easy');
   await solveViaApi(request, bob, solved);
   const started = await api<ApiPuzzle>(request, bob, 'GET', '/api/puzzles/random?difficulty=easy');
@@ -13,7 +13,7 @@ test("a friend's puzzle history leaves out unfinished puzzles, and opens one wit
 
   // Alice, signed in with Google (other players' profiles need it), is his friend and opens his profile.
   const alice = await newPlayer(browser, { google: true });
-  await api(request, alice, 'POST', '/api/friends', { friendCode });
+  await befriend(request, alice, bob);
   await alice.page.goto(`/players/${bobId}`);
   const history = alice.page.getByRole('list', { name: `Puzzles ${bobName} solved` });
   await expect(history.getByRole('listitem')).toHaveCount(1);

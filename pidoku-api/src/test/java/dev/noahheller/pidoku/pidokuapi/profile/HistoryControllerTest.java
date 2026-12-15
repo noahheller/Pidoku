@@ -58,12 +58,6 @@ class HistoryControllerTest extends IntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content(json).exchange();
     }
 
-    private void befriend(String a, String b) {
-        assertThat(mvc.get().uri("/api/players/me").with(player(b))).hasStatusOk();
-        String code = jdbc.queryForObject("SELECT friend_code FROM players WHERE firebase_uid = ?", String.class, b);
-        assertThat(mvc.post().uri("/api/friends").with(player(a))
-                .contentType(MediaType.APPLICATION_JSON).content("{\"friendCode\": \"%s\"}".formatted(code))).hasStatusOk();
-    }
 
     private long idOf(String uid) {
         return jdbc.queryForObject("SELECT id FROM players WHERE firebase_uid = ?", Long.class, uid);

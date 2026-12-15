@@ -1,22 +1,20 @@
 import { expect, test } from '@playwright/test';
-import { api, fill, newPlayer, solveViaApi, type ApiPuzzle } from './support.ts';
+import { api, befriend, fill, newPlayer, solveViaApi, type ApiPuzzle } from './support.ts';
 
 test('a challenge link to a random puzzle shows the time to beat, and the result has its leaderboard', async ({ browser, request }) => {
   // The challenger solves a random easy through the API.
-  const challenger = await newPlayer(browser);
+  const challenger = await newPlayer(browser, { google: true });
   const name = `Ace ${challenger.uid.slice(-6)}`;
-  const { friendCode } = await api<{ friendCode: string }>(request, challenger, 'PATCH', '/api/players/me', { displayName: name });
+  await api(request, challenger, 'PATCH', '/api/players/me', { displayName: name });
   const puzzle = await api<ApiPuzzle>(request, challenger, 'GET', '/api/puzzles/random?difficulty=easy');
   await solveViaApi(request, challenger, puzzle);
 
   // A friend of theirs opens the link: a start screen with the challenger's time to beat (a
   // friend's time comes first, so other runs' solves of the same puzzle don't get in the way), and
   // no board yet.
-  const { page, context } = await newPlayer(browser);
-  await page.goto('/friends');
-  await page.getByLabel('Add a friend by code').fill(friendCode);
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByRole('list', { name: 'Your friends' })).toContainText(name);
+  const friend = await newPlayer(browser, { google: true });
+  const { page, context } = friend;
+  await befriend(request, friend, challenger);
   await page.goto(`/p/${puzzle.shareCode}?ref=share`);
   // Its time is a second or so: the API caps a claimed time at the time since the start.
   await expect(page.getByText(new RegExp(`^${name} solved this in \\d+:\\d\\d\\. Can you beat it\\?$`))).toBeVisible();

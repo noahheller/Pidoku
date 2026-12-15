@@ -61,7 +61,9 @@ export type GameAction =
   /** Replaces the board with one saved on another device. */
   | { type: 'load'; progress: SavedProgress }
   /** The server's hint totals for the attempt: after a hint, or when the attempt starts. */
-  | { type: 'hinted'; hintsUsed: number; hintPenaltyMs: number };
+  | { type: 'hinted'; hintsUsed: number; hintPenaltyMs: number }
+  /** A co-op party's shared board: everyone's correct digits, to merge into this player's. */
+  | { type: 'shared'; values: number[] };
 
 /** Auto notes is only offered on the hardest puzzles; easier ones are meant to be solved without it. */
 export function canAutoNote(puzzle: PuzzleDef): boolean {
@@ -196,6 +198,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'hinted':
       return state.completed ? state : { ...state, hintsUsed: action.hintsUsed, hintPenaltyMs: action.hintPenaltyMs };
 
+    case 'shared':
+      return mergeShared(state, action.values);
+
     case 'restart': {
       // A daily is ranked, so restarting one only clears the board: its time, mistakes and hints
       // carry on (the server keeps its clock running too).
@@ -239,20 +244,44 @@ function placeDigit(state: GameState, i: number, digit: number): GameState {
   // peer notes alone, so a mistake doesn't wipe out pencil work.
   const notes = newValue === EMPTY || wrong ? [...state.notes] : replaceAt(state.notes, i, 0);
 
-  if (newValue !== EMPTY && !wrong) {
-    // Pidoku twist: a digit only rules itself out of a unit once the unit holds
-    // as many copies as pi allows (two for 1 and 5 on a 9x9 board).
-    for (const unit of state.rules.unitsOf[i]) {
-      if (!unitIsFullFor(state.rules, values, unit, newValue)) continue;
-      for (const j of unit) {
-        // Filled cells too: a wrong digit may be hiding notes that would reappear stale.
-        notes[j] &= ~(1 << newValue);
-      }
-    }
-  }
+  if (newValue !== EMPTY && !wrong) clearPeerNotes(state.rules, values, notes, i, newValue);
 
   const next = commit(state, values, notes);
   return wrong ? { ...next, mistakes: next.mistakes + 1 } : next;
+}
+
+/**
+ * Pidoku twist: a digit only rules itself out of a unit once the unit holds as many copies as pi
+ * allows (two for 1 and 5 on a 9x9 board). Clears it from the notes of cell i's units that are full.
+ * Filled cells too: a wrong digit may be hiding notes that would reappear stale.
+ */
+function clearPeerNotes(rules: Rules, values: number[], notes: number[], i: number, digit: number) {
+  for (const unit of rules.unitsOf[i]) {
+    if (!unitIsFullFor(rules, values, unit, digit)) continue;
+    for (const j of unit) notes[j] &= ~(1 << digit);
+  }
+}
+
+/**
+ * Merges a co-op party's shared board in: every digit on it is right (the server checks each one),
+ * so it replaces whatever this player has in that cell, a wrong digit included, and clears notes as
+ * placing it would. The undo history gets the digits too, so Undo can't take back someone else's.
+ * Not a move of the player's own, so it isn't undoable itself.
+ */
+function mergeShared(state: GameState, shared: readonly number[]): GameState {
+  if (shared.length !== state.values.length) return state;
+  const changed = shared.flatMap((d, i) => (d !== EMPTY && state.values[i] !== d ? [i] : []));
+  if (changed.length === 0) return state;
+  const values = [...state.values];
+  const notes = [...state.notes];
+  for (const i of changed) {
+    values[i] = shared[i];
+    notes[i] = 0;
+    clearPeerNotes(state.rules, values, notes, i, shared[i]);
+  }
+  const patch = (snapshots: Snapshot[]) =>
+    snapshots.map((s) => ({ ...s, values: s.values.map((v, i) => (shared[i] !== EMPTY ? shared[i] : v)) }));
+  return withCompletion({ ...state, values, notes, undoStack: patch(state.undoStack), redoStack: patch(state.redoStack) });
 }
 
 function commit(state: GameState, values: number[], notes: number[]): GameState {

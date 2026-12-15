@@ -14,6 +14,8 @@ const entry = (rank: number, displayName: string | null, seconds: number, you = 
   you,
   fastestClean: false,
   supporter: false,
+  playerId: null,
+  friend: false,
 });
 
 const board = (entries: LeaderboardEntry[], overrides: Partial<Leaderboard> = {}): Leaderboard => ({

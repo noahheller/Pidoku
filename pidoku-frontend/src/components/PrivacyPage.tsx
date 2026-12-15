@@ -31,7 +31,11 @@ export function PrivacyPage() {
           on your own page. If you haven't picked a display name, Pidoku uses your Google account's name as one, which you can change any time.
         </Item>
         <Item name="The name you pick">Optional. Until you pick one you show as Anonymous.</Item>
-        <Item name="Your friends">Your friend code and who you're friends with.</Item>
+        <Item name="Your friends">Your friend code, who you're friends with, and the friend requests you've sent and received (a declined one is kept so it isn't sent again within a week).</Item>
+        <Item name="Parties">
+          The parties you host or join: who was in them, when, how far each player got, and for co-op, which digits each player placed and their mistakes. A race's solves are kept like any
+          other solve.
+        </Item>
         <Item name="Your solves">
           Which puzzles you start and finish, when, how long they took, how many mistakes you made and how many hints you used. These make your streak and the leaderboards.
         </Item>
@@ -80,6 +84,11 @@ export function PrivacyPage() {
             <strong>You › Account &amp; privacy</strong>, and is never seen by more people than your profile is. Next to each puzzle, the person looking sees their own time and their friends'
             times on it, from those whose history they're allowed to see.
           </li>
+          <li>
+            People you may know: players signed in with Google may be shown you as a suggestion if you share a friend, with the names of up to two of those friends, unless your profile
+            is private.
+          </li>
+          <li>The people in a party you join: your name, and while it runs, how far you've got (not your digits, except on a co-op party's shared boards).</li>
           <li>Nobody else sees your email, and no one but you sees your unfinished games.</li>
         </ul>
         <p>
@@ -93,8 +102,8 @@ export function PrivacyPage() {
           <Link to="/me/account" className="link link-primary">
             You › Account &amp; privacy
           </Link>
-          , choose <strong>Delete my account</strong>. It deletes straight away and for good your name, friends, every solve and game in progress (so your times leave the leaderboards), your
-          game events, the record of how you solved puzzles, your supporter code and tip records, your sign-in, and
+          , choose <strong>Delete my account</strong>. It deletes straight away and for good your name, friends and friend requests, every solve and game in progress (so your times leave the leaderboards), your
+          place in parties, your game events, the record of how you solved puzzles, your supporter code and tip records, your sign-in, and
           Pidoku's data in that browser. Database backups can hold a copy for a short while until they expire.
         </p>
         <p>
