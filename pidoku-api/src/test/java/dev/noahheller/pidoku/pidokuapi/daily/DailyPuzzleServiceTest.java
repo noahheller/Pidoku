@@ -100,12 +100,16 @@ class DailyPuzzleServiceTest extends IntegrationTest {
     void emptySlotsListsEveryDailyDifficultyForEachDateThatLacksIt() {
         dailyPuzzleService.fillWithNew(new DailySlot(DATE, Difficulty.MEDIUM), TestPuzzles.generated(Difficulty.MEDIUM));
 
-        // application.properties: easy, medium and hard.
+        // application.properties: easy, medium, hard, expert and fiendish.
         assertThat(dailyPuzzleService.emptySlots(DATE, DATE.plusDays(1))).containsExactly(
                 new DailySlot(DATE, Difficulty.EASY),
                 new DailySlot(DATE, Difficulty.HARD),
+                new DailySlot(DATE, Difficulty.EXPERT),
+                new DailySlot(DATE, Difficulty.FIENDISH),
                 new DailySlot(DATE.plusDays(1), Difficulty.EASY),
                 new DailySlot(DATE.plusDays(1), Difficulty.MEDIUM),
-                new DailySlot(DATE.plusDays(1), Difficulty.HARD));
+                new DailySlot(DATE.plusDays(1), Difficulty.HARD),
+                new DailySlot(DATE.plusDays(1), Difficulty.EXPERT),
+                new DailySlot(DATE.plusDays(1), Difficulty.FIENDISH));
     }
 }

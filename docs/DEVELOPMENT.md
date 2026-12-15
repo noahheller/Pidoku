@@ -60,7 +60,7 @@ application run with the `generator` profile: no web server, it does its work an
 ```
 
 Settings live in `pidoku-api/src/main/resources/application.properties`, including the
-difficulties of each day's daily puzzles (`pidoku.daily.difficulties`, easy, medium and hard).
+difficulties of each day's daily puzzles (`pidoku.daily.difficulties`, easy to fiendish).
 
 ### Database migrations
 

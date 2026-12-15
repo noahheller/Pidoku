@@ -110,7 +110,7 @@ export interface Friend {
 }
 
 /** The difficulties each day has a daily of, easiest first (`pidoku.daily.difficulties` in the API). */
-export const DAILY_DIFFICULTIES = ['easy', 'medium', 'hard'] as const satisfies readonly Difficulty[];
+export const DAILY_DIFFICULTIES = ['easy', 'medium', 'hard', 'expert', 'fiendish'] as const satisfies readonly Difficulty[];
 
 /** One player's ranked solve of a puzzle (pidoku-api's Leaderboard.Entry). */
 export interface LeaderboardEntry {

@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
  * <p>Every daily is a newly generated puzzle, never one from the random pool: a pool puzzle may
  * already have been played (or solved) by someone through the Random buttons, which would spoil it
  * as a daily and put an old attempt on its leaderboard. Once the next 31 days are filled, a normal
- * night generates three puzzles, one per daily difficulty.
+ * night generates one puzzle per daily difficulty.
  */
 @Slf4j
 @Component

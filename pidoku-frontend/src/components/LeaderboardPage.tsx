@@ -84,7 +84,7 @@ export function LeaderboardPage() {
         </div>
       </header>
 
-      <div role="tablist" aria-label="Difficulty" className="tabs tabs-border">
+      <div role="tablist" aria-label="Difficulty" className="tabs tabs-border tabs-sm sm:tabs-md">
         {DAILY_DIFFICULTIES.map((d) => (
           <button
             key={d}
