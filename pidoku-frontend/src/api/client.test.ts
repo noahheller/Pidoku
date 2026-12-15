@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existingIdToken, idToken } from './auth';
-import { addFriend, ApiError, createSupporterCode, deletePlayer, fetchProfile, completeAttempt, fetchDailyOn, fetchDailySummary, fetchLeaderboard, fetchPuzzleLeaderboard, fetchRandom, fetchStats, localDate, removeFriend, startAttempt, toPuzzleDef, type ApiPuzzle, type Attempt, type Leaderboard } from './client';
+import { acceptFriendRequest, ApiError, sendFriendRequest, createSupporterCode, deletePlayer, fetchProfile, completeAttempt, fetchDailyOn, fetchDailySummary, fetchLeaderboard, fetchPuzzleLeaderboard, fetchRandom, fetchStats, localDate, removeFriend, startAttempt, toPuzzleDef, type ApiPuzzle, type Attempt, type Leaderboard } from './client';
 
 // Signed out unless a test signs in: no test talks to Firebase.
 vi.mock('./auth', () => ({ idToken: vi.fn(), existingIdToken: vi.fn() }));
@@ -308,17 +308,28 @@ describe('fetchStats', () => {
 });
 
 describe('friends', () => {
-  it('adds a friend by code', async () => {
+  it('sends a friend request by code or by player id', async () => {
     signIn('token-1');
-    const fetchMock = respond(200, { id: 3, displayName: 'Bob' });
-    await expect(addFriend('7kq4m2xd')).resolves.toEqual({ id: 3, displayName: 'Bob' });
-    expect(fetchMock).toHaveBeenCalledWith('/api/friends', expect.objectContaining({ method: 'POST', body: JSON.stringify({ friendCode: '7kq4m2xd' }) }));
+    const sent = { status: 'sent', friend: { id: 3, displayName: 'Bob', currentStreak: null } };
+    // A new response each call: a body can only be read once.
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify(sent), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    await expect(sendFriendRequest({ friendCode: '7kq4m2xd' })).resolves.toEqual(sent);
+    expect(fetchMock).toHaveBeenCalledWith('/api/friends/requests', expect.objectContaining({ method: 'POST', body: JSON.stringify({ friendCode: '7kq4m2xd' }) }));
+    await sendFriendRequest({ playerId: 3 });
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/friends/requests', expect.objectContaining({ body: JSON.stringify({ playerId: 3 }) }));
   });
 
   it("passes on the server's reason for refusing a code", async () => {
     signIn('token-1');
     respond(404, { status: 404, detail: "No player has the friend code 'ZZZZZZZZ'." });
-    await expect(addFriend('ZZZZZZZZ')).rejects.toMatchObject({ status: 404, message: "No player has the friend code 'ZZZZZZZZ'." });
+    await expect(sendFriendRequest({ friendCode: 'ZZZZZZZZ' })).rejects.toMatchObject({ status: 404, message: "No player has the friend code 'ZZZZZZZZ'." });
+  });
+
+  it('accepts a friend request', async () => {
+    signIn('token-1');
+    const fetchMock = respond(200, { id: 3, displayName: 'Bob', currentStreak: null });
+    await acceptFriendRequest(3);
+    expect(fetchMock).toHaveBeenCalledWith('/api/friends/requests/3/accept', expect.objectContaining({ method: 'POST' }));
   });
 
   it("fetches a player's profile as of the player's date", async () => {

@@ -64,7 +64,7 @@ export async function dailies(request: APIRequestContext): Promise<Record<string
   const response = await request.get(`/api/puzzles/daily/${today()}`);
   expect(response.ok()).toBe(true);
   const { puzzles } = (await response.json()) as { puzzles: ApiPuzzle[] };
-  expect(puzzles.map((p) => p.difficulty)).toEqual(['easy', 'medium', 'hard']);
+  expect(puzzles.map((p) => p.difficulty)).toEqual(['easy', 'medium', 'hard', 'expert', 'fiendish']);
   return Object.fromEntries(puzzles.map((p) => [p.difficulty, p]));
 }
 
@@ -124,4 +124,15 @@ export async function makeSupporter(request: APIRequestContext, player: Pick<Pla
 export async function solveViaApi(request: APIRequestContext, player: Pick<Player, 'token'>, puzzle: ApiPuzzle): Promise<void> {
   const attempt = await api<{ id: number }>(request, player, 'POST', '/api/attempts', { puzzleId: puzzle.id });
   await api(request, player, 'POST', `/api/attempts/${attempt.id}/complete`, { grid: puzzle.solution, mistakes: 0, activeMs: 95_000 });
+}
+
+/**
+ * Makes two players friends the way the app does: one sends the other a request, which they
+ * accept. Both must be `google` players (requests need a Google sign-in).
+ */
+export async function befriend(request: APIRequestContext, a: Pick<Player, 'token'>, b: Pick<Player, 'token'>): Promise<void> {
+  const { id: aId } = await api<{ id: number }>(request, a, 'GET', '/api/players/me');
+  const { id: bId } = await api<{ id: number }>(request, b, 'GET', '/api/players/me');
+  await api(request, a, 'POST', '/api/friends/requests', { playerId: bId });
+  await api(request, b, 'POST', `/api/friends/requests/${aId}/accept`);
 }

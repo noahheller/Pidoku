@@ -32,7 +32,8 @@ own difficulty and the puzzle has to be generated on demand.
   but not these exact numbers.
 
 ### Daily puzzle rules
-- Every day has three dailies: one easy, one medium and one hard.
+- Every day has five dailies: easy, medium, hard, expert and fiendish. (Three, easy to hard,
+  until 2026-12-15, when Expert and Fiendish were added so they get leaderboards too.)
 - "Today" is the **player's local date**. The frontend asks for the dailies of the date on
   the player's device, so a new day starts at each player's own midnight and everyone gets
   the same puzzles for the same calendar date (as Wordle does). A solve counts toward the
@@ -78,8 +79,8 @@ own difficulty and the puzzle has to be generated on demand.
 
    Then ~~the player stats page~~ (done 2026-11-26), built after hints so assisted solves can be
    filtered from the start. Streak reminders are postponed until analytics show streaks breaking because people
-   forget. ~~Puzzle history on profiles~~ (done 2026-11-26, see "After v1"). Party races are an
-   idea, not scheduled (see "After v1").
+   forget. ~~Puzzle history on profiles~~ (done 2026-11-26, see "After v1"). ~~Party races~~, with
+   co-op parties and friend requests, built 2026-12 (see "After v1").
 
    Before milestone 7, engine work: the shared-candidate speedup (done 2026-11-26), then
    Pidoku-only techniques (the twin X-Wing), both in "Engine follow-ups", and the Trivial tune.
@@ -113,8 +114,8 @@ Decisions made while building it:
 - The API offers six difficulties: trivial, easy, medium, hard, expert and fiendish. They were
   renamed one step up (Relaxing → Easy, Easy → Medium, Medium → Hard, Hard → Expert) with the
   engine profiles unchanged; V7 relabels stored puzzles and dailies.
-- Each day has three dailies, one easy, one medium and one hard (`pidoku.daily.difficulties`
-  in `application.properties`). A daily is identified by its slot, (date, difficulty), and a
+- Each day has one daily per difficulty in `pidoku.daily.difficulties` (`application.properties`):
+  easy, medium and hard then, with expert and fiendish added on 2026-12-15. A daily is identified by its slot, (date, difficulty), and a
   foreign key on `(puzzle_id, difficulty)` makes the database refuse a puzzle of the wrong
   difficulty in a slot. If the job only managed some of today's slots, the endpoint serves
   the ones it filled.
@@ -161,9 +162,9 @@ Constraints and indexes:
 
 ### Generator job
 - Runs as the `generator` Spring profile of the API, with no web server.
-- Fills the daily slots (easy, medium and hard) for the next 31 days with newly generated
+- Fills the daily slots (one per daily difficulty) for the next 31 days with newly generated
   puzzles, first, since they're what players wait for. Once the 31 days are filled, a normal
-  night generates three.
+  night generates one per daily difficulty, five.
 - Then tops up the pool, generating in parallel: each difficulty gets enough new puzzles that
   the player who has started the most of its pool puzzles still has N (default 50) they haven't
   started. So the pool grows as people play; with no one playing it holds N. A run never adds
@@ -192,7 +193,7 @@ the public read endpoints (and `/actuator/health`). Milestone 3 added Firebase t
 | Endpoint | Purpose | Milestone |
 |---|---|---|
 | `GET /api/puzzles/random?difficulty=hard` | Takes a `pool` puzzle. Sign-in is optional; signed in, it skips puzzles the player has started, and once they've started them all sends a `repeat` | 1, 3, 4 (done) |
-| `GET /api/puzzles/daily/{date}` | A date's easy, medium and hard puzzles; the frontend sends the player's local date | 1 (done) |
+| `GET /api/puzzles/daily/{date}` | A date's daily puzzles, easy to fiendish; the frontend sends the player's local date | 1 (done) |
 | `GET /api/puzzles/{shareCode}` | A shared puzzle, with `dailyDate` if it's a daily | 1, 4 (done) |
 | `GET /api/players/me` | The signed-in player, created on first use; with their friend code (milestone 5) | 3, 5 (done) |
 | `POST /api/attempts` | Puzzle id in → the player's unfinished attempt at it, started now if there isn't one. Starts the server's clock. | 3 (done) |
@@ -705,41 +706,46 @@ detailed about themselves.
 Left for later: a head-to-head tally on a friend's profile ("you've both solved 12: you were
 faster on 7"), which is one more aggregate query over the same rows.
 
-### Party races (idea, not scheduled)
-A host opens a party, friends join it, and everyone races through the same gauntlet of puzzles
-at the same moment. The most social thing Pidoku could do, and the first feature where players
-see each other live.
-- **Lobby.** The host creates a party and gets a code and link (`/r/{code}`, share-code alphabet).
-  Friends join until the host starts it or the lobby expires (say 30 minutes); a cap of about 8.
-  Anyone who opens the link can join, not just friends, like a challenge link.
-- **The gauntlet.** The host picks how many puzzles (3 to 5) and their difficulties, e.g. easy,
-  medium, hard. Puzzles come from the pool, never generated on request (Expert and Fiendish take
-  seconds), and preferably ones no one in the party has started, by the random endpoint's rule.
-  Every member gets the same puzzles in the same order.
-- **The race.** A countdown, then the first board shows for everyone at the server's start time
-  (the board stays hidden until then, as on a daily's start screen). Solving one opens the next.
-  Unlike other games the clock doesn't pause when a tab is hidden: it's wall-clock time from the
-  shared start, which is also simpler to check on the server. Mistakes and hints cost what they
-  do on the leaderboards (`Penalties`), added to each player's total.
-- **Live progress.** Each member sees the others' progress: which puzzle they're on and how much of
-  it is filled, not their digits. Polling every 2 to 3 seconds is the simplest fit for Cloud Run
-  (scales to zero, no sticky connections); server-sent events could replace it later.
-- **Results.** Finish order, total time with penalties, and each puzzle's split. Each solve is also
-  an ordinary attempt, so it shows in history and on the puzzle's leaderboard (a first solve like
-  any other).
-- **Schema sketch.** `parties` (id, code, host_id, status lobby/running/finished, starts_at,
-  settings JSONB, created_at), `party_members` (party_id, player_id, joined_at, finished_at),
-  `party_puzzles` (party_id, position, puzzle_id), and `attempts.party_id` (nullable) to tie a
-  race's attempts to it. Progress could live on the attempt's existing `progress` column.
-- **Hosting as a supporter perk.** Only Ko-fi supporters (`Player.isSupporter`) can create a party;
-  anyone can join one. It fits "never sell an advantage" (hosting doesn't change a ranking), and
-  races are the one feature with a running cost per use: a party's polling keeps a Cloud Run
-  instance busy for the whole race. The risk is that it limits how far races spread, since one
-  supporter per friend group is needed. A middle way if that shows: everyone may host a race or
-  two a week, supporters as many as they like.
-- **Open questions.** Whether a member who leaves mid-race can rejoin; what a race's attempts do to
-  streaks if a gauntlet includes today's daily (simplest: never use dailies); whether to keep a
-  party's results page after it ends, and for how long.
+### Friend requests (built 2026-12, branch `friends-and-parties`)
+Every friendship is now a request the other player accepts. Friendships made before stay.
+- **Google only.** Sending and accepting need a Google sign-in, so a friend can't vanish with a
+  cleared browser. Anonymous players see a sign-in card on `/friends`.
+- **Ways to send one.** By friend code, by `/f/{code}` link (both now send a request), from a
+  name on a leaderboard (the row expands to Profile and "Add as a friend"), from a profile, from
+  a party's results, and from "People you may know": friends of friends who signed in with
+  Google, aren't banned or private, with no request either way, most mutual friends first.
+- **Rules.** Two players asking each other become friends at once. A declined request stays
+  "sent" for its sender (no rejection notice) and can't be repeated for 7 days. 20 a day.
+- **Leaderboards** carry `playerId` (for Google viewers, never on their own row) and `friend`,
+  since `profileId` is null for private profiles and can't be the target of a request.
+- `V23__create_friend_requests.sql`; the old `POST /api/friends` (cached clients) sends a request
+  by code and answers 409 "Friend request sent" unless that made them friends.
+
+### Party races and co-op (built 2026-12, branch `friends-and-parties`)
+A host opens a party at `/party`, sends its link (`/r/{code}`), and everyone plays the same 1 to 3
+pool puzzles from the same moment, either racing or on shared boards.
+- **Hosting.** Needs Google; 3 parties a rolling week for everyone (`PartyService.FREE_PARTIES`,
+  mirrored in `pidoku-frontend/src/game/party.ts`), unlimited for supporters. A party counts when
+  it starts, so lobbies that never start are free. This replaced the earlier "supporters only"
+  idea, which would have needed one supporter per friend group. Anyone with the link can join.
+- **Lobby.** Up to 8, closes after 30 minutes unstarted; one open lobby per host. The host
+  leaving closes it. The host picks each puzzle's difficulty; puzzles come from the pool, never
+  dailies, preferring ones no member has played, never one a member has unfinished.
+- **Race.** A 5 s countdown, then the first board for everyone at `starts_at`. Each solve is an
+  ordinary attempt (`attempts.party_id`), so it ranks on the puzzle's leaderboard and shows in
+  history, but its time is the wall clock: the next puzzle's attempt starts when the one before
+  was solved, the client's paused time and restarts are ignored. Total = last solve − start +
+  penalties (`Penalties`, as on leaderboards). Leaving mid-race is a DNF, with no rejoining.
+- **Co-op.** Everyone fills the same boards. Each digit goes to the server, which checks it
+  against the solution: a right one fills the cell for everyone (first to place it gets the
+  credit), a wrong one is that player's mistake only. Team time = last board − start + each
+  member's mistake penalty. No attempts, so co-op is on no leaderboard, streak or history. No hints.
+- **Live.** Polling, with the server's `pollAfterMs` (3 s lobby, 2.5 s race, 1.5 s co-op), paused in
+  hidden tabs; a racer's poll is its progress report (`PUT /progress`). The party moves on as it's
+  read (lobby expiry, finishing when everyone's done or after 2 hours); there's no scheduler.
+- `V24__create_parties.sql`, `V25__create_coop_boards.sql`.
+- **Left for later.** Co-op hints (`HintService` needs an attempt), joining after the start,
+  carrying a race to another device, a rematch button, party history on profiles, SSE.
 
 ### Streak reminders
 Streaks are the reason to come back, but nothing reminds a player that today's is unsolved.
@@ -941,8 +947,8 @@ Principles, for every step below:
   small one-time purchase ($2–3), or one ad on the menu or result screen, never during play.
   Ads (very roughly $1–5 per 1,000 page views) only pay with thousands of regular players and
   bring a consent banner for EU and UK players and a privacy policy, so they're the last resort.
-- **Party races, if built: supporter perk.** Only supporters host a race; anyone joins (see
-  "Party races" under "After v1").
+- **Parties: unlimited hosting for supporters.** Everyone may host 3 a week; supporters as many as
+  they like; anyone joins (see "Party races and co-op" under "After v1").
 - **Review:** three months after the tip jar goes live, and again before milestone 7 ships.
 
 **Supporter badge, as built (2026-11-26).** A player asks for a single-use code on `/me/support` (`PI-`
@@ -953,6 +959,47 @@ stays null). The minimum tip is set on Ko-fi; the API never reads the amount. On
 a tip without a code be linked by hand (docs/DEVELOPMENT.md, "Ko-fi supporters"). Friend codes
 weren't used for this: they add friends with nothing to accept, and Ko-fi can show messages
 publicly. Ko-fi doesn't sign its webhooks, so a leaked token could hand out badges, nothing more.
+
+**Puzzle breakdown, as built (2026-12-12).** After a solve, the result screen shows how the
+puzzle breaks down (`GET /api/puzzles/{shareCode}/breakdown`, engine `explain/SolveWalkthrough`):
+the techniques it needed with counts, the hardest marked and each linked to its lesson, and a line
+on what made it hard (techniques past the singles, tight spots). That part is free; it names
+techniques, never cells. Supporters also get `/p/{shareCode}/breakdown`, which steps through the
+solver's route on the board with the engine's wording, opening on the key moves (eliminations,
+the single each opens up, bottlenecks and the hardest step) with a "Show every step" switch. The
+server only answers once the player has completed an attempt at the puzzle, so it's never a way
+to get one solved. Worked out per request (one human solve), so no table, migration or engine bump.
+
+**Your solve, as built (2026-12-14).** The breakdown now sets the player's own solve against the
+solver's. Every browser records a full log of each solve of an API puzzle in IndexedDB
+(`game/moveLog.ts`, `game/solveHistory.ts`, `useMoveLog`): digits, erases, notes and hint steps on
+the game clock, diffed from board to board so undo, auto notes and sync need no special cases.
+The completion carries the digits and hint times, and the server keeps them for players who are
+supporters at that moment (`attempt_placements`, V22). The breakdown's `POST` sends the browser's
+log (or uses the kept one) and the engine's `explain/SolveComparison` labels each digit: the single
+that placed it, or the hardest technique the solver needed to get there, within a 300 ms budget.
+Everyone gets one line on the result screen ("Longest time spent thinking: 2:10, before a digit that
+needed an X-Wing first"); supporters get a "Your solve" tab: time by technique, longest thinks,
+wrong digits, and a replay with their notes when the log is this browser's. Eliminations a
+digit needed are credited to the player and carried on to later digits, so their technique counts
+sit beside the solver's ("Techniques: the solver and you"): one per digit's single, one per
+elimination. "Tips for next time" takes the player's longest thinks (at least twice their median
+and 15 s, 3 at most) and shows the easiest move open just before each, explained on the board,
+with what to look out for and a link to its lesson. One log per puzzle
+(the latest solve), on both sides. No engine bump: generation and scoring are unchanged.
+
+| Where | Cap |
+|---|---|
+| Browser, per log | 3,000 events; past that, notes stop (digits carry on, `notesTruncated`); 4,000 hard stop |
+| Browser, finished logs | Latest 100 puzzles, none older than 365 days; pruned after each finish |
+| Browser, unfinished logs | Dropped after 30 days untouched |
+| Browser, quota error | Drop the older half of finished logs, retry once, else give up quietly |
+| Browser, persistence | `navigator.storage.persist()` only when a supporter opens their comparison |
+| Browser, sign-out / switch / delete | History cleared |
+| Server, per log | ≤ 400 placements, ≤ 300 hint steps; one that doesn't check out is dropped, never the solve |
+| Server, who | Supporters at completion only |
+| Server, per player | One per puzzle (the latest solve) |
+| Server, age | 365 days; 90 days for a player who's no longer a supporter. Pruned by the nightly `GeneratorJob` |
 
 ### Analytics
 Two layers:

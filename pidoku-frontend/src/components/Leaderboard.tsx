@@ -1,9 +1,10 @@
-import { ChevronRight, CloudOff, Coffee, Lightbulb, Target, UserPlus } from 'lucide-react';
+import { ChevronDown, ChevronRight, CloudOff, Coffee, Lightbulb, Target, UserPlus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { fetchLeaderboard, fetchPuzzleLeaderboard, type Difficulty, type Leaderboard, type LeaderboardEntry } from '../api/client';
 import { useLoad } from '../api/useLoad';
 import { formatPenalty, formatTime } from '../game/format';
+import { rankedMs } from '../game/penalties';
 import { gapLine, photoFinishes, standing } from '../game/leaderboardStats';
 import {
   loadLeaderboardRanking,
@@ -13,6 +14,7 @@ import {
   type LeaderboardRanking,
   type LeaderboardScope,
 } from '../game/storage';
+import { PlayerActions } from './PlayerActions';
 import { Failed } from './SubPage';
 
 /** Which puzzle's board: a daily by its date and difficulty, or any puzzle by its share code. */
@@ -115,9 +117,10 @@ function Board({ board }: { board: Leaderboard }) {
           {gap && <p className="text-base-content/70">{gap}</p>}
         </div>
       )}
+      <ColumnHeads withPenalty={!board.cleanOnly} />
       <ol className="grid gap-1" aria-label={`${board.friendsOnly ? 'Friends' : 'Everyone'}, ${board.cleanOnly ? 'clean solves' : 'fastest'} first`}>
         {board.entries.map((entry, i) => (
-          <Row key={i} entry={entry} photoFinish={close.has(i)} showClean={!board.cleanOnly} />
+          <Row key={i} entry={entry} photoFinish={close.has(i)} showClean={!board.cleanOnly} withPenalty={!board.cleanOnly} />
         ))}
       </ol>
       {youBeyondTop && (
@@ -126,7 +129,7 @@ function Board({ board }: { board: Leaderboard }) {
             ⋮
           </p>
           <ol aria-label="Your place">
-            <Row entry={board.you!} photoFinish={false} showClean={!board.cleanOnly} />
+            <Row entry={board.you!} photoFinish={false} showClean={!board.cleanOnly} withPenalty={!board.cleanOnly} />
           </ol>
         </>
       )}
@@ -175,27 +178,60 @@ function CleanIcon() {
   return <Target className="inline size-3.5 shrink-0 text-success" aria-hidden="true" />;
 }
 
-function Row({ entry, photoFinish, showClean }: { entry: LeaderboardEntry; photoFinish: boolean; showClean: boolean }) {
+/**
+ * Labels over the rows' time columns, laid out like a row's right end so they line up. Only for
+ * sighted users: each time cell says what it is to a screen reader itself.
+ */
+function ColumnHeads({ withPenalty }: { withPenalty: boolean }) {
+  return (
+    <div className="flex items-end justify-end gap-2 px-2 text-xs leading-tight text-base-content/60 sm:gap-3" aria-hidden="true">
+      <span className="w-14 text-right">{withPenalty ? 'Raw' : 'Time'}</span>
+      {withPenalty && <span className="w-14 text-right">With penalty</span>}
+      <span className="size-4 shrink-0" />
+    </div>
+  );
+}
+
+/**
+ * One ranked solve. On the fastest board it shows two times: the raw time on the game's clock, and
+ * that plus the penalties for mistakes and hints, which is what's ranked. On the clean board there
+ * are no penalties, so just the one.
+ */
+function Row({ entry, photoFinish, showClean, withPenalty }: { entry: LeaderboardEntry; photoFinish: boolean; showClean: boolean; withPenalty: boolean }) {
   const medal = entry.rank <= 3 ? ['bg-warning/25', 'bg-base-300', 'bg-orange-300/30'][entry.rank - 1] : 'bg-transparent';
+  // Someone else's row opens what the viewer can do about them: their profile, a friend request.
+  const [open, setOpen] = useState(false);
+  const interactive = entry.you ? entry.profileId !== null : true;
   return (
     <li
-      className={`relative flex items-center gap-2 rounded-field px-2 py-1.5 sm:gap-3 ${entry.you ? 'bg-primary/10 ring-1 ring-primary/40' : ''} ${entry.profileId !== null ? 'transition hover:bg-base-200' : ''}`}
+      className={`relative flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-field px-2 py-1.5 sm:gap-x-3 ${entry.you ? 'bg-primary/10 ring-1 ring-primary/40' : ''} ${interactive ? 'transition hover:bg-base-200' : ''} ${open ? 'bg-base-200' : ''}`}
     >
       <span className={`grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold tabular-nums ${medal}`}>{entry.rank}</span>
       {/* w-0: the name takes only the room left over. Without it, its full unwrapped width (badges
           and all) counts toward the page's minimum width, and long rows made phones zoom out. */}
       <span className="w-0 min-w-0 flex-1 truncate">
-        {entry.profileId !== null ? (
+        {entry.you && entry.profileId !== null ? (
           <Link
             to={`/players/${entry.profileId}`}
             className="after:absolute after:inset-0 after:rounded-field after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary"
-            aria-label={`${entry.you ? 'Your' : `${entry.displayName ?? 'Anonymous'}'s`} profile`}
+            aria-label="Your profile"
           >
             <Name entry={entry} />
           </Link>
+        ) : !entry.you ? (
+          <button
+            type="button"
+            className="cursor-pointer text-left after:absolute after:inset-0 after:rounded-field after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary"
+            aria-expanded={open}
+            aria-label={`${entry.displayName ?? 'Anonymous'}: profile and friend request`}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <Name entry={entry} />
+          </button>
         ) : (
           <Name entry={entry} />
         )}
+        {entry.friend && <span className="ml-2 badge badge-ghost badge-xs align-middle">friend</span>}
         {entry.supporter && <SupporterBadge />}
         {entry.you && <span className="ml-2 badge badge-primary badge-xs align-middle">you</span>}
         {showClean && entry.fastestClean && (
@@ -229,13 +265,30 @@ function Row({ entry, photoFinish, showClean }: { entry: LeaderboardEntry; photo
           <span className="sr-only">Used hints</span>
         </span>
       )}
-      <span className="w-14 text-right font-semibold tabular-nums">{formatTime(entry.elapsedMs)}</span>
-      {/* Always there, so the times line up; ranked by the time plus this. */}
-      <span className="w-10 text-xs text-warning tabular-nums" title={entry.penaltyMs > 0 ? 'Added for mistakes and hints' : undefined}>
-        {formatPenalty(entry.penaltyMs)}
+      <span className={`w-14 text-right tabular-nums ${withPenalty ? 'text-base-content/70' : 'font-semibold'}`}>
+        {withPenalty && <span className="sr-only">Raw time </span>}
+        {formatTime(entry.elapsedMs)}
       </span>
+      {withPenalty && (
+        <span
+          className="relative z-10 w-14 text-right font-semibold tabular-nums"
+          title={entry.penaltyMs > 0 ? `${formatPenalty(entry.penaltyMs)} for mistakes and hints` : 'No penalty'}
+        >
+          <span className="sr-only">With penalty </span>
+          {formatTime(rankedMs(entry))}
+        </span>
+      )}
       {/* Same width either way, so the times stay in one column. */}
-      <ChevronRight className={`size-4 shrink-0 ${entry.profileId !== null ? 'text-base-content/40' : 'invisible'}`} aria-hidden="true" />
+      {entry.you ? (
+        <ChevronRight className={`size-4 shrink-0 ${entry.profileId !== null ? 'text-base-content/40' : 'invisible'}`} aria-hidden="true" />
+      ) : (
+        <ChevronDown className={`size-4 shrink-0 text-base-content/40 transition ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      )}
+      {open && (
+        <div className="relative z-10 basis-full pl-9">
+          <PlayerActions player={entry} />
+        </div>
+      )}
     </li>
   );
 }
@@ -261,6 +314,7 @@ function Skeleton() {
         <div key={i} className="flex items-center gap-3 px-2 py-1.5">
           <span className="skeleton size-7 rounded-full" />
           <span className="skeleton h-4 flex-1" />
+          <span className="skeleton h-4 w-14" />
           <span className="skeleton h-4 w-14" />
         </div>
       ))}

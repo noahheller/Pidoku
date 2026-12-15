@@ -1,6 +1,7 @@
 package dev.noahheller.pidoku.pidokuapi.generation;
 
 import dev.noahheller.pidoku.pidokuapi.practice.DrillRefiller;
+import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -15,7 +16,8 @@ import org.springframework.stereotype.Component;
  *
  * <p>Dailies come first: they're what players are waiting for, so if the job runs out of time
  * they're the part that's done. Then the random pool is topped up, and practice drills are cut
- * from the pool puzzles that are new, or were cut by an older engine (see {@link DrillRefiller}). Dailies are always generated
+ * from the pool puzzles that are new, or were cut by an older engine (see {@link DrillRefiller}). Last,
+ * supporters' old solve logs are pruned (see {@link SolveLogService#prune}). Dailies are always generated
  * fresh, never taken from the pool (see {@link DailyPuzzleScheduler}).
  */
 @Slf4j
@@ -28,11 +30,14 @@ public class GeneratorJob implements ApplicationRunner {
     private final PoolRefiller poolRefiller;
     private final DailyPuzzleScheduler dailyPuzzleScheduler;
     private final DrillRefiller drillRefiller;
+    private final SolveLogService solveLogs;
 
-    public GeneratorJob(PoolRefiller poolRefiller, DailyPuzzleScheduler dailyPuzzleScheduler, DrillRefiller drillRefiller) {
+    public GeneratorJob(PoolRefiller poolRefiller, DailyPuzzleScheduler dailyPuzzleScheduler, DrillRefiller drillRefiller,
+                        SolveLogService solveLogs) {
         this.poolRefiller = poolRefiller;
         this.dailyPuzzleScheduler = dailyPuzzleScheduler;
         this.drillRefiller = drillRefiller;
+        this.solveLogs = solveLogs;
     }
 
     @Override
@@ -41,7 +46,8 @@ public class GeneratorJob implements ApplicationRunner {
         int dailies = dailyPuzzleScheduler.scheduleUpcoming();
         int pooled = poolRefiller.refill();
         int drills = drillRefiller.refill();
-        log.info("Generator job finished in {} s: {} puzzles added to the pool, {} daily slots filled, {} drills added",
-                (System.nanoTime() - start) / 1_000_000_000, pooled, dailies, drills);
+        int pruned = solveLogs.prune();
+        log.info("Generator job finished in {} s: {} puzzles added to the pool, {} daily slots filled, {} drills added, {} solve logs pruned",
+                (System.nanoTime() - start) / 1_000_000_000, pooled, dailies, drills, pruned);
     }
 }

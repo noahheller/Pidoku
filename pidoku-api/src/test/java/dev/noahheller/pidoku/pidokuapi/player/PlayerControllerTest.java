@@ -40,6 +40,14 @@ class PlayerControllerTest extends IntegrationTest {
     }
 
     @Test
+    void saysWhetherThePlayerHasSignedInWithGoogle() {
+        assertThat(mvc.get().uri("/api/players/me").with(player("alice")))
+                .bodyJson().extractingPath("$.google").isEqualTo(false);
+        assertThat(mvc.get().uri("/api/players/me").with(googlePlayer("bob", null)))
+                .bodyJson().extractingPath("$.google").isEqualTo(true);
+    }
+
+    @Test
     void newPlayersHaveNoDisplayName() {
         assertThat(mvc.get().uri("/api/players/me").with(player("alice")))
                 .bodyJson()

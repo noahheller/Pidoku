@@ -88,6 +88,8 @@ export interface Player {
   createdAt: string;
   /** When they first supported Pidoku on Ko-fi (ISO timestamp); null if they don't have a supporter badge. */
   supporterSince: string | null;
+  /** They've signed in with Google, which sending friend requests and hosting parties need. */
+  google: boolean;
 }
 
 /** A single-use code to paste into a Ko-fi message (pidoku-api's SupporterCode). */
@@ -110,7 +112,7 @@ export interface Friend {
 }
 
 /** The difficulties each day has a daily of, easiest first (`pidoku.daily.difficulties` in the API). */
-export const DAILY_DIFFICULTIES = ['easy', 'medium', 'hard'] as const satisfies readonly Difficulty[];
+export const DAILY_DIFFICULTIES = ['easy', 'medium', 'hard', 'expert', 'fiendish'] as const satisfies readonly Difficulty[];
 
 /** One player's ranked solve of a puzzle (pidoku-api's Leaderboard.Entry). */
 export interface LeaderboardEntry {
@@ -134,6 +136,10 @@ export interface LeaderboardEntry {
   fastestClean: boolean;
   /** The player supports Pidoku on Ko-fi. Never affects the rank. */
   supporter: boolean;
+  /** Their player id, to send them a friend request; only for viewers signed in with Google, never on their own entry. */
+  playerId: number | null;
+  /** They're one of the viewer's friends. */
+  friend: boolean;
 }
 
 /** The fastest solves of one puzzle, a daily or any other (pidoku-api's Leaderboard). */
@@ -187,6 +193,10 @@ export interface Completion {
   lateByMs?: number;
   /** The player used Auto notes. */
   autoNotesUsed?: boolean;
+  /** The solve's digits, `[t, cell, digit]` (0 for an erase), on the game clock; kept for a supporter. */
+  placements?: [number, number, number][];
+  /** When hint steps were taken, on the game clock. */
+  hints?: number[];
 }
 
 export interface DailyPuzzles {
@@ -626,6 +636,108 @@ export async function fetchCombo(strategy: string, signal?: AbortSignal): Promis
   return request<ApiComboLesson>(`/api/practice/combos/${encodeURIComponent(strategy)}`, { token: await requireToken(), signal }, BUSY);
 }
 
+/** A step of a puzzle's breakdown: the move, as a hint's last step shows it, and where it sits in the solve. */
+export interface BreakdownStep extends ExplainedMove {
+  /** Worth stopping at: an elimination, the single it opens up, a bottleneck or the hardest step. */
+  key: boolean;
+  /** Cells a single could fill at this point; 0 for an elimination. */
+  options: number;
+  /** The solver's candidates before the step (bit 1 << digit) when the step needs them; null when the digits alone show it. */
+  notes: number[] | null;
+}
+
+/** How a puzzle the player has solved breaks down: the route the engine's human solver takes. */
+export interface PuzzleBreakdown {
+  shareCode: string;
+  difficulty: string;
+  size: number;
+  givens: number[];
+  /** The hardest technique it needs, e.g. X_WING. */
+  hardestStrategy: string | null;
+  stepCount: number;
+  /** Steps taken when a single could fill a couple of cells at most. */
+  bottlenecks: number;
+  /** The techniques it needs and how often, cheapest first. */
+  techniques: { strategy: string; tier: string; count: number }[];
+  /** The index of the hardest step. */
+  hardestStep: number;
+  /** The player has a supporter badge, so `steps` is filled in. */
+  supporter: boolean;
+  /** Every step, in order; null without a supporter badge. */
+  steps: BreakdownStep[] | null;
+  /** The player's own solve set against the solver's, when there's a log of it; null otherwise. */
+  yours: YourSolveBreakdown | null;
+}
+
+/** A digit the player wrote (or erased), and what the board needed for it then. */
+export interface YourMove {
+  /** The game clock (ms) when it went in. */
+  t: number;
+  cell: number;
+  /** 0 for an erase. */
+  digit: number;
+  correct: boolean;
+  /** For a correct digit, the technique that placed it (or the hardest needed to get there); for a wrong one, the move the board needed. Null if unknown, and for an erase. */
+  strategy: string | null;
+  /** A single placed it straight away; otherwise `strategy` is what the solver needed first. */
+  direct: boolean;
+  /** Since the previous digit or erase. */
+  thinkMs: number;
+  /** For a correct digit new to the board, the single that filled its cell. */
+  placedBy: string | null;
+  /** The eliminations credited to this digit (one technique each): found on the way to it, carried on to later digits. */
+  found: string[];
+}
+
+/** What to look for where the player spent longest: the easiest move open just before a long think. */
+export interface BreakdownTip {
+  /** Index into `moves` of the digit the think came before. */
+  move: number;
+  /** The move fills the cell the player went on to fill. */
+  sameCell: boolean;
+  /** The move is easier than what the player's digit needed. */
+  easier: boolean;
+  /** The move, on the board as the player had it then (`notes` the candidates as they could have been, when it needs them). */
+  step: BreakdownStep;
+}
+
+/** The player's solve set against the solver's: their longest think for anyone, every move for a supporter. */
+export interface YourSolveBreakdown {
+  /** Where the log came from: this browser, or a supporter's account. */
+  source: 'device' | 'account';
+  /** The log doesn't cover every cell: part of the solve was on another device. */
+  partial: boolean;
+  /** Every digit was analysed in the time allowed. */
+  complete: boolean;
+  longestThink: { t: number; thinkMs: number; cell: number; strategy: string | null; direct: boolean } | null;
+  /** Null without a supporter badge. */
+  moves: YourMove[] | null;
+  /** When hint steps were taken; null without a supporter badge. */
+  hints: number[] | null;
+  /** Null without a supporter badge. */
+  tips: BreakdownTip[] | null;
+}
+
+/** What's sent of the player's own solve: as completions carry it. */
+export interface SolveLogBody {
+  placements: [number, number, number][];
+  hints: number[];
+}
+
+/**
+ * How a puzzle breaks down: a summary for anyone who solved it, with every step for a supporter.
+ * With `log` (this browser's record of the solve), `yours` sets it against the solver's; without
+ * one, a supporter's comes from their account. An ApiError with status 403 until the player has
+ * solved it.
+ */
+export async function fetchBreakdown(shareCode: string, signal?: AbortSignal, log?: SolveLogBody | null): Promise<PuzzleBreakdown> {
+  const path = `/api/puzzles/${encodeURIComponent(shareCode)}/breakdown`;
+  const token = await requireToken();
+  return log
+    ? request<PuzzleBreakdown>(path, { method: 'POST', body: log, token, signal }, BUSY)
+    : request<PuzzleBreakdown>(path, { token, signal }, BUSY);
+}
+
 /** Records a combo lesson as finished. */
 export async function completeCombo(strategy: string): Promise<void> {
   await request<void>(`/api/practice/combos/${encodeURIComponent(strategy)}`, { method: 'PUT', token: await requireToken() }, BUSY);
@@ -782,13 +894,76 @@ export async function fetchHistory(playerId: number, { offset = 0, inCommon = fa
   return { entries: body.entries.map((e) => ({ ...e, puzzle: toPuzzleDef(e.puzzle) })), hasMore: body.hasMore };
 }
 
+/** A friend request, to or from the player (pidoku-api's FriendRequestService.Request). */
+export interface FriendRequest {
+  /** The other player. */
+  playerId: number;
+  displayName: string | null;
+  /** How many friends the two have in common. */
+  mutualFriends: number;
+  /** When it was sent (ISO timestamp). */
+  sentAt: string;
+}
+
+/** The requests waiting for the player, and theirs still waiting (pidoku-api's FriendRequestService.FriendRequests). */
+export interface FriendRequests {
+  incoming: FriendRequest[];
+  outgoing: FriendRequest[];
+}
+
+/** Someone the player may know: a friend of their friends (pidoku-api's FriendRequestService.Suggestion). */
+export interface FriendSuggestion {
+  playerId: number;
+  displayName: string | null;
+  mutualFriends: number;
+  /** Up to two of the friends in common, for "Friends with Ada and Bob". */
+  mutualNames: string[];
+}
+
+/** What sending a request did (pidoku-api's FriendRequestService.SentRequest). */
+export interface SentRequest {
+  /** `sent`: waiting for them. `friends`: you're friends, because they'd asked first or already were. */
+  status: 'sent' | 'friends';
+  friend: Friend;
+}
+
+/** The requests waiting for the player and the ones they sent. */
+export async function fetchFriendRequests(signal?: AbortSignal): Promise<FriendRequests> {
+  return request<FriendRequests>('/api/friends/requests', { token: await requireToken(), signal }, BUSY);
+}
+
 /**
- * Adds the player with this friend code as a friend, both ways.
- *
- * @throws ApiError with the server's reason (fit to show) for an unknown code or the player's own
+ * How many friend requests are waiting for the player, for a badge. Never signs anyone in: 0 for
+ * a browser with no account yet.
  */
-export async function addFriend(friendCode: string): Promise<Friend> {
-  return request<Friend>('/api/friends', { method: 'POST', body: { friendCode }, token: await requireToken() }, BUSY);
+export async function fetchIncomingRequestCount(signal?: AbortSignal): Promise<number> {
+  const token = await existingIdToken();
+  if (!token) return 0;
+  return (await request<FriendRequests>('/api/friends/requests', { token, signal }, BUSY)).incoming.length;
+}
+
+/** Friends of the player's friends they may know, most friends in common first. */
+export async function fetchFriendSuggestions(signal?: AbortSignal): Promise<FriendSuggestion[]> {
+  return request<FriendSuggestion[]>('/api/friends/suggestions', { token: await requireToken(), signal }, BUSY);
+}
+
+/**
+ * Asks a player, by id or by friend code, to be friends. Needs a Google sign-in.
+ *
+ * @throws ApiError with the server's reason (fit to show): 403 without Google, an unknown code, the player's own, too many today
+ */
+export async function sendFriendRequest(to: { playerId: number } | { friendCode: string }): Promise<SentRequest> {
+  return request<SentRequest>('/api/friends/requests', { method: 'POST', body: to, token: await requireToken() }, BUSY);
+}
+
+/** Accepts the player's request: you're friends. Needs a Google sign-in. */
+export async function acceptFriendRequest(playerId: number): Promise<Friend> {
+  return request<Friend>(`/api/friends/requests/${playerId}/accept`, { method: 'POST', token: await requireToken() }, BUSY);
+}
+
+/** Declines the player's request, or cancels the one sent to them. */
+export async function removeFriendRequest(playerId: number): Promise<void> {
+  await request<void>(`/api/friends/requests/${playerId}`, { method: 'DELETE', token: await requireToken() }, BUSY);
 }
 
 /** Removes a friend, for both players. */
@@ -919,4 +1094,184 @@ async function problemBody(response: Response): Promise<Record<string, unknown> 
     // Not JSON (e.g. an HTML error page from a proxy).
   }
   return null;
+}
+
+// --- Parties ------------------------------------------------------------------------------------
+
+/** How a party plays: each on their own board, fastest wins, or everyone on shared boards. */
+export type PartyMode = 'race' | 'coop';
+export type PartyStatus = 'lobby' | 'running' | 'finished' | 'cancelled';
+
+/** How many more parties the player may host this week (pidoku-api's PartyResponses.Allowance). */
+export interface PartyAllowance {
+  freeParties: number;
+  /** Null for supporters, who have no limit. */
+  partiesLeft: number | null;
+  /** When another frees up, once none are left (ISO timestamp). */
+  nextPartyAt: string | null;
+  /** Signed in with Google, which hosting needs. */
+  google: boolean;
+}
+
+/** One puzzle of a member's race (pidoku-api's PartyResponses.Split). */
+export interface PartySplit {
+  position: number;
+  elapsedMs: number;
+  penaltyMs: number;
+}
+
+/** Someone in a party, as the player sees them (pidoku-api's PartyResponses.Member). */
+export interface PartyMember {
+  displayName: string | null;
+  /** For their profile, if the player may open it. */
+  profileId: number | null;
+  /** For a friend request, if the player may send one. */
+  playerId: number | null;
+  friend: boolean;
+  you: boolean;
+  host: boolean;
+  /** Puzzles solved (race). */
+  solved: number;
+  /** How much of the puzzle they're on is filled in correctly; null before the start. */
+  filledPercent: number | null;
+  /** Hasn't reported for a while during the race. */
+  away: boolean;
+  /** Gave up partway. */
+  left: boolean;
+  /** 1 for the fastest finisher; null until they finish. */
+  rank: number | null;
+  finishedAt: string | null;
+  /** Start to last solve plus penalties; null until they finish. */
+  totalMs: number | null;
+  penaltyMs: number;
+  mistakes: number;
+  hintsUsed: number;
+  splits: PartySplit[];
+  /** Correct digits placed on the shared boards (co-op); null in a race. */
+  placed: number | null;
+}
+
+/** A co-op party's shared board (pidoku-api's PartyResponses.CoopBoard). */
+export interface CoopBoard {
+  position: number;
+  /** Everyone's correct digits so far, givens included; 0 for empty. */
+  values: number[];
+  /** Goes up with every digit placed. */
+  version: number;
+  completedAt: string | null;
+}
+
+/** A party as the player sees it (pidoku-api's PartyResponses.PartyState). */
+export interface PartyState {
+  code: string;
+  mode: PartyMode;
+  status: PartyStatus;
+  /** The player is in it. */
+  member: boolean;
+  /** The player is its host. */
+  host: boolean;
+  difficulties: Difficulty[];
+  /** Its puzzles' share codes, once it's finished. */
+  shareCodes: string[];
+  createdAt: string;
+  lobbyExpiresAt: string | null;
+  /** When the boards show; null until the host starts. */
+  startsAt: string | null;
+  finishedAt: string | null;
+  /** The server's clock, to count down to `startsAt` with. */
+  serverTime: string;
+  /** How long to wait before polling again; null once nothing will change. */
+  pollAfterMs: number | null;
+  maxMembers: number;
+  members: PartyMember[];
+  /** Co-op: the board being played. */
+  board: CoopBoard | null;
+  /** Co-op: the team's time with penalties, once every board is filled. */
+  teamMs: number | null;
+}
+
+/** One of a race's puzzles, with the player's attempt at it (pidoku-api's PartyResponses.PartyPuzzle). */
+export interface RacePuzzle {
+  position: number;
+  count: number;
+  /** No share code until the party's finished. */
+  puzzle: Omit<ApiPuzzle, 'shareCode'> & { shareCode: string | null };
+  attempt: Attempt;
+}
+
+/** One of a co-op party's puzzles with its shared board (pidoku-api's PartyResponses.CoopPuzzle). */
+export interface CoopPuzzle {
+  position: number;
+  count: number;
+  puzzle: Omit<ApiPuzzle, 'shareCode'> & { shareCode: string | null };
+  board: CoopBoard;
+  /** When it opened (ISO timestamp). */
+  startedAt: string;
+}
+
+/** What placing a digit on a shared board did (pidoku-api's PartyResponses.MoveResult). */
+export interface CoopMoveResult {
+  correct: boolean;
+  board: CoopBoard;
+  /** The player's wrong digits in this party so far. */
+  mistakes: number;
+}
+
+/** How many more parties the player may host this week. */
+export async function fetchPartyAllowance(signal?: AbortSignal): Promise<PartyAllowance> {
+  return request<PartyAllowance>('/api/parties/allowance', { token: await requireToken(), signal }, BUSY);
+}
+
+/**
+ * Opens a party with the player as host.
+ *
+ * @throws ApiError 403 without a Google sign-in, 429 (with `nextPartyAt`) once this week's are used
+ */
+export async function createParty(mode: PartyMode, difficulties: Difficulty[]): Promise<PartyState> {
+  return request<PartyState>('/api/parties', { method: 'POST', body: { mode, difficulties }, token: await requireToken() }, BUSY);
+}
+
+/** The party as the player sees it. */
+export async function fetchParty(code: string, signal?: AbortSignal): Promise<PartyState> {
+  return request<PartyState>(`/api/parties/${encodeURIComponent(code)}`, { token: await requireToken(), signal }, BUSY);
+}
+
+/** Joins a party's lobby. */
+export async function joinParty(code: string): Promise<PartyState> {
+  return request<PartyState>(`/api/parties/${encodeURIComponent(code)}/join`, { method: 'POST', token: await requireToken() }, BUSY);
+}
+
+/** Leaves a party: once it's started, that's giving up. */
+export async function leaveParty(code: string): Promise<void> {
+  await request<void>(`/api/parties/${encodeURIComponent(code)}/leave`, { method: 'POST', token: await requireToken() }, BUSY);
+}
+
+/** Starts the party (host only). */
+export async function startParty(code: string): Promise<PartyState> {
+  return request<PartyState>(`/api/parties/${encodeURIComponent(code)}/start`, { method: 'POST', token: await requireToken() }, BUSY);
+}
+
+/** One of a race's puzzles. @throws ApiError 425 (with `startsAt`) before the start */
+export async function fetchRacePuzzle(code: string, position: number, signal?: AbortSignal): Promise<RacePuzzle> {
+  return request<RacePuzzle>(`/api/parties/${encodeURIComponent(code)}/puzzles/${position}`, { token: await requireToken(), signal }, BUSY);
+}
+
+/** Reports how far the player has got in the race, answered with the party: a racer polls with this. */
+export async function reportRaceProgress(code: string, position: number, filled: number, signal?: AbortSignal): Promise<PartyState> {
+  return request<PartyState>(`/api/parties/${encodeURIComponent(code)}/progress`, { method: 'PUT', body: { position, filled }, token: await requireToken(), signal }, BUSY);
+}
+
+/** One of a co-op party's puzzles with its shared board. */
+export async function fetchCoopPuzzle(code: string, position: number, signal?: AbortSignal): Promise<CoopPuzzle> {
+  return request<CoopPuzzle>(`/api/parties/${encodeURIComponent(code)}/boards/${position}`, { token: await requireToken(), signal }, BUSY);
+}
+
+/** Places a digit on a co-op party's shared board. */
+export async function placeCoopDigit(code: string, position: number, cell: number, digit: number): Promise<CoopMoveResult> {
+  return request<CoopMoveResult>(`/api/parties/${encodeURIComponent(code)}/boards/${position}/moves`, { method: 'POST', body: { cell, digit }, token: await requireToken() }, BUSY);
+}
+
+/** A party puzzle as the game plays it: kept in this browser under the party, not its share code. */
+export function partyPuzzleDef(code: string, position: number, puzzle: RacePuzzle['puzzle']): PuzzleDef {
+  return { ...toPuzzleDef({ ...puzzle, shareCode: '' }, `Puzzle ${position}`), id: `party-${code}-${position}`, shareCode: undefined };
 }

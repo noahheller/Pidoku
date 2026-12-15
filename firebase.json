@@ -14,8 +14,8 @@
         "source": "/actuator/health/liveness",
         "run": { "serviceId": "pidoku-api-service", "region": "us-east4" }
       },
-      { "source": "/@(me|friends)", "destination": "/app.html" },
-      { "source": "/@(p|local|leaderboard|me|friends|players|f)/**", "destination": "/app.html" },
+      { "source": "/@(me|friends|party)", "destination": "/app.html" },
+      { "source": "/@(p|local|leaderboard|me|friends|players|f|r)/**", "destination": "/app.html" },
       { "source": "/practice/combos/**", "destination": "/app.html" },
       { "source": "/practice/*/drill", "destination": "/app.html" }
     ],
@@ -29,11 +29,11 @@
         "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
       },
       {
-        "source": "/@(me|friends|app)",
+        "source": "/@(me|friends|party|app)",
         "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
       },
       {
-        "source": "/@(p|local|leaderboard|me|friends|players|f)/**",
+        "source": "/@(p|local|leaderboard|me|friends|players|f|r)/**",
         "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
       },
       {

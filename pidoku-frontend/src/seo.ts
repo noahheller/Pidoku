@@ -27,7 +27,7 @@ export interface PageMeta {
 const HOME: PageMeta = {
   title: 'Pidoku: Sudoku with the digits of π',
   description:
-    'Pidoku is a free daily puzzle game: Sudoku where every row, column and box holds the first nine digits of pi, 3 1 4 1 5 9 2 6 5. Three new puzzles every day. Race your friends.',
+    'Pidoku is a free daily puzzle game: Sudoku where every row, column and box holds the first nine digits of pi, 3 1 4 1 5 9 2 6 5. Five new puzzles every day. Race your friends.',
   index: true,
 };
 
@@ -85,6 +85,8 @@ const PRIVATE_TITLES: [RegExp, string][] = [
   [/^\/me$/, 'You'],
   [/^\/friends$/, 'Friends'],
   [/^\/f\//, 'Add a friend'],
+  [/^\/party$/, 'Host a party'],
+  [/^\/r\//, 'Party'],
   [/^\/(players|friends)\//, 'Player'],
   [/^\/leaderboard\//, 'Leaderboards'],
   [/^\/practice\/combos\//, 'Combo lesson'],

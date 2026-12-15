@@ -1,10 +1,13 @@
 package dev.noahheller.pidoku.pidokuapi.attempt;
 
+import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.player.PlayerService;
+import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /** A player's attempts at puzzles. Every endpoint needs a Firebase ID token (see SecurityConfig). */
+@Slf4j
 @RestController
 @RequestMapping("/api/attempts")
 public class AttemptController {
@@ -26,11 +30,14 @@ public class AttemptController {
     private final AttemptService attemptService;
     private final HintService hintService;
     private final PlayerService playerService;
+    private final SolveLogService solveLogs;
 
-    public AttemptController(AttemptService attemptService, HintService hintService, PlayerService playerService) {
+    public AttemptController(AttemptService attemptService, HintService hintService, PlayerService playerService,
+                             SolveLogService solveLogs) {
         this.attemptService = attemptService;
         this.hintService = hintService;
         this.playerService = playerService;
+        this.solveLogs = solveLogs;
     }
 
     /** @param restart true when the player restarted the puzzle; may be left out */
@@ -48,9 +55,15 @@ public class AttemptController {
      * @param lateByMs how long ago the puzzle was solved, when the completion couldn't be sent at
      *                 the time; left out when it's sent straight away
      * @param autoNotesUsed the player used Auto notes; may be left out
+     * @param placements    the solve as the browser recorded it, {@code [t, cell, digit]} each (see
+     *                      {@link dev.noahheller.pidoku.pidokuapi.solvelog.SolveLog}); kept for
+     *                      supporters. May be left out. Not bounded here: one that doesn't check
+     *                      out, or is too long, is dropped by SolveLog, never the solve
+     * @param hints         when the hint steps were taken, on the game clock; may be left out
      */
     public record CompleteRequest(@NotNull @Size(max = 625) List<@NotNull Integer> grid, @Min(0) int mistakes,
-                                  @Min(0) Long activeMs, @Min(0) Long lateByMs, Boolean autoNotesUsed) {
+                                  @Min(0) Long activeMs, @Min(0) Long lateByMs, Boolean autoNotesUsed,
+                                  List<List<Long>> placements, List<Long> hints) {
     }
 
     /**
@@ -106,9 +119,16 @@ public class AttemptController {
     public AttemptResponse complete(@AuthenticationPrincipal Jwt token, @PathVariable long id,
                                     @Valid @RequestBody CompleteRequest request) {
         int[] grid = request.grid().stream().mapToInt(Integer::intValue).toArray();
-        return AttemptResponse.from(
-                attemptService.complete(playerService.forToken(token), id, grid, request.mistakes(),
-                        request.activeMs(), request.lateByMs(), Boolean.TRUE.equals(request.autoNotesUsed())));
+        Player player = playerService.forToken(token);
+        Attempt attempt = attemptService.complete(player, id, grid, request.mistakes(),
+                request.activeMs(), request.lateByMs(), Boolean.TRUE.equals(request.autoNotesUsed()));
+        try {
+            solveLogs.keep(player, attempt, request.placements(), request.hints());
+        } catch (RuntimeException e) {
+            // The solve is recorded; its log is a nice extra that mustn't take the solve down with it.
+            log.warn("Couldn't keep the solve log of attempt {}", attempt.getId(), e);
+        }
+        return AttemptResponse.from(attempt);
     }
 
     /**

@@ -1,16 +1,20 @@
-import { ArrowRight, Check, CircleAlert, CircleX, CloudOff, Copy, Flame, Lightbulb, PencilLine, Share2, ShieldCheck, Sparkles, Timer, Trophy } from 'lucide-react';
+import { ArrowRight, Check, CircleAlert, CircleX, CloudOff, Copy, Flame, GitCompareArrows, Lightbulb, PencilLine, Route, Share2, ShieldCheck, Sparkles, Timer, Trophy } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { currentAccount } from '../api/auth';
 import { recordEvent } from '../api/events';
 import { useLoad } from '../api/useLoad';
-import { DAILY_DIFFICULTIES, errorMessage, fetchDailyOn, fetchPlayer, fetchStreak, localDate, updateDisplayName, type Streak } from '../api/client';
+import { DAILY_DIFFICULTIES, errorMessage, fetchBreakdown, fetchDailyOn, fetchPlayer, fetchStreak, localDate, updateDisplayName, type Streak } from '../api/client';
 import { dailyNumber, nextUnsolved, shareLine, shareUrl } from '../game/daily';
 import { formatPenalty, formatTime } from '../game/format';
 import { canAutoNote } from '../game/game';
 import { mistakePenaltyMs } from '../game/penalties';
 import type { PuzzleDef } from '../game/puzzleFile';
 import { clearPlayerCaches, dismissGooglePrompt, dismissNamePrompt, isGooglePromptDismissed, isNamePromptDismissed, loadProgress, saveStreak } from '../game/storage';
+import { BreakdownSummary, SupportersOnly } from './BreakdownPage';
+import { logBody, teaserLine } from '../game/breakdown';
+import type { MoveLog } from '../game/moveLog';
+import { loadFinishedSolve } from '../game/solveHistory';
 import { reloadCosmetics } from './cosmetics';
 import { LeaderboardView } from './Leaderboard';
 import { GoogleButton } from './GoogleButton';
@@ -45,6 +49,8 @@ interface ResultProps {
   /** What the leaderboards add to the time for mistakes and hints; 0 for a puzzle that isn't ranked. */
   penaltyMs: number;
   recorded: Recorded;
+  /** This browser's log of the solve (see useMoveLog), for the line about how the player solved it. */
+  solveLog?: () => MoveLog | null;
   onExit: () => void;
 }
 
@@ -55,7 +61,7 @@ interface ResultProps {
  * see. A player without a Google account is asked to sign in: on a puzzle with a leaderboard, to be
  * ranked for everyone; otherwise once there's a streak worth keeping.
  */
-export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, penaltyMs, recorded, onExit }: ResultProps) {
+export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, penaltyMs, recorded, solveLog, onExit }: ResultProps) {
   const isRecorded = recorded.status === 'recorded';
   const streak = useStreak(isRecorded && puzzle.dailyDate !== undefined);
   const dailyDifficulty = DAILY_DIFFICULTIES.find((d) => d === puzzle.difficulty?.toLowerCase());
@@ -170,6 +176,9 @@ export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, 
           </div>
         </div>
 
+        {/* The server only breaks a puzzle down once it has the solve. */}
+        {isRecorded && puzzle.shareCode && <Breakdown shareCode={puzzle.shareCode} solveLog={solveLog} />}
+
         {/* Once the solve is saved (or couldn't be), so the player's own time is on it. */}
         {puzzle.dailyDate && dailyDifficulty && recorded.status !== 'saving' && (
           <div className="border-t border-base-300 pt-4">
@@ -188,6 +197,39 @@ export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, 
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * What the puzzle needed (free for anyone who solved it) and, for a supporter, the way into the
+ * step-by-step walkthrough. Nothing if it can't be fetched: the result stands without it.
+ */
+function Breakdown({ shareCode, solveLog }: { shareCode: string; solveLog?: () => MoveLog | null }) {
+  // The log as it is when the result first shows (the solve is over, so it won't change), or for a
+  // solve finished earlier, the one this browser kept.
+  const [live] = useState(() => logBody(solveLog?.() ?? null));
+  const { state } = useLoad(shareCode, async (signal) => fetchBreakdown(shareCode, signal, live ?? logBody(await loadFinishedSolve(shareCode))));
+  if (state.status !== 'loaded') return null;
+  const breakdown = state.value;
+  const think = breakdown.yours?.longestThink;
+  return (
+    <div className="grid gap-2 border-t border-base-300 pt-4">
+      <h3 className="flex items-center gap-1.5 font-semibold">
+        <Route className="size-4 text-primary" aria-hidden="true" /> How it breaks down
+      </h3>
+      <BreakdownSummary breakdown={breakdown} />
+      {think && <p className="text-sm" data-testid="longest-think">{teaserLine(think)}</p>}
+      {breakdown.supporter ? (
+        // Secondary (the supporter colour), so it stands out without competing with the next-puzzle button.
+        <Link to={`/p/${shareCode}/breakdown`} className="btn btn-secondary w-full sm:w-fit">
+          <GitCompareArrows className="size-5 shrink-0" aria-hidden="true" />
+          {breakdown.yours ? 'Compare with the solver' : 'Step through the solve'}
+          <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+        </Link>
+      ) : (
+        <SupportersOnly compact />
+      )}
+    </div>
   );
 }
 

@@ -41,10 +41,6 @@ class FriendControllerTest extends IntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"displayName\": \"%s\"}".formatted(name)).exchange();
     }
 
-    private MvcTestResult add(String uid, String code) {
-        return mvc.post().uri("/api/friends").with(player(uid))
-                .contentType(MediaType.APPLICATION_JSON).content("{\"friendCode\": \"%s\"}".formatted(code)).exchange();
-    }
 
     private MvcTestResult friends(String uid) {
         return mvc.get().uri("/api/friends").with(player(uid)).exchange();
@@ -54,46 +50,14 @@ class FriendControllerTest extends IntegrationTest {
         return jdbc.queryForObject("SELECT id FROM players WHERE firebase_uid = ?", Long.class, uid);
     }
 
-    @Test
-    void addingByCodeMakesBothPlayersFriends() {
-        name("bob", "Bob");
-        name("alice", "Alice");
-
-        assertThat(add("alice", codeOf("bob"))).hasStatusOk().bodyJson().isStrictlyEqualTo("""
-                {"id": %d, "displayName": "Bob", "currentStreak": null}
-                """.formatted(idOf("bob")));
-
-        assertThat(friends("alice")).hasStatusOk().bodyJson().isStrictlyEqualTo("""
-                [{"id": %d, "displayName": "Bob", "currentStreak": null}]
-                """.formatted(idOf("bob")));
-        assertThat(friends("bob")).hasStatusOk().bodyJson().isStrictlyEqualTo("""
-                [{"id": %d, "displayName": "Alice", "currentStreak": null}]
-                """.formatted(idOf("alice")));
-    }
-
-    @Test
-    void codesIgnoreCaseAndSurroundingSpaces() {
-        assertThat(add("alice", "  " + codeOf("bob").toLowerCase() + " ")).hasStatusOk();
-    }
-
-    @Test
-    void addingAFriendTwiceChangesNothing() {
-        String bob = codeOf("bob");
-        add("alice", bob);
-
-        assertThat(add("alice", bob)).hasStatusOk();
-        assertThat(add("bob", codeOf("alice"))).hasStatusOk();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM friendships", Integer.class)).isEqualTo(2);
-    }
 
     @Test
     void friendsAreListedByName() {
         name("bob", "bob");
         name("carol", "Carol");
         name("dave", "Ann");
-        codeOf("nameless");
         for (String friend : new String[]{"carol", "nameless", "bob", "dave"}) {
-            add("alice", codeOf(friend));
+            befriend("alice", friend);
         }
 
         assertThat(friends("alice")).bodyJson().extractingPath("$[*].displayName")
@@ -102,7 +66,7 @@ class FriendControllerTest extends IntegrationTest {
 
     @Test
     void removingAFriendRemovesItForBoth() {
-        add("alice", codeOf("bob"));
+        befriend("alice", "bob");
 
         assertThat(mvc.delete().uri("/api/friends/{id}", idOf("bob")).with(player("alice")))
                 .hasStatus(HttpStatus.NO_CONTENT);
@@ -113,7 +77,7 @@ class FriendControllerTest extends IntegrationTest {
 
     @Test
     void removingSomeoneWhoIsntAFriendChangesNothing() {
-        add("alice", codeOf("bob"));
+        befriend("alice", "bob");
         codeOf("carol");
 
         assertThat(mvc.delete().uri("/api/friends/{id}", idOf("carol")).with(player("bob")))
@@ -124,8 +88,8 @@ class FriendControllerTest extends IntegrationTest {
     @Test
     void withTheDateEachFriendComesWithTheirStreak() {
         LocalDate today = dailyPuzzleService.today();
-        add("alice", codeOf("bob"));
-        add("alice", codeOf("carol"));
+        befriend("alice", "bob");
+        befriend("alice", "carol");
         solveDaily("bob", today.minusDays(1), 1);
         solveDaily("bob", today, 2);
 
@@ -136,7 +100,7 @@ class FriendControllerTest extends IntegrationTest {
 
     @Test
     void aStreakDateThatIsntTodayAnywhereIsABadRequest() {
-        add("alice", codeOf("bob"));
+        befriend("alice", "bob");
 
         assertThat(mvc.get().uri("/api/friends?today={today}", dailyPuzzleService.today().plusDays(3)).with(player("alice")))
                 .hasStatus(HttpStatus.BAD_REQUEST);
@@ -156,7 +120,7 @@ class FriendControllerTest extends IntegrationTest {
     @Test
     void theOldFriendProfileEndpointStillWorksForFriendsOnly() {
         name("bob", "Bob");
-        add("alice", codeOf("bob"));
+        befriend("alice", "bob");
         codeOf("carol");
 
         assertThat(mvc.get().uri("/api/friends/{id}?today={today}", idOf("bob"), dailyPuzzleService.today()).with(googlePlayer("alice", null)))
@@ -164,20 +128,6 @@ class FriendControllerTest extends IntegrationTest {
         jdbc.update("UPDATE players SET profile_visibility = 'public' WHERE firebase_uid = 'carol'");
         assertThat(mvc.get().uri("/api/friends/{id}?today={today}", idOf("carol"), dailyPuzzleService.today()).with(googlePlayer("alice", null)))
                 .hasStatus(HttpStatus.NOT_FOUND);
-    }
-
-    @Test
-    void anUnknownCodeIsNotFound() {
-        assertThat(add("alice", "ZZZZZZZZ"))
-                .hasStatus(HttpStatus.NOT_FOUND)
-                .bodyJson().extractingPath("$.detail").asString().contains("ZZZZZZZZ");
-    }
-
-    @Test
-    void yourOwnCodeIsABadRequest() {
-        assertThat(add("alice", codeOf("alice")))
-                .hasStatus(HttpStatus.BAD_REQUEST)
-                .bodyJson().extractingPath("$.detail").asString().contains("your own");
     }
 
     @Test

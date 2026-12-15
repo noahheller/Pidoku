@@ -1,8 +1,6 @@
 package dev.noahheller.pidoku.pidokuapi.friend;
 
 import dev.noahheller.pidoku.pidokuapi.player.Player;
-import dev.noahheller.pidoku.pidokuapi.player.PlayerRepository;
-import dev.noahheller.pidoku.pidokuapi.puzzle.ShareCodeGenerator;
 import dev.noahheller.pidoku.pidokuapi.streak.InvalidTodayException;
 import dev.noahheller.pidoku.pidokuapi.streak.Streak;
 import dev.noahheller.pidoku.pidokuapi.streak.StreakService;
@@ -15,21 +13,19 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Friendships between players. Adding a friend by their code makes the two of them friends both
- * ways at once, with nothing to accept: friend codes are only shared with people you know. Each
- * friendship is two rows in {@code friendships}, one per direction (see V6), always written and
- * removed together here.
+ * Friendships between players. A friendship starts with a request the other player accepts (see
+ * {@link FriendRequestService}); those made before requests existed (V23) were made by friend code
+ * alone. Each friendship is two rows in {@code friendships}, one per direction (see V6), always
+ * written and removed together here.
  */
 @Service
 public class FriendService {
 
     private final JdbcClient jdbc;
-    private final PlayerRepository players;
     private final StreakService streakService;
 
-    public FriendService(JdbcClient jdbc, PlayerRepository players, StreakService streakService) {
+    public FriendService(JdbcClient jdbc, StreakService streakService) {
         this.jdbc = jdbc;
-        this.players = players;
         this.streakService = streakService;
     }
 
@@ -60,30 +56,36 @@ public class FriendService {
     }
 
     /**
-     * Makes the player and the owner of {@code friendCode} friends. Adding someone who's already a
-     * friend changes nothing.
-     *
-     * @param friendCode as typed: surrounding spaces and case don't matter
-     * @return the new (or existing) friend
-     * @throws FriendCodeNotFoundException if no player has the code
-     * @throws OwnFriendCodeException      if it's the player's own code
+     * Makes two players friends, both ways, and clears any requests between them. Making friends
+     * who already are changes nothing. Callers check that both agreed: see FriendRequestService.
      */
     @Transactional
-    public Friend add(Player player, String friendCode) {
-        String code = ShareCodeGenerator.normalize(friendCode == null ? "" : friendCode);
-        Player friend = players.findByFriendCode(code).orElseThrow(() -> new FriendCodeNotFoundException(code));
-        if (friend.getId().equals(player.getId())) {
-            throw new OwnFriendCodeException();
-        }
+    public void befriend(long a, long b) {
         jdbc.sql("""
                         INSERT INTO friendships (player_id, friend_id)
                         VALUES (:a, :b), (:b, :a)
                         ON CONFLICT DO NOTHING
                         """)
-                .param("a", player.getId())
-                .param("b", friend.getId())
+                .param("a", a)
+                .param("b", b)
                 .update();
-        return new Friend(friend.getId(), friend.getDisplayName(), null);
+        jdbc.sql("""
+                        DELETE FROM friend_requests
+                        WHERE (sender_id = :a AND recipient_id = :b) OR (sender_id = :b AND recipient_id = :a)
+                        """)
+                .param("a", a)
+                .param("b", b)
+                .update();
+    }
+
+    /** Whether the two players are friends. */
+    @Transactional(readOnly = true)
+    public boolean areFriends(long a, long b) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM friendships WHERE player_id = :a AND friend_id = :b)")
+                .param("a", a)
+                .param("b", b)
+                .query(Boolean.class)
+                .single();
     }
 
     /** Ends a friendship, for both players. Removing someone who isn't a friend changes nothing. */

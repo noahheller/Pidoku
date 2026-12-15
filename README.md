@@ -32,7 +32,7 @@ from scratch.
 
 **Features**
 
-- **Three daily puzzles** (easy, medium, hard), the same for everyone, with streaks and a shareable result line
+- **Five daily puzzles** (easy, medium, hard, expert, fiendish), the same for everyone, with streaks and a shareable result line
 - **Friends and leaderboards**: add friends by code, compare times, filter to clean (no-mistake) solves
 - **Random puzzles** at six difficulties, from Trivial to Fiendish
 - **Notes, auto-notes and an interactive tutorial** that teaches the solving techniques

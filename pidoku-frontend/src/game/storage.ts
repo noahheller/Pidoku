@@ -1,4 +1,5 @@
 import type { Hint, StatsSource, Streak } from '../api/client';
+import { clearSolves } from './solveHistory';
 import type { Cosmetics } from './cosmetics';
 import type { SavedProgress } from './game';
 import type { PuzzleDef } from './puzzleFile';
@@ -15,6 +16,7 @@ const LEADERBOARD_SCOPE_KEY = 'pidoku:leaderboard-scope';
 const LEADERBOARD_RANKING_KEY = 'pidoku:leaderboard-ranking';
 const STATS_SOURCE_KEY = 'pidoku:stats-source';
 const STATS_ASSISTED_KEY = 'pidoku:stats-assisted';
+const BREAKDOWN_ALL_STEPS_KEY = 'pidoku:breakdown-all-steps';
 const HAS_ACCOUNT_KEY = 'pidoku:has-account';
 const TUTORIAL_SEEN_KEY = 'pidoku:tutorial-seen';
 const PRACTICE_INTRO_SEEN_KEY = 'pidoku:practice-intro-seen';
@@ -84,6 +86,9 @@ export interface PendingCompletion {
   solvedAt?: number;
   /** The player used Auto notes. */
   autoNotesUsed?: boolean;
+  /** The solve's digits and hint times, as logged in this browser (see api/completions.ts). */
+  placements?: [number, number, number][];
+  hints?: number[];
 }
 
 export function loadPendingCompletions(): PendingCompletion[] {
@@ -241,6 +246,15 @@ export function saveStatsIncludeAssisted(include: boolean): void {
   write(STATS_ASSISTED_KEY, include);
 }
 
+/** Whether a puzzle's breakdown last showed every step rather than only the key ones. Off unless turned on. */
+export function loadBreakdownAllSteps(): boolean {
+  return read<boolean>(BREAKDOWN_ALL_STEPS_KEY) === true;
+}
+
+export function saveBreakdownAllSteps(all: boolean): void {
+  write(BREAKDOWN_ALL_STEPS_KEY, all);
+}
+
 /** The player's theme, ink, digit style and celebration, as saved (see game/cosmetics.ts). */
 export function loadCosmetics(): unknown {
   return read<unknown>(COSMETICS_KEY);
@@ -283,11 +297,16 @@ export function clearAllLocalData(): void {
   } catch {
     // Storage disabled: nothing was kept.
   }
+  void clearSolves();
 }
 
 /**
  * Forgets what belongs to the player rather than to this browser, after switching to another
  * account: its streak, whether it said no to picking a name, and whether it's a supporter.
+ *
+ * The record of how puzzles were solved here (solveHistory) stays: after a Google sign-in that
+ * switches accounts, the anonymous player's games are moved into the Google one, so those solves
+ * are still this player's. Signing out clears it (see AccountPage), as does deleting the account.
  */
 export function clearPlayerCaches(): void {
   for (const key of [STREAK_KEY, NAME_PROMPT_DISMISSED_KEY, GOOGLE_PROMPT_DISMISSED_KEY, SUPPORTER_KEY]) remove(key);

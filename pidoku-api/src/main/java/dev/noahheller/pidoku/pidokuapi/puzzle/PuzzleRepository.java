@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.Optional;
 
 public interface PuzzleRepository extends JpaRepository<Puzzle, Long> {
@@ -46,6 +47,19 @@ public interface PuzzleRepository extends JpaRepository<Puzzle, Long> {
      */
     default Optional<Puzzle> findLeastRecentlyStarted(PuzzleSource source, Difficulty difficulty, long playerId) {
         return nativeFindLeastRecentlyStarted(source.name(), difficulty.name(), playerId);
+    }
+
+    /**
+     * A pool puzzle of this difficulty for a party: one none of its members has played if there is
+     * one, else the one fewest of them have (counting attempts and earlier parties, since co-op
+     * leaves no attempts), at random among equals. Never one a member has an unfinished attempt at,
+     * which the party's attempt would collide with, nor one in {@code excludeIds}.
+     *
+     * @param memberIds not empty
+     * @param excludeIds not empty: pass an id no puzzle has (e.g. -1) for none
+     */
+    default Optional<Puzzle> findForParty(Difficulty difficulty, Collection<Long> memberIds, Collection<Long> excludeIds) {
+        return nativeFindForParty(difficulty.name(), memberIds, excludeIds);
     }
 
     // The native queries below take enum names as strings; call the enum-typed methods above instead.
@@ -90,4 +104,20 @@ public interface PuzzleRepository extends JpaRepository<Puzzle, Long> {
             """, nativeQuery = true)
     Optional<Puzzle> nativeFindLeastRecentlyStarted(@Param("source") String source, @Param("difficulty") String difficulty,
                                                     @Param("playerId") long playerId);
+
+    @Query(value = """
+            SELECT p.* FROM puzzles p
+            WHERE p.source = 'POOL' AND p.difficulty = :difficulty AND p.id NOT IN (:excludeIds)
+              AND NOT EXISTS (SELECT 1 FROM attempts a
+                              WHERE a.puzzle_id = p.id AND a.player_id IN (:memberIds) AND a.completed_at IS NULL)
+            ORDER BY (SELECT count(DISTINCT a.player_id) FROM attempts a
+                      WHERE a.puzzle_id = p.id AND a.player_id IN (:memberIds))
+                   + (SELECT count(*) FROM party_puzzles pp
+                      JOIN party_members m ON m.party_id = pp.party_id
+                      WHERE pp.puzzle_id = p.id AND m.player_id IN (:memberIds)),
+                     random()
+            LIMIT 1
+            """, nativeQuery = true)
+    Optional<Puzzle> nativeFindForParty(@Param("difficulty") String difficulty, @Param("memberIds") Collection<Long> memberIds,
+                                        @Param("excludeIds") Collection<Long> excludeIds);
 }

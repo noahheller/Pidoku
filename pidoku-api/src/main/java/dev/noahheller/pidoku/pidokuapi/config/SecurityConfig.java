@@ -37,6 +37,8 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) {
         return http
                 .authorizeHttpRequests(requests -> requests
+                        // Before the public puzzle paths: a breakdown is only for a player who solved the puzzle.
+                        .requestMatchers("/api/puzzles/*/breakdown").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/puzzles/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/kofi/webhook").permitAll()
@@ -44,7 +46,7 @@ public class SecurityConfig {
                         // status instead of a 403 from the error page.
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/attempts/**", "/api/players/**", "/api/friends", "/api/friends/**", "/api/events",
-                                "/api/practice", "/api/practice/**").authenticated()
+                                "/api/practice", "/api/practice/**", "/api/parties", "/api/parties/**").authenticated()
                         .anyRequest().denyAll())
                 // A stateless JSON API with no cookies or sessions, so there's nothing for CSRF to steal.
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()))
