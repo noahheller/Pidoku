@@ -4,11 +4,11 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 import dev.noahheller.pidoku.pidokuapi.web.ApiIds;
 
-/** How a party plays its puzzles. Stored by name (V23), shown by {@link #id()}. */
+/** How a party plays its puzzles. Stored by name (V24), shown by {@link #id()}. */
 public enum PartyMode {
     /** Each player solves the puzzles on their own; the fastest total wins. */
     RACE,
-    /** Everyone fills the same shared boards together (V24). */
+    /** Everyone fills the same shared boards together (V25). */
     COOP;
 
     @JsonValue

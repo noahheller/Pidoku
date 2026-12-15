@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { fetchLeaderboard, fetchPuzzleLeaderboard, type Difficulty, type Leaderboard, type LeaderboardEntry } from '../api/client';
 import { useLoad } from '../api/useLoad';
 import { formatPenalty, formatTime } from '../game/format';
+import { rankedMs } from '../game/penalties';
 import { gapLine, photoFinishes, standing } from '../game/leaderboardStats';
 import {
   loadLeaderboardRanking,
@@ -116,9 +117,10 @@ function Board({ board }: { board: Leaderboard }) {
           {gap && <p className="text-base-content/70">{gap}</p>}
         </div>
       )}
+      <ColumnHeads withPenalty={!board.cleanOnly} />
       <ol className="grid gap-1" aria-label={`${board.friendsOnly ? 'Friends' : 'Everyone'}, ${board.cleanOnly ? 'clean solves' : 'fastest'} first`}>
         {board.entries.map((entry, i) => (
-          <Row key={i} entry={entry} photoFinish={close.has(i)} showClean={!board.cleanOnly} />
+          <Row key={i} entry={entry} photoFinish={close.has(i)} showClean={!board.cleanOnly} withPenalty={!board.cleanOnly} />
         ))}
       </ol>
       {youBeyondTop && (
@@ -127,7 +129,7 @@ function Board({ board }: { board: Leaderboard }) {
             ⋮
           </p>
           <ol aria-label="Your place">
-            <Row entry={board.you!} photoFinish={false} showClean={!board.cleanOnly} />
+            <Row entry={board.you!} photoFinish={false} showClean={!board.cleanOnly} withPenalty={!board.cleanOnly} />
           </ol>
         </>
       )}
@@ -176,7 +178,26 @@ function CleanIcon() {
   return <Target className="inline size-3.5 shrink-0 text-success" aria-hidden="true" />;
 }
 
-function Row({ entry, photoFinish, showClean }: { entry: LeaderboardEntry; photoFinish: boolean; showClean: boolean }) {
+/**
+ * Labels over the rows' time columns, laid out like a row's right end so they line up. Only for
+ * sighted users: each time cell says what it is to a screen reader itself.
+ */
+function ColumnHeads({ withPenalty }: { withPenalty: boolean }) {
+  return (
+    <div className="flex items-end justify-end gap-2 px-2 text-xs leading-tight text-base-content/60 sm:gap-3" aria-hidden="true">
+      <span className="w-14 text-right">{withPenalty ? 'Raw' : 'Time'}</span>
+      {withPenalty && <span className="w-14 text-right">With penalty</span>}
+      <span className="size-4 shrink-0" />
+    </div>
+  );
+}
+
+/**
+ * One ranked solve. On the fastest board it shows two times: the raw time on the game's clock, and
+ * that plus the penalties for mistakes and hints, which is what's ranked. On the clean board there
+ * are no penalties, so just the one.
+ */
+function Row({ entry, photoFinish, showClean, withPenalty }: { entry: LeaderboardEntry; photoFinish: boolean; showClean: boolean; withPenalty: boolean }) {
   const medal = entry.rank <= 3 ? ['bg-warning/25', 'bg-base-300', 'bg-orange-300/30'][entry.rank - 1] : 'bg-transparent';
   // Someone else's row opens what the viewer can do about them: their profile, a friend request.
   const [open, setOpen] = useState(false);
@@ -244,11 +265,19 @@ function Row({ entry, photoFinish, showClean }: { entry: LeaderboardEntry; photo
           <span className="sr-only">Used hints</span>
         </span>
       )}
-      <span className="w-14 text-right font-semibold tabular-nums">{formatTime(entry.elapsedMs)}</span>
-      {/* Always there, so the times line up; ranked by the time plus this. */}
-      <span className="w-10 text-xs text-warning tabular-nums" title={entry.penaltyMs > 0 ? 'Added for mistakes and hints' : undefined}>
-        {formatPenalty(entry.penaltyMs)}
+      <span className={`w-14 text-right tabular-nums ${withPenalty ? 'text-base-content/70' : 'font-semibold'}`}>
+        {withPenalty && <span className="sr-only">Raw time </span>}
+        {formatTime(entry.elapsedMs)}
       </span>
+      {withPenalty && (
+        <span
+          className="relative z-10 w-14 text-right font-semibold tabular-nums"
+          title={entry.penaltyMs > 0 ? `${formatPenalty(entry.penaltyMs)} for mistakes and hints` : 'No penalty'}
+        >
+          <span className="sr-only">With penalty </span>
+          {formatTime(rankedMs(entry))}
+        </span>
+      )}
       {/* Same width either way, so the times stay in one column. */}
       {entry.you ? (
         <ChevronRight className={`size-4 shrink-0 ${entry.profileId !== null ? 'text-base-content/40' : 'invisible'}`} aria-hidden="true" />
@@ -285,6 +314,7 @@ function Skeleton() {
         <div key={i} className="flex items-center gap-3 px-2 py-1.5">
           <span className="skeleton size-7 rounded-full" />
           <span className="skeleton h-4 flex-1" />
+          <span className="skeleton h-4 w-14" />
           <span className="skeleton h-4 w-14" />
         </div>
       ))}

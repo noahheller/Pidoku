@@ -50,7 +50,7 @@ test('a hint shows where to look, what to look for, then the answer, and each st
   await expect(page.getByText('Ranked as')).toBeVisible();
   await expect(page.getByLabel('Share line')).toContainText('+1:42 1✗ (3 hints)');
   // On the leaderboard, with the time added.
-  const you = page.getByRole('list', { name: /^Everyone/ }).getByRole('listitem').filter({ hasText: '+1:42' });
+  const you = page.getByRole('list', { name: /^Everyone/ }).getByRole('listitem').filter({ has: page.getByTitle('+1:42 for mistakes and hints') });
   await expect(you.first()).toBeVisible();
 
   // Recent on the home screen shows it too.

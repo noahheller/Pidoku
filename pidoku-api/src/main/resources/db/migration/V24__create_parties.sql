@@ -1,7 +1,7 @@
 -- After v1: parties. A host opens a party and shares its link (/r/{code}); friends join it in a
 -- lobby, and when the host starts it everyone gets the same 1 to 3 pool puzzles at the same
 -- moment. In a race each player solves them on their own, timed by the wall clock from the shared
--- start, and the first to finish wins; in co-op (V24) they fill shared boards together.
+-- start, and the first to finish wins; in co-op (V25) they fill shared boards together.
 --
 -- Hosting needs a Google sign-in and is limited for players without a supporter badge
 -- (PartyService.FREE_PARTIES per rolling week, counted by started_at), since a party's polling keeps

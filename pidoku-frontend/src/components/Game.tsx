@@ -6,6 +6,7 @@ import { flushEvents, recordEvent } from '../api/events';
 import { dailyNumber } from '../game/daily';
 import { countClues, formatDate, formatPenalty, formatTime } from '../game/format';
 import { gameReducer, isMistake, newGame, toSaved, type GameAction, type GameState, type SavedProgress } from '../game/game';
+import { placementsOf } from '../game/moveLog';
 import { hintHighlight, hintUsed } from '../game/hints';
 import type { CelebrationId } from '../game/cosmetics';
 import type { TimeToBeat } from '../game/leaderboardStats';
@@ -19,6 +20,7 @@ import { Controls } from './Controls';
 import { NumberPad } from './NumberPad';
 import { Celebration } from './Celebration';
 import { useCosmetics } from './cosmetics';
+import { useMoveLog } from './useMoveLog';
 import { Result, type Recorded } from './Result';
 import { Tutorial } from './Tutorial';
 import { HintPanel, RulesHint, Shortcuts, type HintView } from './gameParts';
@@ -51,7 +53,7 @@ export function Game(props: GameProps) {
 
 function PuzzleGame({ puzzle, replay = false, notice = null, timeToBeat = null, onExit }: GameProps) {
   const [state, dispatch] = useReducer(gameReducer, puzzle, (p) => newGame(p, loadProgress(p.id)));
-  const { values, notes, mistakes, elapsedMs, completed, autoNotesUsed, hintsUsed, hintPenaltyMs, rules } = state;
+  const { values, notes, mistakes, elapsedMs, completed, autoNotesUsed, hintsUsed, hintPenaltyMs, notesMode, rules } = state;
   // When the board (not just the clock) last changed here, to tell this browser's copy from a newer
   // one saved on another device. 0 for a board never touched in this browser.
   const boardChangedAt = useRef<number>(loadProgress(puzzle.id)?.savedAt ?? 0);
@@ -73,11 +75,14 @@ function PuzzleGame({ puzzle, replay = false, notice = null, timeToBeat = null, 
     const saved = loadResult(puzzle.id);
     return saved ? { status: 'recorded', ...saved } : { status: 'none' };
   });
+  // This browser's record of the solve, for "Your solve" (see useMoveLog). Before the effect that
+  // records the completion, so the solving digit is in the log when it's read there.
+  const { current: currentLog, markSync, restarted: logRestart } = useMoveLog({ shareCode: puzzle.shareCode, state, ready });
 
   useEffect(() => {
     // Nothing saved before Start, or the start screen would be skipped next time.
-    if (ready) saveProgress(puzzle.id, { values, notes, mistakes, elapsedMs, completed, autoNotesUsed, hintsUsed, hintPenaltyMs, savedAt: boardChangedAt.current });
-  }, [ready, puzzle.id, values, notes, mistakes, elapsedMs, completed, autoNotesUsed, hintsUsed, hintPenaltyMs]);
+    if (ready) saveProgress(puzzle.id, { values, notes, mistakes, elapsedMs, completed, autoNotesUsed, hintsUsed, hintPenaltyMs, notesMode, savedAt: boardChangedAt.current });
+  }, [ready, puzzle.id, values, notes, mistakes, elapsedMs, completed, autoNotesUsed, hintsUsed, hintPenaltyMs, notesMode]);
 
   // Records the game on the server, for puzzles that came from the API. The attempt starts when
   // the puzzle is opened unsolved, or for a daily when Start is pressed (the API hands back the
@@ -120,6 +125,7 @@ function PuzzleGame({ puzzle, replay = false, notice = null, timeToBeat = null, 
         const local = toSaved(stateRef.current, boardChangedAt.current);
         const remote = restart ? null : newerOnServer(local, started);
         if (remote) {
+          markSync();
           dispatch({ type: 'load', progress: remote });
           setSynced(true);
         }
@@ -132,8 +138,11 @@ function PuzzleGame({ puzzle, replay = false, notice = null, timeToBeat = null, 
     attempt.current = null;
     if (!started) return;
     const { values: grid, mistakes: wrong, elapsedMs: activeMs, autoNotesUsed: autoNotes } = latest.current;
+    // The digits of the solve go along; the server keeps them for a supporter.
+    const log = currentLog();
+    const placed = log ? placementsOf(log.events) : {};
     setRecorded({ status: 'saving' });
-    void recordCompletion(started, { grid, mistakes: wrong, activeMs: Math.round(activeMs), autoNotesUsed: autoNotes }).then((done) => {
+    void recordCompletion(started, { grid, mistakes: wrong, activeMs: Math.round(activeMs), autoNotesUsed: autoNotes, ...placed }).then((done) => {
       switch (done.status) {
         case 'recorded': {
           // The game's timer is the ranked time; the server's wall-clock time only when it has none.
@@ -152,7 +161,7 @@ function PuzzleGame({ puzzle, replay = false, notice = null, timeToBeat = null, 
           setRecorded({ status: 'unrecorded', reason: done.status });
       }
     });
-  }, [puzzle, ready, completed]);
+  }, [puzzle, ready, completed, currentLog, markSync]);
 
 
   // The clock. Leaderboards rank this time, so it's measured with performance.now() rather than
@@ -248,6 +257,7 @@ function PuzzleGame({ puzzle, replay = false, notice = null, timeToBeat = null, 
   const act = useCallback(
     (action: GameAction) => {
       if (action.type === 'restart') {
+        logRestart(puzzle.dailyDate !== undefined);
         // The board is wiped, so the hint goes too; the next one starts at step 1.
         setHint(null);
         setHintNotice(null);
@@ -258,7 +268,7 @@ function PuzzleGame({ puzzle, replay = false, notice = null, timeToBeat = null, 
       }
       play(action);
     },
-    [apiId, play],
+    [apiId, play, logRestart, puzzle.dailyDate],
   );
 
   // Hints, for puzzles from the API: the server works out the next move and charges each step.
@@ -348,6 +358,7 @@ function PuzzleGame({ puzzle, replay = false, notice = null, timeToBeat = null, 
           hintsUsed={hintsUsed}
           penaltyMs={penalty}
           recorded={recorded}
+          solveLog={currentLog}
           onExit={onExit}
         />
       )}

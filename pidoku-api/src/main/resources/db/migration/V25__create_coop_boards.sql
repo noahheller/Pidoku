@@ -1,4 +1,4 @@
--- After v1: co-op parties (see V23). Everyone in the party fills the same boards together, one
+-- After v1: co-op parties (see V24). Everyone in the party fills the same boards together, one
 -- puzzle after another. Co-op makes no attempts, so it stays off leaderboards, streaks and history:
 -- its results are the party's own.
 --

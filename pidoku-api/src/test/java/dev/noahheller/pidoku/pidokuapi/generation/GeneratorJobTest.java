@@ -6,6 +6,7 @@ import dev.noahheller.pidoku.pidokuapi.daily.DailyPuzzleRepository;
 import dev.noahheller.pidoku.pidokuapi.daily.DailyPuzzleService;
 import dev.noahheller.pidoku.pidokuapi.daily.DailySlot;
 import dev.noahheller.pidoku.pidokuapi.practice.DrillRefiller;
+import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleService;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleSource;
@@ -28,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The generator job's steps against a real database, with a {@link FakePuzzleGenerator} in place
- * of the engine and "today" fixed. The dailies are easy, medium and hard (application.properties).
+ * of the engine and "today" fixed. The dailies are easy to fiendish (application.properties).
  */
 @Import(GeneratorTestConfiguration.class)
 @TestPropertySource(properties = {
@@ -42,7 +43,8 @@ class GeneratorJobTest extends IntegrationTest {
     static final int POOL_SIZE = 3;
     static final int DAYS_AHEAD = 2;
     private static final int DIFFICULTIES = Difficulty.values().length;
-    private static final List<Difficulty> DAILY_DIFFICULTIES = List.of(Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD);
+    private static final List<Difficulty> DAILY_DIFFICULTIES = List.of(Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD,
+            Difficulty.EXPERT, Difficulty.FIENDISH);
     private static final int DAILY_SLOTS = DAYS_AHEAD * DAILY_DIFFICULTIES.size();
 
     @Autowired
@@ -56,6 +58,9 @@ class GeneratorJobTest extends IntegrationTest {
 
     @Autowired
     DrillRefiller drillRefiller;
+
+    @Autowired
+    SolveLogService solveLogs;
 
     @Autowired
     PuzzleService puzzleService;
@@ -212,7 +217,7 @@ class GeneratorJobTest extends IntegrationTest {
         }
 
         @Test
-        void givesEachDayAnEasyMediumAndHardPuzzle() {
+        void givesEachDayOnePuzzleOfEachDailyDifficulty() {
             dailyPuzzleScheduler.scheduleUpcoming();
 
             for (LocalDate date = TODAY; date.isBefore(TODAY.plusDays(DAYS_AHEAD)); date = date.plusDays(1)) {
@@ -267,7 +272,7 @@ class GeneratorJobTest extends IntegrationTest {
 
     @Test
     void jobLeavesAFullPoolAndEveryUpcomingSlotFilled() {
-        new GeneratorJob(poolRefiller, dailyPuzzleScheduler, drillRefiller).run(null);
+        new GeneratorJob(poolRefiller, dailyPuzzleScheduler, drillRefiller, solveLogs).run(null);
 
         for (Difficulty difficulty : Difficulty.values()) {
             assertThat(puzzleService.countInPool(difficulty)).as(difficulty.id()).isEqualTo(POOL_SIZE);

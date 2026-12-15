@@ -39,7 +39,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Parties (V23): a host opens one, players join its lobby through its link, and the host starts
+ * Parties (V24): a host opens one, players join its lobby through its link, and the host starts
  * it. Everyone then gets the same 1 to {@value #MAX_PUZZLES} pool puzzles at the same moment,
  * {@link #COUNTDOWN} after the host pressed Start, so a cold start or a slow phone doesn't give
  * anyone a head start. Every time is the server's, measured from that moment.
@@ -503,7 +503,7 @@ public class PartyService {
         return ranked;
     }
 
-    // --- Co-op (V24) -----------------------------------------------------------------------------
+    // --- Co-op (V25) -----------------------------------------------------------------------------
 
     /** Most digits placed first, those who left last. */
     private static List<Member> byPlaced(List<Member> members) {

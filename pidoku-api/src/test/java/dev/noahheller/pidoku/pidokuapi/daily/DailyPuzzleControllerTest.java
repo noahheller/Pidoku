@@ -30,11 +30,13 @@ class DailyPuzzleControllerTest extends IntegrationTest {
     }
 
     @Test
-    void returnsTodaysThreePuzzlesEasiestFirst() {
+    void returnsTodaysFivePuzzlesEasiestFirst() {
         LocalDate today = dailyPuzzleService.today();
         // Filled out of order, to show the response is sorted.
+        long fiendish = fill(today, Difficulty.FIENDISH);
         long hard = fill(today, Difficulty.HARD);
         long easy = fill(today, Difficulty.EASY);
+        long expert = fill(today, Difficulty.EXPERT);
         long medium = fill(today, Difficulty.MEDIUM);
 
         MvcTestResult response = mvc.get().uri("/api/puzzles/daily/{date}", dailyPuzzleService.today()).exchange();
@@ -43,12 +45,12 @@ class DailyPuzzleControllerTest extends IntegrationTest {
         assertThat(response).bodyJson().extractingPath("$.date").isEqualTo(today.toString());
         // Checked path by path: a lenient JSON comparison would ignore the array's order.
         assertThat(response).bodyJson().extractingPath("$.puzzles[*].difficulty").asArray()
-                .containsExactly("easy", "medium", "hard");
+                .containsExactly("easy", "medium", "hard", "expert", "fiendish");
         assertThat(response).bodyJson().extractingPath("$.puzzles[*].dailyDate").asArray()
                 .containsOnly(today.toString());
         assertThat(response).bodyJson().extractingPath("$.puzzles[*].id")
                 .convertTo(InstanceOfAssertFactories.list(Long.class))
-                .containsExactly(easy, medium, hard);
+                .containsExactly(easy, medium, hard, expert, fiendish);
     }
 
     @Test
@@ -65,7 +67,7 @@ class DailyPuzzleControllerTest extends IntegrationTest {
     void leavesOutDailiesInDifficultiesThatNoLongerGetOne() {
         LocalDate today = dailyPuzzleService.today();
         fill(today, Difficulty.MEDIUM);
-        fill(today, Difficulty.EXPERT);
+        fill(today, Difficulty.TRIVIAL);
 
         assertThat(mvc.get().uri("/api/puzzles/daily/{date}", today))
                 .hasStatusOk()

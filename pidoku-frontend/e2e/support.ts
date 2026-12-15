@@ -64,7 +64,7 @@ export async function dailies(request: APIRequestContext): Promise<Record<string
   const response = await request.get(`/api/puzzles/daily/${today()}`);
   expect(response.ok()).toBe(true);
   const { puzzles } = (await response.json()) as { puzzles: ApiPuzzle[] };
-  expect(puzzles.map((p) => p.difficulty)).toEqual(['easy', 'medium', 'hard']);
+  expect(puzzles.map((p) => p.difficulty)).toEqual(['easy', 'medium', 'hard', 'expert', 'fiendish']);
   return Object.fromEntries(puzzles.map((p) => [p.difficulty, p]));
 }
 

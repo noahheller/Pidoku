@@ -1,0 +1,92 @@
+package dev.noahheller.pidoku.pidokuapi.solvelog;
+
+import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
+import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
+import dev.noahheller.pidokuengine.PidokuRules;
+import dev.noahheller.pidokuengine.explain.SolveComparison.Placement;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * A solve as the browser recorded it, digits only: what the player wrote and erased, and when they
+ * took hint steps, on the game clock (pauses don't count). The browser keeps the full log, notes
+ * and all; this is the part the server analyses, and keeps for supporters.
+ *
+ * @param placements in order
+ * @param hints      the game-clock times of hint steps, in order
+ */
+public record SolveLog(List<Placement> placements, List<Long> hints) {
+
+    /** Enough for every cell, a messy solve's wrong digits and erases, many times over. */
+    public static final int MAX_PLACEMENTS = 400;
+    public static final int MAX_HINTS = 300;
+    /** A game clock past this isn't a real solve. */
+    static final long MAX_TIME_MS = 30L * 24 * 60 * 60 * 1000;
+
+    public SolveLog {
+        placements = List.copyOf(placements);
+        hints = List.copyOf(hints);
+    }
+
+    /**
+     * The log, if it's one the puzzle could have: within the caps, times in order, cells in the
+     * board and not givens, Pidoku digits, and every cell it touches left with the solution's digit.
+     * Empty otherwise, never an exception: a bad log is dropped, never the solve it came with.
+     *
+     * @param placements {@code [t, cell, digit]} each, as sent; digit 0 for an erase, and
+     *                   {@code [t, -1, 0]} where the clock resumed ({@link Placement#RESUMED})
+     * @param hints      hint-step times, as sent; may be null
+     */
+    public static Optional<SolveLog> parse(List<List<Long>> placements, List<Long> hints, Puzzle puzzle) {
+        if (placements == null || placements.isEmpty() || placements.size() > MAX_PLACEMENTS) return Optional.empty();
+        List<Long> hintTimes = hints == null ? List.of() : hints;
+        if (hintTimes.size() > MAX_HINTS || !inOrder(hintTimes)) return Optional.empty();
+
+        int size = puzzle.getSize();
+        PidokuRules rules = new PidokuRules(size);
+        int[] givens = Grids.toCells(puzzle.getGivens());
+        int[] solution = Grids.toCells(puzzle.getSolution());
+        Map<Integer, Integer> last = new HashMap<>();
+        long previous = 0;
+        List<Placement> parsed = new ArrayList<>(placements.size());
+        for (List<Long> entry : placements) {
+            // Not contains(null): immutable lists throw on it.
+            if (entry == null || entry.size() != 3 || entry.stream().anyMatch(Objects::isNull)) return Optional.empty();
+            long t = entry.get(0), cell = entry.get(1), digit = entry.get(2);
+            if (t < previous || t > MAX_TIME_MS) return Optional.empty();
+            if (cell == Placement.RESUMED && digit == PidokuRules.EMPTY) {
+                previous = t;
+                parsed.add(Placement.resumed(t));
+                continue;
+            }
+            if (cell < 0 || cell >= (long) size * size || givens[(int) cell] != PidokuRules.EMPTY) return Optional.empty();
+            if (digit < 0 || digit > size || (digit != PidokuRules.EMPTY && !rules.isPlayableValue((int) digit))) return Optional.empty();
+            previous = t;
+            last.put((int) cell, (int) digit);
+            parsed.add(new Placement(t, (int) cell, (int) digit));
+        }
+        for (Map.Entry<Integer, Integer> cell : last.entrySet()) {
+            if (cell.getValue() != solution[cell.getKey()]) return Optional.empty();
+        }
+        return Optional.of(new SolveLog(parsed, hintTimes));
+    }
+
+    private static boolean inOrder(List<Long> times) {
+        long previous = 0;
+        for (Long t : times) {
+            if (t == null || t < previous || t > MAX_TIME_MS) return false;
+            previous = t;
+        }
+        return true;
+    }
+
+    /** As sent and stored: {@code [t, cell, digit]} each. */
+    public List<List<Long>> placementTriples() {
+        return placements.stream().map(p -> List.of(p.t(), (long) p.cell(), (long) p.digit())).toList();
+    }
+}

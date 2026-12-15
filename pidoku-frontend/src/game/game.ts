@@ -40,6 +40,8 @@ export interface SavedProgress {
   /** Missing from games saved before hints existed. */
   hintsUsed?: number;
   hintPenaltyMs?: number;
+  /** Whether Notes was on when the player left, so it's on again when they come back. Only kept in this browser. */
+  notesMode?: boolean;
   /** When it was saved (Date.now()), to tell it from a newer copy saved on another device. Missing from older saves. */
   savedAt?: number;
 }
@@ -81,7 +83,7 @@ export function newGame(puzzle: PuzzleDef, saved?: SavedProgress | null): GameSt
     values: restored ? [...restored.values] : [...puzzle.givens],
     notes: restored ? [...restored.notes] : new Array<number>(cells).fill(0),
     selected: null,
-    notesMode: false,
+    notesMode: (restored?.notesMode ?? false) && !restored?.completed,
     undoStack: [],
     redoStack: [],
     mistakes: restored?.mistakes ?? 0,
@@ -94,8 +96,8 @@ export function newGame(puzzle: PuzzleDef, saved?: SavedProgress | null): GameSt
 }
 
 export function toSaved(state: GameState, now: number = Date.now()): SavedProgress {
-  const { values, notes, mistakes, elapsedMs, completed, autoNotesUsed, hintsUsed, hintPenaltyMs } = state;
-  return { values, notes, mistakes, elapsedMs, completed, autoNotesUsed, hintsUsed, hintPenaltyMs, savedAt: now };
+  const { values, notes, mistakes, elapsedMs, completed, autoNotesUsed, hintsUsed, hintPenaltyMs, notesMode } = state;
+  return { values, notes, mistakes, elapsedMs, completed, autoNotesUsed, hintsUsed, hintPenaltyMs, notesMode, savedAt: now };
 }
 
 export function isGiven(state: GameState, index: number): boolean {

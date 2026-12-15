@@ -11,6 +11,7 @@ import { PlayerPage } from './components/PlayerPage';
 import { PrivacyPage } from './components/PrivacyPage';
 import { currentCosmetics, setSupporter } from './components/cosmetics';
 import { AccountPage } from './components/AccountPage';
+import { BreakdownPage } from './components/BreakdownPage';
 import { MovedBanner, MoveScreen } from './components/DomainMove';
 import { useDomainMove } from './components/useDomainMove';
 import { AddFriendPage, FriendsPage } from './components/FriendsPage';
@@ -119,6 +120,7 @@ function App() {
           }
         />
         <Route path="/p/:shareCode" element={<SharedPuzzle />} />
+        <Route path="/p/:shareCode/breakdown" element={<BreakdownPage />} />
         <Route path="/local/:id" element={<LocalPuzzle puzzles={[...bundledPuzzles, ...recent]} />} />
         <Route path="/leaderboard/:date" element={<LeaderboardPage />} />
         <Route path="/friends" element={<FriendsPage />} />

@@ -14,7 +14,7 @@ import java.util.Map;
 
 /**
  * Friendships between players. A friendship starts with a request the other player accepts (see
- * {@link FriendRequestService}); those made before requests existed (V22) were made by friend code
+ * {@link FriendRequestService}); those made before requests existed (V23) were made by friend code
  * alone. Each friendship is two rows in {@code friendships}, one per direction (see V6), always
  * written and removed together here.
  */

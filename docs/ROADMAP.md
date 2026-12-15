@@ -32,7 +32,8 @@ own difficulty and the puzzle has to be generated on demand.
   but not these exact numbers.
 
 ### Daily puzzle rules
-- Every day has three dailies: one easy, one medium and one hard.
+- Every day has five dailies: easy, medium, hard, expert and fiendish. (Three, easy to hard,
+  until 2026-12-15, when Expert and Fiendish were added so they get leaderboards too.)
 - "Today" is the **player's local date**. The frontend asks for the dailies of the date on
   the player's device, so a new day starts at each player's own midnight and everyone gets
   the same puzzles for the same calendar date (as Wordle does). A solve counts toward the
@@ -113,8 +114,8 @@ Decisions made while building it:
 - The API offers six difficulties: trivial, easy, medium, hard, expert and fiendish. They were
   renamed one step up (Relaxing → Easy, Easy → Medium, Medium → Hard, Hard → Expert) with the
   engine profiles unchanged; V7 relabels stored puzzles and dailies.
-- Each day has three dailies, one easy, one medium and one hard (`pidoku.daily.difficulties`
-  in `application.properties`). A daily is identified by its slot, (date, difficulty), and a
+- Each day has one daily per difficulty in `pidoku.daily.difficulties` (`application.properties`):
+  easy, medium and hard then, with expert and fiendish added on 2026-12-15. A daily is identified by its slot, (date, difficulty), and a
   foreign key on `(puzzle_id, difficulty)` makes the database refuse a puzzle of the wrong
   difficulty in a slot. If the job only managed some of today's slots, the endpoint serves
   the ones it filled.
@@ -161,9 +162,9 @@ Constraints and indexes:
 
 ### Generator job
 - Runs as the `generator` Spring profile of the API, with no web server.
-- Fills the daily slots (easy, medium and hard) for the next 31 days with newly generated
+- Fills the daily slots (one per daily difficulty) for the next 31 days with newly generated
   puzzles, first, since they're what players wait for. Once the 31 days are filled, a normal
-  night generates three.
+  night generates one per daily difficulty, five.
 - Then tops up the pool, generating in parallel: each difficulty gets enough new puzzles that
   the player who has started the most of its pool puzzles still has N (default 50) they haven't
   started. So the pool grows as people play; with no one playing it holds N. A run never adds
@@ -192,7 +193,7 @@ the public read endpoints (and `/actuator/health`). Milestone 3 added Firebase t
 | Endpoint | Purpose | Milestone |
 |---|---|---|
 | `GET /api/puzzles/random?difficulty=hard` | Takes a `pool` puzzle. Sign-in is optional; signed in, it skips puzzles the player has started, and once they've started them all sends a `repeat` | 1, 3, 4 (done) |
-| `GET /api/puzzles/daily/{date}` | A date's easy, medium and hard puzzles; the frontend sends the player's local date | 1 (done) |
+| `GET /api/puzzles/daily/{date}` | A date's daily puzzles, easy to fiendish; the frontend sends the player's local date | 1 (done) |
 | `GET /api/puzzles/{shareCode}` | A shared puzzle, with `dailyDate` if it's a daily | 1, 4 (done) |
 | `GET /api/players/me` | The signed-in player, created on first use; with their friend code (milestone 5) | 3, 5 (done) |
 | `POST /api/attempts` | Puzzle id in → the player's unfinished attempt at it, started now if there isn't one. Starts the server's clock. | 3 (done) |
@@ -717,7 +718,7 @@ Every friendship is now a request the other player accepts. Friendships made bef
   "sent" for its sender (no rejection notice) and can't be repeated for 7 days. 20 a day.
 - **Leaderboards** carry `playerId` (for Google viewers, never on their own row) and `friend`,
   since `profileId` is null for private profiles and can't be the target of a request.
-- `V22__create_friend_requests.sql`; the old `POST /api/friends` (cached clients) sends a request
+- `V23__create_friend_requests.sql`; the old `POST /api/friends` (cached clients) sends a request
   by code and answers 409 "Friend request sent" unless that made them friends.
 
 ### Party races and co-op (built 2026-12, branch `friends-and-parties`)
@@ -742,7 +743,7 @@ pool puzzles from the same moment, either racing or on shared boards.
 - **Live.** Polling, with the server's `pollAfterMs` (3 s lobby, 2.5 s race, 1.5 s co-op), paused in
   hidden tabs; a racer's poll is its progress report (`PUT /progress`). The party moves on as it's
   read (lobby expiry, finishing when everyone's done or after 2 hours); there's no scheduler.
-- `V23__create_parties.sql`, `V24__create_coop_boards.sql`.
+- `V24__create_parties.sql`, `V25__create_coop_boards.sql`.
 - **Left for later.** Co-op hints (`HintService` needs an attempt), joining after the start,
   carrying a race to another device, a rematch button, party history on profiles, SSE.
 
@@ -958,6 +959,47 @@ stays null). The minimum tip is set on Ko-fi; the API never reads the amount. On
 a tip without a code be linked by hand (docs/DEVELOPMENT.md, "Ko-fi supporters"). Friend codes
 weren't used for this: they add friends with nothing to accept, and Ko-fi can show messages
 publicly. Ko-fi doesn't sign its webhooks, so a leaked token could hand out badges, nothing more.
+
+**Puzzle breakdown, as built (2026-12-12).** After a solve, the result screen shows how the
+puzzle breaks down (`GET /api/puzzles/{shareCode}/breakdown`, engine `explain/SolveWalkthrough`):
+the techniques it needed with counts, the hardest marked and each linked to its lesson, and a line
+on what made it hard (techniques past the singles, tight spots). That part is free; it names
+techniques, never cells. Supporters also get `/p/{shareCode}/breakdown`, which steps through the
+solver's route on the board with the engine's wording, opening on the key moves (eliminations,
+the single each opens up, bottlenecks and the hardest step) with a "Show every step" switch. The
+server only answers once the player has completed an attempt at the puzzle, so it's never a way
+to get one solved. Worked out per request (one human solve), so no table, migration or engine bump.
+
+**Your solve, as built (2026-12-14).** The breakdown now sets the player's own solve against the
+solver's. Every browser records a full log of each solve of an API puzzle in IndexedDB
+(`game/moveLog.ts`, `game/solveHistory.ts`, `useMoveLog`): digits, erases, notes and hint steps on
+the game clock, diffed from board to board so undo, auto notes and sync need no special cases.
+The completion carries the digits and hint times, and the server keeps them for players who are
+supporters at that moment (`attempt_placements`, V22). The breakdown's `POST` sends the browser's
+log (or uses the kept one) and the engine's `explain/SolveComparison` labels each digit: the single
+that placed it, or the hardest technique the solver needed to get there, within a 300 ms budget.
+Everyone gets one line on the result screen ("Longest time spent thinking: 2:10, before a digit that
+needed an X-Wing first"); supporters get a "Your solve" tab: time by technique, longest thinks,
+wrong digits, and a replay with their notes when the log is this browser's. Eliminations a
+digit needed are credited to the player and carried on to later digits, so their technique counts
+sit beside the solver's ("Techniques: the solver and you"): one per digit's single, one per
+elimination. "Tips for next time" takes the player's longest thinks (at least twice their median
+and 15 s, 3 at most) and shows the easiest move open just before each, explained on the board,
+with what to look out for and a link to its lesson. One log per puzzle
+(the latest solve), on both sides. No engine bump: generation and scoring are unchanged.
+
+| Where | Cap |
+|---|---|
+| Browser, per log | 3,000 events; past that, notes stop (digits carry on, `notesTruncated`); 4,000 hard stop |
+| Browser, finished logs | Latest 100 puzzles, none older than 365 days; pruned after each finish |
+| Browser, unfinished logs | Dropped after 30 days untouched |
+| Browser, quota error | Drop the older half of finished logs, retry once, else give up quietly |
+| Browser, persistence | `navigator.storage.persist()` only when a supporter opens their comparison |
+| Browser, sign-out / switch / delete | History cleared |
+| Server, per log | ≤ 400 placements, ≤ 300 hint steps; one that doesn't check out is dropped, never the solve |
+| Server, who | Supporters at completion only |
+| Server, per player | One per puzzle (the latest solve) |
+| Server, age | 365 days; 90 days for a player who's no longer a supporter. Pruned by the nightly `GeneratorJob` |
 
 ### Analytics
 Two layers:

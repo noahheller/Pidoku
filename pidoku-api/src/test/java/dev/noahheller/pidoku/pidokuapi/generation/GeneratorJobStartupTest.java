@@ -37,7 +37,7 @@ class GeneratorJobStartupTest {
         for (Difficulty difficulty : Difficulty.values()) {
             assertThat(puzzleService.countInPool(difficulty)).as(difficulty.id()).isOne();
         }
-        // Two days of easy, medium and hard.
-        assertThat(dailies.count()).isEqualTo(6);
+        // Two days of easy, medium, hard, expert and fiendish.
+        assertThat(dailies.count()).isEqualTo(10);
     }
 }

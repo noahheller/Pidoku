@@ -24,7 +24,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * A co-op party: everyone fills the same boards (V24), one puzzle after another. Each digit is
+ * A co-op party: everyone fills the same boards (V25), one puzzle after another. Each digit is
  * checked against the solution here. A correct one fills the cell for everyone, credited to whoever
  * placed it first; a wrong one is only that player's mistake, never shown to the others. So a
  * filled cell is final, and two players placing at once can't conflict. Notes stay on each

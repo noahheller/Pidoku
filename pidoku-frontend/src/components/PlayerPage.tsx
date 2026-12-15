@@ -139,7 +139,7 @@ function Profile({ profile, onPlay }: { profile: PlayerProfile; onPlay: OnPlay }
             <h2 id="bests-title" className="font-semibold">
               Best times
             </h2>
-            <ul className="grid grid-cols-3 gap-2">
+            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
               {bests.map((d) => (
                 <li key={d} className="grid rounded-box bg-base-200 px-3 py-2">
                   <span className="text-xs font-semibold tracking-wide text-base-content/60 uppercase">{d}</span>

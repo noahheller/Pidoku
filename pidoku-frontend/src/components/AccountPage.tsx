@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { deleteAccount, signOut, type Account } from '../api/auth';
 import { deletePlayer, errorMessage, updateVisibility, type Player, type ProfileVisibility } from '../api/client';
 import { historyShownTo } from '../game/history';
+import { clearSolves } from '../game/solveHistory';
 import { clearAllLocalData } from '../game/storage';
 import { reloadCosmetics } from './cosmetics';
 import { GoogleButton } from './GoogleButton';
@@ -61,7 +62,11 @@ function AccountSection({ account, onSignedIn, onSignedOut }: { account: Account
   if (!account.isAnonymous) {
     const out = () => {
       if (!confirm('Sign out? This browser will start over as a new player until you sign in with Google again.')) return;
-      void signOut().then(onSignedOut);
+      void signOut().then(() => {
+        // The next person on this browser mustn't see how this player solved puzzles.
+        void clearSolves();
+        onSignedOut();
+      });
     };
     return (
       <div className="grid gap-3">

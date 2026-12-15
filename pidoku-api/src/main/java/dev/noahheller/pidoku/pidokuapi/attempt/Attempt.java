@@ -46,7 +46,7 @@ public class Attempt {
     private Instant startedAt;
 
     /**
-     * The party race this attempt is part of (V23), or null. Its clock is the wall clock from the
+     * The party race this attempt is part of (V24), or null. Its clock is the wall clock from the
      * party's start: it never restarts, and the client's own timer isn't used.
      */
     @Column(name = "party_id", insertable = false, updatable = false)

@@ -165,6 +165,14 @@ describe('gameReducer', () => {
     const tampered = { ...toSaved(s), values: s.values.map((v, i) => (i === firstGiven ? 0 : v)) };
     expect(newGame(easy, tampered).values).toEqual(easy.givens);
   });
+
+  it('remembers whether Notes was on, but not on a solved board', () => {
+    const noting = play(newGame(easy), { type: 'toggleNotesMode' });
+    expect(newGame(easy, toSaved(noting)).notesMode).toBe(true);
+    expect(newGame(easy, toSaved(newGame(easy))).notesMode).toBe(false);
+    expect(newGame(easy, { ...toSaved(noting), notesMode: undefined }).notesMode).toBe(false);
+    expect(newGame(easy, { ...toSaved(noting), completed: true }).notesMode).toBe(false);
+  });
 });
 
 describe('auto notes', () => {

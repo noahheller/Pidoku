@@ -26,7 +26,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Friend requests (V22): every friendship starts with one player asking and the other accepting.
+ * Friend requests (V23): every friendship starts with one player asking and the other accepting.
  * Sending and accepting need a Google sign-in, so a friendship is with someone who won't vanish
  * with a cleared browser; anonymous players can still see requests sent to them, and accept once
  * they've signed in.

@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { BackLink } from './SubPage';
 
 const CONTACT = 'pidoku@googlegroups.com';
-const UPDATED = '26 November 2026';
+const UPDATED = '14 December 2026';
 
 /** `/privacy`: what Pidoku keeps about players, who sees it, and how to delete it. */
 export function PrivacyPage() {
@@ -51,6 +51,10 @@ export function PrivacyPage() {
         <Item name="Games in progress">
           Once you've started a puzzle, its board is saved to your account every few seconds, so you can carry on on another device. It's cleared when you finish.
         </Item>
+        <Item name="How supporters solved a puzzle">
+          If you're a supporter when you finish a puzzle, the digits you wrote and erased, and when, are kept with your account, so you can compare your solve with the solver's
+          on any device. Only your latest solve of each puzzle is kept, for up to a year, or 90 days once you're no longer a supporter. Your notes aren't kept.
+        </Item>
         <Item name="Request logs">
           Like most websites, the hosting (Firebase Hosting and Google Cloud Run) briefly logs requests, including IP addresses and browser type, to keep the site working and secure.
         </Item>
@@ -60,6 +64,11 @@ export function PrivacyPage() {
         <p>
           Games in progress, your results, your recent puzzles and settings like the leaderboard filters are saved in this browser's storage. They stay on your device, apart from
           solves and games in progress on Pidoku's puzzles, which are sent to the server as above.
+        </p>
+        <p>
+          This browser also records how you solve each of Pidoku's puzzles (every digit, note and hint, and when) for the puzzle's breakdown, which sets your solve against the
+          solver's. It keeps your latest solve of up to 100 puzzles, for up to a year, and forgets them all when you sign out. When the breakdown is worked out, the digits are sent
+          to the server and not kept there, unless you're a supporter (see above).
         </p>
       </Section>
 
@@ -93,8 +102,8 @@ export function PrivacyPage() {
           <Link to="/me/account" className="link link-primary">
             You › Account &amp; privacy
           </Link>
-          , choose <strong>Delete my account</strong>. It deletes straight away and for good your name, friends and friend requests, every solve and game in progress, your place in parties (so your times leave the leaderboards), your
-          game events, your supporter code and tip records, your sign-in, and
+          , choose <strong>Delete my account</strong>. It deletes straight away and for good your name, friends and friend requests, every solve and game in progress (so your times leave the leaderboards), your
+          place in parties, your game events, the record of how you solved puzzles, your supporter code and tip records, your sign-in, and
           Pidoku's data in that browser. Database backups can hold a copy for a short while until they expire.
         </p>
         <p>

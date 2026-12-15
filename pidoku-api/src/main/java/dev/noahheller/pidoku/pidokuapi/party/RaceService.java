@@ -25,7 +25,7 @@ import java.util.List;
 
 /**
  * A party race: each member solves the party's puzzles in order, on their own board. Solving one
- * opens the next. Every solve is an ordinary attempt tied to the party (V23), completed and
+ * opens the next. Every solve is an ordinary attempt tied to the party (V24), completed and
  * hinted through the usual attempt endpoints, so it also counts on the puzzle's leaderboard. The
  * first puzzle's clock starts at the party's start, and each next one's when the one before was
  * solved, so a member's splits add up to their time from the start.

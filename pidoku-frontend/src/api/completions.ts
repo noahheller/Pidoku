@@ -23,6 +23,10 @@ export interface Solve {
   activeMs: number;
   /** The player used Auto notes. */
   autoNotesUsed?: boolean;
+  /** The digits written and erased, `[t, cell, digit]`, as this browser logged them (game/moveLog.ts). Kept for a supporter. */
+  placements?: [number, number, number][];
+  /** When hint steps were taken, on the game clock. */
+  hints?: number[];
 }
 
 /** What became of a solve: only a queued one will still reach the server. */
@@ -75,9 +79,9 @@ export async function sendPendingCompletions(now: () => number = Date.now): Prom
 }
 
 /** @param lateByMs left out for a completion sent as soon as the puzzle was solved */
-async function send({ attemptId, grid, mistakes, activeMs, autoNotesUsed }: PendingCompletion, lateByMs?: number): Promise<Attempt | 'rejected' | 'retry'> {
+async function send({ attemptId, grid, mistakes, activeMs, autoNotesUsed, placements, hints }: PendingCompletion, lateByMs?: number): Promise<Attempt | 'rejected' | 'retry'> {
   try {
-    return await completeAttempt(attemptId, { grid, mistakes, activeMs, lateByMs, ...(autoNotesUsed ? { autoNotesUsed } : {}) });
+    return await completeAttempt(attemptId, { grid, mistakes, activeMs, lateByMs, ...(autoNotesUsed ? { autoNotesUsed } : {}), ...(placements ? { placements, hints } : {}) });
   } catch (e) {
     // Refused for good: an unknown attempt, or a grid that isn't the solution.
     return isRefusedForGood(e) ? 'rejected' : 'retry';

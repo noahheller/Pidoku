@@ -3,7 +3,7 @@ package dev.noahheller.pidoku.pidokuapi.party;
 import com.fasterxml.jackson.annotation.JsonValue;
 import dev.noahheller.pidoku.pidokuapi.web.ApiIds;
 
-/** Where a party is in its life. Stored by name (V23), shown by {@link #id()}. */
+/** Where a party is in its life. Stored by name (V24), shown by {@link #id()}. */
 public enum PartyStatus {
     /** Open for players to join, until the host starts it or it expires. */
     LOBBY,

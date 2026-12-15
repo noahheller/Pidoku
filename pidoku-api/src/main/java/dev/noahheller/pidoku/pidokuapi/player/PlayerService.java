@@ -1,6 +1,7 @@
 package dev.noahheller.pidoku.pidokuapi.player;
 
 import dev.noahheller.pidoku.pidokuapi.puzzle.ShareCodeGenerator;
+import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
@@ -20,12 +21,15 @@ public class PlayerService {
     private final ShareCodeGenerator codes;
     private final JdbcClient jdbc;
     private final Clock clock;
+    private final SolveLogService solveLogs;
 
-    public PlayerService(PlayerRepository players, ShareCodeGenerator codes, JdbcClient jdbc, Clock clock) {
+    public PlayerService(PlayerRepository players, ShareCodeGenerator codes, JdbcClient jdbc, Clock clock,
+                         SolveLogService solveLogs) {
         this.players = players;
         this.codes = codes;
         this.jdbc = jdbc;
         this.clock = clock;
+        this.solveLogs = solveLogs;
     }
 
     /**
@@ -278,7 +282,7 @@ public class PlayerService {
                         """)
                 .param("to", to).update();
 
-        // Parties (V23, V24). At most one open lobby per host: the Google player's stays open. Where
+        // Parties (V24, V25). At most one open lobby per host: the Google player's stays open. Where
         // both are in the same party, the Google player stays in it; their co-op moves all count.
         jdbc.sql("""
                         UPDATE parties SET status = 'CANCELLED'
@@ -301,7 +305,7 @@ public class PlayerService {
 
     /**
      * Deletes the player a token belongs to and everything kept about them: their attempts (so
-     * their times leave every leaderboard), their analytics events, their practice drills and lessons, their friendships and friend requests in both directions, their party memberships and co-op moves, their
+     * their times leave every leaderboard) with their solve logs, their analytics events, their practice drills and lessons, their friendships and friend requests in both directions, their party memberships and co-op moves, their
      * supporter code and Ko-fi payment records, and the player itself. Does nothing if the player doesn't exist, so deleting twice is harmless. The Firebase
      * account is deleted by the app, which holds the sign-in.
      */
@@ -316,6 +320,8 @@ public class PlayerService {
             jdbc.sql("DELETE FROM lesson_completions WHERE player_id = :id").param("id", id).update();
             jdbc.sql("DELETE FROM supporter_codes WHERE player_id = :id").param("id", id).update();
             jdbc.sql("DELETE FROM kofi_payments WHERE player_id = :id").param("id", id).update();
+            // Supporters' solve logs (V22) belong to their attempts, so they go first.
+            solveLogs.deleteFor(id);
             jdbc.sql("DELETE FROM attempts WHERE player_id = :id").param("id", id).update();
             // Parties: they leave every party (their co-op digits stay on its boards, uncredited),
             // and ones they host lose their host, closing if not started yet.

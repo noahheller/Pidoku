@@ -1,7 +1,7 @@
 import { CircleAlert, Dumbbell, Flame, GraduationCap, PartyPopper, Puzzle, RotateCw, Shuffle, Timer, Trophy, UserRound, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { DIFFICULTIES, errorMessage, fetchDailySummary, fetchIncomingRequestCount, fetchRecent, fetchStreak, localDate, type DailyStats, type Difficulty } from '../api/client';
+import { DAILY_DIFFICULTIES, DIFFICULTIES, errorMessage, fetchDailySummary, fetchIncomingRequestCount, fetchRecent, fetchStreak, localDate, type DailyStats, type Difficulty } from '../api/client';
 import { pickRandom } from '../api/random';
 import { useDaily } from '../api/useDaily';
 import { useLoad, type Load } from '../api/useLoad';
@@ -90,7 +90,7 @@ export function PuzzlePicker({ bundled, recent, onPlay }: PuzzlePickerProps) {
           )}
           <StreakBadge />
         </div>
-        {daily.state.status === 'loading' && <PuzzleListSkeleton count={3} />}
+        {daily.state.status === 'loading' && <PuzzleListSkeleton count={DAILY_DIFFICULTIES.length} />}
         {daily.state.status === 'loaded' && <PuzzleList puzzles={daily.state.value.puzzles} onPlay={onPlay} summary={summary} />}
         {daily.state.status === 'failed' && (
           <div role="alert" className="alert alert-soft alert-warning">
