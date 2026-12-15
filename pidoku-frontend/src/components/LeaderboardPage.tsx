@@ -53,12 +53,14 @@ export function LeaderboardPage() {
             <ChevronLeft className="size-4" aria-hidden="true" />
           </button>
           {/* The browser's own date picker: a calendar on desktop, the system picker on phones.
-              No icon of ours: browsers that have one draw their own calendar button. */}
+              No icon of ours: browsers that have one draw their own calendar button. daisyUI
+              positions that button absolutely, so the field (sized to its content here) left no
+              room for it and it sat on the year; back in the flow, it gets its own space. */}
           <label className="input input-sm w-auto">
             <span className="sr-only">Show the leaderboards for</span>
             <input
               type="date"
-              className="text-base sm:text-sm"
+              className="text-base sm:text-sm [&::-webkit-calendar-picker-indicator]:static [&::-webkit-calendar-picker-indicator]:ms-2"
               value={date}
               min={LAUNCH_DATE}
               max={today}
