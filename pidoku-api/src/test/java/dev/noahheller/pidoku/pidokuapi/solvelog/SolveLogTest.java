@@ -1,0 +1,282 @@
+package dev.noahheller.pidoku.pidokuapi.solvelog;
+
+import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
+import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
+import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
+import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleService;
+import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleSource;
+import dev.noahheller.pidoku.pidokuapi.support.IntegrationTest;
+import dev.noahheller.pidoku.pidokuapi.support.TestPuzzles;
+import dev.noahheller.pidokuengine.PidokuRules;
+import dev.noahheller.pidokuengine.explain.Explanation;
+import dev.noahheller.pidokuengine.explain.SolveWalkthrough;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static dev.noahheller.pidoku.pidokuapi.support.TestTokens.player;
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Solve logs: kept with a supporter's completion, used by the breakdown's "Your solve", deleted
+ * with the account and pruned by the nightly job. A log that doesn't check out never costs the solve.
+ */
+@AutoConfigureMockMvc
+class SolveLogTest extends IntegrationTest {
+
+    private static final int[] GIVENS = Grids.toCells(TestPuzzles.GIVENS);
+    private static final int[] SOLUTION = Grids.toCells(TestPuzzles.SOLUTION);
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    /** The solver's route as a player's: its digits, one every 5 seconds. */
+    private static final List<List<Long>> ROUTE = route();
+
+    @Autowired
+    MockMvcTester mvc;
+
+    @Autowired
+    PuzzleService puzzleService;
+
+    @Autowired
+    SolveLogService solveLogs;
+
+    Puzzle puzzle;
+
+    @BeforeEach
+    void storePuzzle() {
+        puzzle = puzzleService.store(TestPuzzles.generated(Difficulty.MEDIUM), PuzzleSource.POOL);
+    }
+
+    private static List<List<Long>> route() {
+        List<List<Long>> placements = new ArrayList<>();
+        long t = 0;
+        for (SolveWalkthrough.WalkStep step : SolveWalkthrough.of(new PidokuRules(9), Grids.toGrid(GIVENS, 9)).steps()) {
+            if (!step.isPlacement()) continue;
+            Explanation e = step.explanation();
+            t += 5_000;
+            placements.add(List.of(t, (long) (e.cell().getRow() * 9 + e.cell().getCol()), (long) e.digit()));
+        }
+        return placements;
+    }
+
+    private long start(String uid) {
+        assertThat(mvc.post().uri("/api/attempts").with(player(uid))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"puzzleId\": %d}".formatted(puzzle.getId()))
+                .exchange()).hasStatusOk();
+        return jdbc.queryForObject("""
+                SELECT a.id FROM attempts a JOIN players p ON p.id = a.player_id
+                WHERE p.firebase_uid = ? AND a.completed_at IS NULL AND a.puzzle_id = ?
+                """, Long.class, uid, puzzle.getId());
+    }
+
+    /** Solves the puzzle, sending the log; returns the attempt id. */
+    private long solve(String uid, List<List<Long>> placements) {
+        long id = start(uid);
+        Map<String, Object> body = new HashMap<>();
+        body.put("grid", SOLUTION);
+        body.put("mistakes", 0);
+        body.put("placements", placements);
+        body.put("hints", List.of());
+        assertThat(mvc.post().uri("/api/attempts/{id}/complete", id).with(player(uid))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(JSON.writeValueAsString(body))
+                .exchange()).hasStatusOk();
+        return id;
+    }
+
+    private void makeSupporter(String uid) {
+        jdbc.update("UPDATE players SET supporter_since = now() WHERE firebase_uid = ?", uid);
+    }
+
+    private int kept() {
+        return jdbc.queryForObject("SELECT count(*) FROM attempt_placements", Integer.class);
+    }
+
+    private JsonNode breakdown(String uid, List<List<Long>> placements) throws Exception {
+        MvcTestResult result = placements == null
+                ? mvc.get().uri("/api/puzzles/{code}/breakdown", puzzle.getShareCode()).with(player(uid)).exchange()
+                : mvc.post().uri("/api/puzzles/{code}/breakdown", puzzle.getShareCode()).with(player(uid))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsString(Map.of("placements", placements)))
+                        .exchange();
+        assertThat(result).hasStatusOk();
+        return JSON.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void aSupportersLogIsKeptAndComparedFromTheirAccount() throws Exception {
+        start("alice");
+        makeSupporter("alice");
+        solve("alice", ROUTE);
+        assertThat(kept()).isOne();
+
+        // Another device: no log sent, so it comes from the account.
+        JsonNode yours = breakdown("alice", null).get("yours");
+        assertThat(yours.get("source").asString()).isEqualTo("account");
+        assertThat(yours.get("partial").asBoolean()).isFalse();
+        assertThat(yours.get("complete").asBoolean()).isTrue();
+        JsonNode moves = yours.get("moves");
+        assertThat(moves.size()).isEqualTo(ROUTE.size());
+        for (JsonNode move : moves) {
+            assertThat(move.get("correct").asBoolean()).isTrue();
+            assertThat(move.get("strategy").isNull()).isFalse();
+            assertThat(move.get("thinkMs").asLong()).isEqualTo(5_000);
+        }
+        assertThat(yours.get("longestThink").get("thinkMs").asLong()).isEqualTo(5_000);
+        // Every digit has the single that placed it; an even solve has no tips.
+        for (JsonNode move : moves) assertThat(move.get("placedBy").isNull()).isFalse();
+        assertThat(yours.get("tips").isEmpty()).isTrue();
+    }
+
+    @Test
+    void aSupportersLongThinkGetsATip() throws Exception {
+        start("alice");
+        makeSupporter("alice");
+        solve("alice", ROUTE);
+        List<List<Long>> slow = new ArrayList<>(ROUTE);
+        for (int i = 4; i < slow.size(); i++) {
+            List<Long> p = slow.get(i);
+            slow.set(i, List.of(p.get(0) + 90_000, p.get(1), p.get(2)));
+        }
+
+        JsonNode tips = breakdown("alice", slow).get("yours").get("tips");
+        assertThat(tips.size()).isOne();
+        JsonNode tip = tips.get(0);
+        assertThat(tip.get("move").asInt()).isEqualTo(4);
+        // Following the solver, the easiest move then is the digit they went on to write.
+        assertThat(tip.get("sameCell").asBoolean()).isTrue();
+        assertThat(tip.get("step").get("text").asString()).isNotBlank();
+        assertThat(tip.get("step").get("cell").asLong()).isEqualTo(slow.get(4).get(1));
+    }
+
+    @Test
+    void aNonSupportersLogIsNotKeptButTheirBrowsersGetsTheLongestThink() throws Exception {
+        solve("bob", ROUTE);
+        assertThat(kept()).isZero();
+        assertThat(breakdown("bob", null).get("yours").isNull()).isTrue();
+
+        // A long think, then the rest: the teaser picks it out.
+        List<List<Long>> slow = new ArrayList<>(ROUTE);
+        List<Long> third = slow.get(2);
+        for (int i = 2; i < slow.size(); i++) {
+            List<Long> p = slow.get(i);
+            slow.set(i, List.of(p.get(0) + 120_000, p.get(1), p.get(2)));
+        }
+        JsonNode yours = breakdown("bob", slow).get("yours");
+        assertThat(yours.get("source").asString()).isEqualTo("device");
+        assertThat(yours.get("moves").isNull()).isTrue();
+        assertThat(yours.get("hints").isNull()).isTrue();
+        assertThat(yours.get("tips").isNull()).isTrue();
+        JsonNode think = yours.get("longestThink");
+        assertThat(think.get("thinkMs").asLong()).isEqualTo(125_000);
+        assertThat(think.get("cell").asLong()).isEqualTo(third.get(1));
+        assertThat(think.get("strategy").asString()).isNotBlank();
+    }
+
+    @Test
+    void aLogThatDoesntCheckOutIsDroppedButTheSolveIsRecorded() {
+        start("alice");
+        makeSupporter("alice");
+        List<List<Long>> wrongEnding = new ArrayList<>(ROUTE);
+        List<Long> last = wrongEnding.getLast();
+        long cell = last.get(1);
+        long wrong = SOLUTION[(int) cell] == 9 ? 6 : 9;
+        wrongEnding.set(wrongEnding.size() - 1, List.of(last.get(0), cell, wrong));
+        solve("alice", wrongEnding);
+
+        assertThat(kept()).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM attempts WHERE completed_at IS NOT NULL", Integer.class)).isOne();
+
+        // A given cell, or time running backwards: dropped too.
+        int given = 0;
+        while (GIVENS[given] == 0) given++;
+        assertThat(SolveLog.parse(List.of(List.of(1_000L, (long) given, (long) SOLUTION[given])), null, puzzle)).isEmpty();
+        assertThat(SolveLog.parse(List.of(ROUTE.get(1), ROUTE.get(0)), null, puzzle)).isEmpty();
+        assertThat(SolveLog.parse(ROUTE, List.of(5L, 1L), puzzle)).isEmpty();
+        assertThat(SolveLog.parse(ROUTE, null, puzzle)).isPresent();
+    }
+
+    @Test
+    void aLogTooLongIsDroppedButTheSolveIsRecorded() {
+        start("alice");
+        makeSupporter("alice");
+        List<List<Long>> tooLong = new ArrayList<>();
+        long cell = ROUTE.getFirst().get(1);
+        // Writing and erasing one cell over and over, past both the log's cap and what a request used to allow.
+        for (long i = 0; i < 2_500; i++) tooLong.add(List.of(i, cell, i % 2 == 0 ? SOLUTION[(int) cell] : 0L));
+        tooLong.addAll(ROUTE.stream().map(p -> List.of(p.get(0) + 2_500, p.get(1), p.get(2))).toList());
+        solve("alice", tooLong);
+
+        assertThat(kept()).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM attempts WHERE completed_at IS NOT NULL", Integer.class)).isOne();
+    }
+
+    @Test
+    void aResumedMarkerIsKeptButIsNoMove() {
+        List<List<Long>> resumed = new ArrayList<>(ROUTE);
+        resumed.add(1, List.of(ROUTE.get(1).get(0) - 1, -1L, 0L));
+        SolveLog log = SolveLog.parse(resumed, null, puzzle).orElseThrow();
+
+        assertThat(log.placements().get(1).isResumed()).isTrue();
+        assertThat(log.placementTriples()).isEqualTo(resumed);
+        // Only with digit 0.
+        resumed.set(1, List.of(ROUTE.get(1).get(0) - 1, -1L, 5L));
+        assertThat(SolveLog.parse(resumed, null, puzzle)).isEmpty();
+    }
+
+    @Test
+    void aReplayReplacesTheLog() {
+        start("alice");
+        makeSupporter("alice");
+        solve("alice", ROUTE);
+        long replay = solve("alice", ROUTE);
+
+        assertThat(jdbc.queryForList("SELECT attempt_id FROM attempt_placements", Long.class)).containsExactly(replay);
+    }
+
+    @Test
+    void deletingTheAccountDeletesTheLogs() {
+        start("alice");
+        makeSupporter("alice");
+        solve("alice", ROUTE);
+
+        assertThat(mvc.delete().uri("/api/players/me").with(player("alice")).exchange()).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(kept()).isZero();
+    }
+
+    @Test
+    void pruningDropsOldLogsAndLapsedSupportersSooner() {
+        start("alice");
+        makeSupporter("alice");
+        solve("alice", ROUTE);
+        start("bob");
+        makeSupporter("bob");
+        solve("bob", ROUTE);
+        // Both kept 100 days ago; Bob's badge has since run out.
+        jdbc.update("UPDATE attempt_placements SET created_at = now() - interval '100 days'");
+        jdbc.update("UPDATE players SET supporter_until = now() - interval '1 day' WHERE firebase_uid = 'bob'");
+
+        assertThat(solveLogs.prune()).isOne();
+        assertThat(jdbc.queryForObject("""
+                SELECT p.firebase_uid FROM attempt_placements ap JOIN attempts a ON a.id = ap.attempt_id
+                JOIN players p ON p.id = a.player_id
+                """, String.class)).isEqualTo("alice");
+
+        jdbc.update("UPDATE attempt_placements SET created_at = now() - interval '366 days'");
+        assertThat(solveLogs.prune()).isOne();
+        assertThat(kept()).isZero();
+    }
+}

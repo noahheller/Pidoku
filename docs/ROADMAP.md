@@ -955,6 +955,47 @@ a tip without a code be linked by hand (docs/DEVELOPMENT.md, "Ko-fi supporters")
 weren't used for this: they add friends with nothing to accept, and Ko-fi can show messages
 publicly. Ko-fi doesn't sign its webhooks, so a leaked token could hand out badges, nothing more.
 
+**Puzzle breakdown, as built (2026-12-12).** After a solve, the result screen shows how the
+puzzle breaks down (`GET /api/puzzles/{shareCode}/breakdown`, engine `explain/SolveWalkthrough`):
+the techniques it needed with counts, the hardest marked and each linked to its lesson, and a line
+on what made it hard (techniques past the singles, tight spots). That part is free; it names
+techniques, never cells. Supporters also get `/p/{shareCode}/breakdown`, which steps through the
+solver's route on the board with the engine's wording, opening on the key moves (eliminations,
+the single each opens up, bottlenecks and the hardest step) with a "Show every step" switch. The
+server only answers once the player has completed an attempt at the puzzle, so it's never a way
+to get one solved. Worked out per request (one human solve), so no table, migration or engine bump.
+
+**Your solve, as built (2026-12-14).** The breakdown now sets the player's own solve against the
+solver's. Every browser records a full log of each solve of an API puzzle in IndexedDB
+(`game/moveLog.ts`, `game/solveHistory.ts`, `useMoveLog`): digits, erases, notes and hint steps on
+the game clock, diffed from board to board so undo, auto notes and sync need no special cases.
+The completion carries the digits and hint times, and the server keeps them for players who are
+supporters at that moment (`attempt_placements`, V22). The breakdown's `POST` sends the browser's
+log (or uses the kept one) and the engine's `explain/SolveComparison` labels each digit: the single
+that placed it, or the hardest technique the solver needed to get there, within a 300 ms budget.
+Everyone gets one line on the result screen ("Longest time spent thinking: 2:10, before a digit that
+needed an X-Wing first"); supporters get a "Your solve" tab: time by technique, longest thinks,
+wrong digits, and a replay with their notes when the log is this browser's. Eliminations a
+digit needed are credited to the player and carried on to later digits, so their technique counts
+sit beside the solver's ("Techniques: the solver and you"): one per digit's single, one per
+elimination. "Tips for next time" takes the player's longest thinks (at least twice their median
+and 15 s, 3 at most) and shows the easiest move open just before each, explained on the board,
+with what to look out for and a link to its lesson. One log per puzzle
+(the latest solve), on both sides. No engine bump: generation and scoring are unchanged.
+
+| Where | Cap |
+|---|---|
+| Browser, per log | 3,000 events; past that, notes stop (digits carry on, `notesTruncated`); 4,000 hard stop |
+| Browser, finished logs | Latest 100 puzzles, none older than 365 days; pruned after each finish |
+| Browser, unfinished logs | Dropped after 30 days untouched |
+| Browser, quota error | Drop the older half of finished logs, retry once, else give up quietly |
+| Browser, persistence | `navigator.storage.persist()` only when a supporter opens their comparison |
+| Browser, sign-out / switch / delete | History cleared |
+| Server, per log | ≤ 400 placements, ≤ 300 hint steps; one that doesn't check out is dropped, never the solve |
+| Server, who | Supporters at completion only |
+| Server, per player | One per puzzle (the latest solve) |
+| Server, age | 365 days; 90 days for a player who's no longer a supporter. Pruned by the nightly `GeneratorJob` |
+
 ### Analytics
 Two layers:
 1. **Gameplay data in our own Postgres.** `attempts` already records times, active time,

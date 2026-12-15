@@ -31,6 +31,10 @@ public interface AttemptRepository extends JpaRepository<Attempt, Long> {
     @Query("SELECT a FROM Attempt a WHERE a.player = :player AND a.puzzle.id = :puzzleId AND a.completedAt IS NULL")
     Optional<Attempt> findOpen(@Param("player") Player player, @Param("puzzleId") long puzzleId);
 
+    /** Whether the player has solved the puzzle (finished an attempt at it, at any time). */
+    @Query("SELECT COUNT(a) > 0 FROM Attempt a WHERE a.player = :player AND a.puzzle.id = :puzzleId AND a.completedAt IS NOT NULL")
+    boolean existsCompleted(@Param("player") Player player, @Param("puzzleId") long puzzleId);
+
     /**
      * One of the player's attempts with its puzzle, row-locked for the rest of the transaction so
      * two requests completing it at once don't both record a time.

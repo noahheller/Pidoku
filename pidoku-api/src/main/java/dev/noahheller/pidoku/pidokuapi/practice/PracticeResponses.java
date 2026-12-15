@@ -99,7 +99,7 @@ public final class PracticeResponses {
     public record Step(String strategy, List<UnitRef> units, List<Integer> pattern, List<Integer> blockers,
                        Integer cell, Integer digit, List<CandidateRef> eliminations, String text) {
 
-        static Step from(Explanation explanation, int size) {
+        public static Step from(Explanation explanation, int size) {
             return new Step(
                     explanation.strategy().name(),
                     units(explanation),
@@ -115,7 +115,7 @@ public final class PracticeResponses {
                     explanation.text());
         }
 
-        static List<UnitRef> units(Explanation explanation) {
+        public static List<UnitRef> units(Explanation explanation) {
             return explanation.units().stream().map(u -> new UnitRef(u.type().name().toLowerCase(), u.index())).toList();
         }
     }
