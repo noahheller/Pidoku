@@ -50,7 +50,7 @@ export function Game(props: GameProps) {
 
 function PuzzleGame({ puzzle, replay = false, notice = null, timeToBeat = null, onExit }: GameProps) {
   const [state, dispatch] = useReducer(gameReducer, puzzle, (p) => newGame(p, loadProgress(p.id)));
-  const { values, notes, mistakes, elapsedMs, completed, autoNotesUsed, hintsUsed, hintPenaltyMs, rules } = state;
+  const { values, notes, mistakes, elapsedMs, completed, autoNotesUsed, hintsUsed, hintPenaltyMs, notesMode, rules } = state;
   // When the board (not just the clock) last changed here, to tell this browser's copy from a newer
   // one saved on another device. 0 for a board never touched in this browser.
   const boardChangedAt = useRef<number>(loadProgress(puzzle.id)?.savedAt ?? 0);
@@ -75,8 +75,8 @@ function PuzzleGame({ puzzle, replay = false, notice = null, timeToBeat = null, 
 
   useEffect(() => {
     // Nothing saved before Start, or the start screen would be skipped next time.
-    if (ready) saveProgress(puzzle.id, { values, notes, mistakes, elapsedMs, completed, autoNotesUsed, hintsUsed, hintPenaltyMs, savedAt: boardChangedAt.current });
-  }, [ready, puzzle.id, values, notes, mistakes, elapsedMs, completed, autoNotesUsed, hintsUsed, hintPenaltyMs]);
+    if (ready) saveProgress(puzzle.id, { values, notes, mistakes, elapsedMs, completed, autoNotesUsed, hintsUsed, hintPenaltyMs, notesMode, savedAt: boardChangedAt.current });
+  }, [ready, puzzle.id, values, notes, mistakes, elapsedMs, completed, autoNotesUsed, hintsUsed, hintPenaltyMs, notesMode]);
 
   // Records the game on the server, for puzzles that came from the API. The attempt starts when
   // the puzzle is opened unsolved, or for a daily when Start is pressed (the API hands back the
