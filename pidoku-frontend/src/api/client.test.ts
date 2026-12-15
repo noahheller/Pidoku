@@ -231,7 +231,7 @@ describe('fetchDailySummary', () => {
 });
 
 describe('fetchLeaderboard', () => {
-  const board: Leaderboard = { date: '2026-11-17', difficulty: 'hard', shareCode: 'ABC234', friendsOnly: false, cleanOnly: false, total: 0, entries: [], you: null, fastestClean: null, signInToRank: false };
+  const board: Leaderboard = { date: '2026-11-17', difficulty: 'hard', shareCode: 'ABC234', friendsOnly: false, cleanOnly: false, autoNotesShown: false, total: 0, entries: [], you: null, fastestClean: null, signInToRank: false };
 
   it("asks for a daily's leaderboard, signed in if possible", async () => {
     signIn('token-1');
@@ -263,6 +263,12 @@ describe('fetchLeaderboard', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/puzzles/daily/2026-11-17/leaderboard?difficulty=hard&clean=true');
   });
 
+  it('asks for solves with Auto notes too', async () => {
+    const fetchMock = respond(200, { ...board, autoNotesShown: true });
+    await fetchLeaderboard('2026-11-17', 'expert', { friendsOnly: false, cleanOnly: false, autoNotes: true });
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/puzzles/daily/2026-11-17/leaderboard?difficulty=expert&autoNotes=true');
+  });
+
   it('asks for friends only, which needs sign-in', async () => {
     signIn('token-1');
     const fetchMock = respond(200, { ...board, friendsOnly: true });
@@ -275,7 +281,7 @@ describe('fetchLeaderboard', () => {
 });
 
 describe('fetchPuzzleLeaderboard', () => {
-  const board: Leaderboard = { date: null, difficulty: 'fiendish', shareCode: 'K7QX2M', friendsOnly: false, cleanOnly: false, total: 0, entries: [], you: null, fastestClean: null, signInToRank: false };
+  const board: Leaderboard = { date: null, difficulty: 'fiendish', shareCode: 'K7QX2M', friendsOnly: false, cleanOnly: false, autoNotesShown: false, total: 0, entries: [], you: null, fastestClean: null, signInToRank: false };
 
   it("asks for any puzzle's leaderboard by share code", async () => {
     const fetchMock = respond(200, board);

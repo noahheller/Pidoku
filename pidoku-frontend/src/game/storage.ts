@@ -14,6 +14,7 @@ const NAME_PROMPT_DISMISSED_KEY = 'pidoku:name-prompt-dismissed';
 const GOOGLE_PROMPT_DISMISSED_KEY = 'pidoku:google-prompt-dismissed';
 const LEADERBOARD_SCOPE_KEY = 'pidoku:leaderboard-scope';
 const LEADERBOARD_RANKING_KEY = 'pidoku:leaderboard-ranking';
+const LEADERBOARD_AUTO_NOTES_KEY = 'pidoku:leaderboard-auto-notes';
 const STATS_SOURCE_KEY = 'pidoku:stats-source';
 const STATS_ASSISTED_KEY = 'pidoku:stats-assisted';
 const BREAKDOWN_ALL_STEPS_KEY = 'pidoku:breakdown-all-steps';
@@ -225,6 +226,15 @@ export function loadLeaderboardRanking(): LeaderboardRanking {
 
 export function saveLeaderboardRanking(ranking: LeaderboardRanking): void {
   write(LEADERBOARD_RANKING_KEY, ranking);
+}
+
+/** Whether the leaderboard last showed solves that used Auto notes; hidden until the player shows them. */
+export function loadLeaderboardShowAutoNotes(): boolean {
+  return read<boolean>(LEADERBOARD_AUTO_NOTES_KEY) === true;
+}
+
+export function saveLeaderboardShowAutoNotes(show: boolean): void {
+  write(LEADERBOARD_AUTO_NOTES_KEY, show);
 }
 
 /** Which puzzles the stats page last counted. */

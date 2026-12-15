@@ -191,15 +191,20 @@ public class LeaderboardService {
      * @param friendsOnly rank only the viewer and their friends (needs a viewer)
      * @param cleanOnly   rank only solves with no mistakes and no hints. Still each player's first solve: a
      *                    clean replay after a solve with mistakes doesn't count.
+     * @param autoNotes   also rank solves that used Auto notes. Without it they're left out, except
+     *                    the viewer's own: a marker, not a penalty, but hidden by default so the
+     *                    board first compares solves that kept their own notes.
      * @throws PuzzleNotFoundException if the slot has no daily, or its date hasn't begun anywhere
      */
     @Transactional(readOnly = true)
-    public Leaderboard forDaily(DailySlot slot, Optional<Player> viewer, boolean friendsOnly, boolean cleanOnly) {
+    public Leaderboard forDaily(DailySlot slot, Optional<Player> viewer, boolean friendsOnly, boolean cleanOnly,
+                                boolean autoNotes) {
         DailyPuzzle daily = dailyPuzzleService.inSlot(slot)
                 .orElseThrow(() -> new PuzzleNotFoundException(
                         "There's no " + slot.difficulty().id() + " daily puzzle for " + slot.date() + "."));
         Puzzle puzzle = daily.getPuzzle();
-        return rank(puzzle, slot.date(), DailyPuzzleService.opensAt(slot.date()), viewer, friendsOnly, cleanOnly);
+        return rank(puzzle, slot.date(), DailyPuzzleService.opensAt(slot.date()), viewer, friendsOnly, cleanOnly,
+                autoNotes);
     }
 
     /**
@@ -212,14 +217,15 @@ public class LeaderboardService {
      *                                 begun anywhere
      */
     @Transactional(readOnly = true)
-    public Leaderboard forPuzzle(String shareCode, Optional<Player> viewer, boolean friendsOnly, boolean cleanOnly) {
+    public Leaderboard forPuzzle(String shareCode, Optional<Player> viewer, boolean friendsOnly, boolean cleanOnly,
+                                 boolean autoNotes) {
         Puzzle puzzle = puzzleService.byShareCode(shareCode);
         Optional<LocalDate> dailyDate = puzzleService.dailyDate(puzzle);
         if (dailyDate.isPresent() && !dailyPuzzleService.hasBegunSomewhere(dailyDate.get())) {
             throw PuzzleNotFoundException.forShareCode(shareCode);
         }
         return rank(puzzle, dailyDate.orElse(null), dailyDate.map(DailyPuzzleService::opensAt).orElse(null),
-                viewer, friendsOnly, cleanOnly);
+                viewer, friendsOnly, cleanOnly, autoNotes);
     }
 
     /**
@@ -230,7 +236,7 @@ public class LeaderboardService {
      * @param opensAt   solves started before this don't rank; null to rank them all
      */
     private Leaderboard rank(Puzzle puzzle, LocalDate dailyDate, Instant opensAt, Optional<Player> viewer,
-                             boolean friendsOnly, boolean cleanOnly) {
+                             boolean friendsOnly, boolean cleanOnly, boolean autoNotes) {
         long viewerId = viewer.map(Player::getId).orElse(-1L);
         boolean viewerGoogle = viewer.map(Player::isGoogle).orElse(false);
         StatementSpec query = jdbc.sql("""
@@ -240,14 +246,14 @@ public class LeaderboardService {
                                    -- The game's time (it goes out as elapsedMs) and what's added to it.
                                    %s AS elapsed_ms, a.penalty_ms,
                                    %s AS ranked_ms,
-                                   a.mistakes, a.hints_used, a.late
+                                   a.mistakes, a.hints_used, a.auto_notes_used, a.late
                             FROM attempts a
                             WHERE a.puzzle_id = :puzzleId AND a.completed_at IS NOT NULL
                             ORDER BY a.player_id, a.completed_at, a.id
                         ),
                         ranked AS (
                             SELECT f.player_id, p.display_name, p.profile_visibility, f.elapsed_ms, f.penalty_ms,
-                                   f.mistakes, f.hints_used, f.late,
+                                   f.mistakes, f.hints_used, f.auto_notes_used, f.late,
                                    -- Matches Player.isSupporter.
                                    (p.supporter_since IS NOT NULL
                                     AND (p.supporter_until IS NULL OR p.supporter_until > now())) AS supporter,
@@ -265,7 +271,9 @@ public class LeaderboardService {
                               AND f.started_at >= :opensAt
                         """ : "") + (cleanOnly ? """
                               AND f.mistakes = 0 AND f.hints_used = 0
-                        """ : "") + (friendsOnly ? """
+                        """ : "") + (autoNotes ? "" : """
+                              AND (NOT f.auto_notes_used OR f.player_id = :viewerId)
+                        """) + (friendsOnly ? """
                               AND (f.player_id = :viewerId
                                    OR f.player_id IN (SELECT friend_id FROM friendships WHERE player_id = :viewerId))
                         """ : "") + """
@@ -295,13 +303,13 @@ public class LeaderboardService {
                 .map(row -> row.toEntry(viewerId, viewerGoogle)).orElse(null);
         int total = rows.isEmpty() ? 0 : (int) rows.getFirst().total();
         boolean signInToRank = viewer.map(player -> !player.isGoogle()).orElse(false);
-        return new Leaderboard(dailyDate, puzzle.getDifficulty(), puzzle.getShareCode(), friendsOnly, cleanOnly, total,
+        return new Leaderboard(dailyDate, puzzle.getDifficulty(), puzzle.getShareCode(), friendsOnly, cleanOnly, autoNotes, total,
                 entries, you, fastestClean, signInToRank);
     }
 
     /** One row of the ranking query; JdbcClient maps the snake_case columns onto it. */
     record Row(long playerId, String displayName, String profileVisibility, long elapsedMs, long penaltyMs,
-               int mistakes, int hintsUsed, boolean late, boolean supporter, boolean friend, boolean fastestClean, long rank,
+               int mistakes, int hintsUsed, boolean autoNotesUsed, boolean late, boolean supporter, boolean friend, boolean fastestClean, long rank,
                long position, long total) {
 
         Leaderboard.Entry toEntry(long viewerId, boolean viewerGoogle) {
@@ -311,7 +319,7 @@ public class LeaderboardService {
             // The id to send a friend request to, for viewers who may send one.
             Long requestId = viewerGoogle && !you ? playerId : null;
             return new Leaderboard.Entry((int) rank, displayName, profileId, elapsedMs, penaltyMs, mistakes, hintsUsed,
-                    late, you, fastestClean, supporter, requestId, friend);
+                    autoNotesUsed, late, you, fastestClean, supporter, requestId, friend);
         }
     }
 }

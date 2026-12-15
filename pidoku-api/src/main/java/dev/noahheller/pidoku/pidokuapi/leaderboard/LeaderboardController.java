@@ -32,7 +32,8 @@ public class LeaderboardController {
      * The fastest solves of one daily, e.g.
      * {@code GET /api/puzzles/daily/2026-11-17/leaderboard?difficulty=hard&friends=true&clean=true}.
      * By default it ranks the fastest times whatever the mistakes; {@code clean=true} ranks only
-     * solves with no mistakes. Sign-in is
+     * solves with no mistakes. Solves that used Auto notes are left out (except the viewer's own)
+     * unless {@code autoNotes=true}. Sign-in is
      * optional, except with {@code friends=true}: with a token the viewer's own entry is marked and
      * included even beyond the top. 404 if the slot has no daily or its date hasn't begun anywhere.
      *
@@ -43,9 +44,10 @@ public class LeaderboardController {
                                    @RequestParam Difficulty difficulty,
                                    @RequestParam(defaultValue = "false") boolean friends,
                                    @RequestParam(defaultValue = "false") boolean clean,
+                                   @RequestParam(defaultValue = "false") boolean autoNotes,
                                    @AuthenticationPrincipal Jwt token) {
         Optional<Player> viewer = viewer(token, friends);
-        return leaderboardService.forDaily(new DailySlot(date, difficulty), viewer, friends, clean);
+        return leaderboardService.forDaily(new DailySlot(date, difficulty), viewer, friends, clean, autoNotes);
     }
 
     /**
@@ -61,9 +63,10 @@ public class LeaderboardController {
     public Leaderboard puzzleLeaderboard(@PathVariable String shareCode,
                                          @RequestParam(defaultValue = "false") boolean friends,
                                          @RequestParam(defaultValue = "false") boolean clean,
+                                         @RequestParam(defaultValue = "false") boolean autoNotes,
                                          @AuthenticationPrincipal Jwt token) {
         Optional<Player> viewer = viewer(token, friends);
-        return leaderboardService.forPuzzle(shareCode, viewer, friends, clean);
+        return leaderboardService.forPuzzle(shareCode, viewer, friends, clean, autoNotes);
     }
 
     /** The signed-in player, if any. A friends-only board needs one. */
