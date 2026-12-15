@@ -27,6 +27,30 @@ public interface AttemptRepository extends JpaRepository<Attempt, Long> {
     void insertIfNoneOpen(@Param("playerId") long playerId, @Param("puzzleId") long puzzleId,
                           @Param("startedAt") Instant startedAt);
 
+    /**
+     * Starts the player's attempt at a party race's puzzle, timed from {@code startedAt}. An
+     * unfinished attempt they already had at the puzzle outside the party (it can't have been
+     * picked for them, but a share link could have reached them since) is taken over and started
+     * afresh; one already in this party is left as it is, so asking again changes nothing.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = """
+            INSERT INTO attempts (player_id, puzzle_id, started_at, party_id)
+            VALUES (:playerId, :puzzleId, :startedAt, :partyId)
+            ON CONFLICT (player_id, puzzle_id) WHERE completed_at IS NULL DO UPDATE
+                SET party_id = EXCLUDED.party_id, started_at = EXCLUDED.started_at, hints_used = 0,
+                    hint_penalty_ms = 0, last_hint = NULL, progress = NULL, progress_updated_at = NULL,
+                    auto_notes_used = false
+                WHERE attempts.party_id IS NULL
+            """, nativeQuery = true)
+    void insertForParty(@Param("playerId") long playerId, @Param("puzzleId") long puzzleId,
+                        @Param("startedAt") Instant startedAt, @Param("partyId") long partyId);
+
+    /** The player's attempt at a puzzle in a party race, if it's started. */
+    @Query("SELECT a FROM Attempt a WHERE a.player = :player AND a.puzzle.id = :puzzleId AND a.partyId = :partyId")
+    Optional<Attempt> findInParty(@Param("player") Player player, @Param("puzzleId") long puzzleId,
+                                  @Param("partyId") long partyId);
+
     /** The player's unfinished attempt at a puzzle, if there is one. */
     @Query("SELECT a FROM Attempt a WHERE a.player = :player AND a.puzzle.id = :puzzleId AND a.completedAt IS NULL")
     Optional<Attempt> findOpen(@Param("player") Player player, @Param("puzzleId") long puzzleId);

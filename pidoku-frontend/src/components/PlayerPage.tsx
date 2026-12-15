@@ -13,6 +13,7 @@ import { clearPlayerCaches } from '../game/storage';
 import { strategyName } from '../game/strategies';
 import { comboTitle } from '../practice/lessonText';
 import { reloadCosmetics } from './cosmetics';
+import { PlayerActions } from './PlayerActions';
 import { GoogleButton } from './GoogleButton';
 import { LessonBadge } from './LessonBadge';
 import { Switch } from './Leaderboard';
@@ -117,6 +118,12 @@ function Profile({ profile, onPlay }: { profile: PlayerProfile; onPlay: OnPlay }
           {profile.supporterSince && <SupporterPill since={profile.supporterSince} />}
         </div>
         <Subtitle profile={profile} />
+        {/* Only players signed in with Google see others' profiles, so they may send a request. */}
+        {!profile.you && profile.friendsSince === null && (
+          <div className="pt-1">
+            <PlayerActions player={{ displayName: profile.displayName, profileId: null, playerId: profile.id, friend: false }} />
+          </div>
+        )}
       </header>
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">

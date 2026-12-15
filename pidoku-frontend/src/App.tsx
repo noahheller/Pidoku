@@ -16,6 +16,8 @@ import { useDomainMove } from './components/useDomainMove';
 import { AddFriendPage, FriendsPage } from './components/FriendsPage';
 import { LookAndFeelPage } from './components/LookAndFeel';
 import { NotFoundPage } from './components/NotFoundPage';
+import { NewPartyPage } from './components/party/NewPartyPage';
+import { PartyPage } from './components/party/PartyPage';
 import { PuzzlePicker, type PlayOptions } from './components/PuzzlePicker';
 import { StatsPage } from './components/StatsPage';
 import { Failed, Loading } from './components/SubPage';
@@ -49,6 +51,7 @@ const firstVisit = !hasAccount();
  * - `/players/{playerId}`: a player's streaks, best times, recent dailies and puzzle history:
  *   their own, a friend's, or a public one. `/friends/{playerId}` is its older address.
  * - `/f/{friendCode}`: a friend's invite link.
+ * - `/party`: hosting a party (a race, or co-op), and `/r/{code}`: a party, from its lobby to its results.
  * - `/privacy`: what Pidoku keeps about players, and how to delete it.
  * - `/tutorial`: how to play, a short guided puzzle.
  * - `/practice`: practice mode, the techniques with a lesson each and the player's progress.
@@ -127,6 +130,8 @@ function App() {
         <Route path="/players/:id" element={<PlayerPage onPlay={play} />} />
         <Route path="/friends/:id" element={<PlayerPage onPlay={play} />} />
         <Route path="/f/:code" element={<AddFriendPage />} />
+        <Route path="/party" element={<NewPartyPage />} />
+        <Route path="/r/:code" element={<PartyPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/tutorial" element={<TutorialPage />} />
         <Route path="/practice" element={<PracticePage />} />

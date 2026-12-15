@@ -5,6 +5,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /** Reads and stores puzzles. */
@@ -41,6 +43,22 @@ public class PuzzleService {
                 .or(() -> puzzles.findLeastRecentlyStarted(PuzzleSource.POOL, difficulty, player.getId())
                         .map(puzzle -> new RandomPick(puzzle, true)))
                 .orElseGet(() -> new RandomPick(randomFromPool(difficulty), false));
+    }
+
+    /**
+     * A pool puzzle for a party's members, preferring one none of them has played (see
+     * {@link PuzzleRepository#findForParty}).
+     *
+     * @param memberIds  the party's members; not empty
+     * @param excludeIds puzzles already picked for the party
+     * @throws PuzzleUnavailableException if there's no puzzle of this difficulty to give them
+     */
+    @Transactional(readOnly = true)
+    public Puzzle forParty(Difficulty difficulty, Collection<Long> memberIds, Collection<Long> excludeIds) {
+        List<Long> exclude = excludeIds.isEmpty() ? List.of(-1L) : List.copyOf(excludeIds);
+        return puzzles.findForParty(difficulty, memberIds, exclude)
+                .orElseThrow(() -> new PuzzleUnavailableException(
+                        "There are no " + difficulty.id() + " puzzles available for this party right now."));
     }
 
     /**

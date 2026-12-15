@@ -40,8 +40,14 @@ public record Leaderboard(LocalDate date, Difficulty difficulty, String shareCod
      * @param you          this is the viewer's own solve
      * @param fastestClean the fastest solve with no mistakes and no hints on this board (ties all count)
      * @param supporter    the player supports Pidoku on Ko-fi, for a badge by their name. Never affects the rank.
+     * @param playerId     the player's id, for sending them a friend request; only for viewers signed
+     *                     in with Google (who may send one), and never on their own entry. Unlike
+     *                     {@code profileId} it's given for private profiles too: a request is
+     *                     something they can decline, and it opens nothing.
+     * @param friend       the player is one of the viewer's friends
      */
     public record Entry(int rank, String displayName, Long profileId, long elapsedMs, long penaltyMs, int mistakes,
-                        int hintsUsed, boolean late, boolean you, boolean fastestClean, boolean supporter) {
+                        int hintsUsed, boolean late, boolean you, boolean fastestClean, boolean supporter,
+                        Long playerId, boolean friend) {
     }
 }

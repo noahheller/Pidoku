@@ -125,3 +125,14 @@ export async function solveViaApi(request: APIRequestContext, player: Pick<Playe
   const attempt = await api<{ id: number }>(request, player, 'POST', '/api/attempts', { puzzleId: puzzle.id });
   await api(request, player, 'POST', `/api/attempts/${attempt.id}/complete`, { grid: puzzle.solution, mistakes: 0, activeMs: 95_000 });
 }
+
+/**
+ * Makes two players friends the way the app does: one sends the other a request, which they
+ * accept. Both must be `google` players (requests need a Google sign-in).
+ */
+export async function befriend(request: APIRequestContext, a: Pick<Player, 'token'>, b: Pick<Player, 'token'>): Promise<void> {
+  const { id: aId } = await api<{ id: number }>(request, a, 'GET', '/api/players/me');
+  const { id: bId } = await api<{ id: number }>(request, b, 'GET', '/api/players/me');
+  await api(request, a, 'POST', '/api/friends/requests', { playerId: bId });
+  await api(request, b, 'POST', `/api/friends/requests/${aId}/accept`);
+}

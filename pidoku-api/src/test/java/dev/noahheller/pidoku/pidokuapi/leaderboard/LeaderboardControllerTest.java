@@ -77,13 +77,6 @@ class LeaderboardControllerTest extends IntegrationTest {
         solve(uid, hard, seconds, 10, false);
     }
 
-    private void befriend(String a, String b) {
-        jdbc.update("""
-                INSERT INTO friendships (player_id, friend_id)
-                SELECT x.id, y.id FROM players x, players y
-                WHERE (x.firebase_uid, y.firebase_uid) IN ((?, ?), (?, ?))
-                """, a, b, b, a);
-    }
 
     private void ban(String uid) {
         jdbc.update("UPDATE players SET banned_at = now() WHERE firebase_uid = ?", uid);
@@ -110,11 +103,11 @@ class LeaderboardControllerTest extends IntegrationTest {
                   "date": "%s", "difficulty": "hard", "shareCode": "%s", "friendsOnly": false, "cleanOnly": false, "total": 3,
                   "entries": [
                     {"rank": 1, "displayName": "Alice", "profileId": null, "elapsedMs": 200000, "penaltyMs": 12000, "mistakes": 1, "hintsUsed": 0, "late": false, "you": false,
-                     "fastestClean": false, "supporter": false},
+                     "fastestClean": false, "supporter": false, "playerId": null, "friend": false},
                     {"rank": 2, "displayName": "Bob", "profileId": null, "elapsedMs": 300000, "penaltyMs": 12000, "mistakes": 1, "hintsUsed": 0, "late": false, "you": false,
-                     "fastestClean": false, "supporter": false},
+                     "fastestClean": false, "supporter": false, "playerId": null, "friend": false},
                     {"rank": 3, "displayName": null, "profileId": null, "elapsedMs": 400000, "penaltyMs": 12000, "mistakes": 1, "hintsUsed": 0, "late": false, "you": false,
-                     "fastestClean": false, "supporter": false}
+                     "fastestClean": false, "supporter": false, "playerId": null, "friend": false}
                   ],
                   "you": null,
                   "fastestClean": null,
@@ -510,6 +503,32 @@ class LeaderboardControllerTest extends IntegrationTest {
         assertThat(leaderboard("difficulty=hard")).hasStatusOk().bodyJson()
                 .extractingPath("$.entries[*].profileId")
                 .isEqualTo(java.util.Arrays.asList(null, idOf("pub"), null, null, null));
+    }
+
+    @Test
+    void googleViewersGetIdsToSendFriendRequestsTo() {
+        // Private profiles too, since a request opens nothing; never the viewer's own entry.
+        for (String uid : new String[]{"me", "friendly", "hidden"}) {
+            addPlayer(uid, uid);
+        }
+        jdbc.update("UPDATE players SET profile_visibility = 'private' WHERE firebase_uid = 'hidden'");
+        befriend("me", "friendly");
+        solve("me", 100);
+        solve("friendly", 200);
+        solve("hidden", 300);
+
+        assertThat(leaderboardAs("me", "difficulty=hard")).hasStatusOk().bodyJson()
+                .extractingPath("$.entries[*].playerId")
+                .isEqualTo(java.util.Arrays.asList(null, idOf("friendly"), idOf("hidden")));
+        assertThat(leaderboardAs("me", "difficulty=hard")).hasStatusOk().bodyJson()
+                .extractingPath("$.entries[*].friend")
+                .isEqualTo(List.of(false, true, false));
+
+        // Anonymous viewers can't send requests, so they get none.
+        addAnonymousPlayer("anon", "Anon");
+        assertThat(leaderboardAs("anon", "difficulty=hard")).hasStatusOk().bodyJson()
+                .extractingPath("$.entries[*].playerId")
+                .isEqualTo(java.util.Arrays.asList(null, null, null));
     }
 
     private Integer idOf(String uid) {

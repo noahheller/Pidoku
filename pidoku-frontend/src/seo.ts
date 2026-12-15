@@ -85,6 +85,8 @@ const PRIVATE_TITLES: [RegExp, string][] = [
   [/^\/me$/, 'You'],
   [/^\/friends$/, 'Friends'],
   [/^\/f\//, 'Add a friend'],
+  [/^\/party$/, 'Host a party'],
+  [/^\/r\//, 'Party'],
   [/^\/(players|friends)\//, 'Player'],
   [/^\/leaderboard\//, 'Leaderboards'],
   [/^\/practice\/combos\//, 'Combo lesson'],

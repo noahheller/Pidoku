@@ -78,8 +78,8 @@ own difficulty and the puzzle has to be generated on demand.
 
    Then ~~the player stats page~~ (done 2026-11-26), built after hints so assisted solves can be
    filtered from the start. Streak reminders are postponed until analytics show streaks breaking because people
-   forget. ~~Puzzle history on profiles~~ (done 2026-11-26, see "After v1"). Party races are an
-   idea, not scheduled (see "After v1").
+   forget. ~~Puzzle history on profiles~~ (done 2026-11-26, see "After v1"). ~~Party races~~, with
+   co-op parties and friend requests, built 2026-12 (see "After v1").
 
    Before milestone 7, engine work: the shared-candidate speedup (done 2026-11-26), then
    Pidoku-only techniques (the twin X-Wing), both in "Engine follow-ups", and the Trivial tune.
@@ -705,41 +705,46 @@ detailed about themselves.
 Left for later: a head-to-head tally on a friend's profile ("you've both solved 12: you were
 faster on 7"), which is one more aggregate query over the same rows.
 
-### Party races (idea, not scheduled)
-A host opens a party, friends join it, and everyone races through the same gauntlet of puzzles
-at the same moment. The most social thing Pidoku could do, and the first feature where players
-see each other live.
-- **Lobby.** The host creates a party and gets a code and link (`/r/{code}`, share-code alphabet).
-  Friends join until the host starts it or the lobby expires (say 30 minutes); a cap of about 8.
-  Anyone who opens the link can join, not just friends, like a challenge link.
-- **The gauntlet.** The host picks how many puzzles (3 to 5) and their difficulties, e.g. easy,
-  medium, hard. Puzzles come from the pool, never generated on request (Expert and Fiendish take
-  seconds), and preferably ones no one in the party has started, by the random endpoint's rule.
-  Every member gets the same puzzles in the same order.
-- **The race.** A countdown, then the first board shows for everyone at the server's start time
-  (the board stays hidden until then, as on a daily's start screen). Solving one opens the next.
-  Unlike other games the clock doesn't pause when a tab is hidden: it's wall-clock time from the
-  shared start, which is also simpler to check on the server. Mistakes and hints cost what they
-  do on the leaderboards (`Penalties`), added to each player's total.
-- **Live progress.** Each member sees the others' progress: which puzzle they're on and how much of
-  it is filled, not their digits. Polling every 2 to 3 seconds is the simplest fit for Cloud Run
-  (scales to zero, no sticky connections); server-sent events could replace it later.
-- **Results.** Finish order, total time with penalties, and each puzzle's split. Each solve is also
-  an ordinary attempt, so it shows in history and on the puzzle's leaderboard (a first solve like
-  any other).
-- **Schema sketch.** `parties` (id, code, host_id, status lobby/running/finished, starts_at,
-  settings JSONB, created_at), `party_members` (party_id, player_id, joined_at, finished_at),
-  `party_puzzles` (party_id, position, puzzle_id), and `attempts.party_id` (nullable) to tie a
-  race's attempts to it. Progress could live on the attempt's existing `progress` column.
-- **Hosting as a supporter perk.** Only Ko-fi supporters (`Player.isSupporter`) can create a party;
-  anyone can join one. It fits "never sell an advantage" (hosting doesn't change a ranking), and
-  races are the one feature with a running cost per use: a party's polling keeps a Cloud Run
-  instance busy for the whole race. The risk is that it limits how far races spread, since one
-  supporter per friend group is needed. A middle way if that shows: everyone may host a race or
-  two a week, supporters as many as they like.
-- **Open questions.** Whether a member who leaves mid-race can rejoin; what a race's attempts do to
-  streaks if a gauntlet includes today's daily (simplest: never use dailies); whether to keep a
-  party's results page after it ends, and for how long.
+### Friend requests (built 2026-12, branch `friends-and-parties`)
+Every friendship is now a request the other player accepts. Friendships made before stay.
+- **Google only.** Sending and accepting need a Google sign-in, so a friend can't vanish with a
+  cleared browser. Anonymous players see a sign-in card on `/friends`.
+- **Ways to send one.** By friend code, by `/f/{code}` link (both now send a request), from a
+  name on a leaderboard (the row expands to Profile and "Add as a friend"), from a profile, from
+  a party's results, and from "People you may know": friends of friends who signed in with
+  Google, aren't banned or private, with no request either way, most mutual friends first.
+- **Rules.** Two players asking each other become friends at once. A declined request stays
+  "sent" for its sender (no rejection notice) and can't be repeated for 7 days. 20 a day.
+- **Leaderboards** carry `playerId` (for Google viewers, never on their own row) and `friend`,
+  since `profileId` is null for private profiles and can't be the target of a request.
+- `V22__create_friend_requests.sql`; the old `POST /api/friends` (cached clients) sends a request
+  by code and answers 409 "Friend request sent" unless that made them friends.
+
+### Party races and co-op (built 2026-12, branch `friends-and-parties`)
+A host opens a party at `/party`, sends its link (`/r/{code}`), and everyone plays the same 1 to 3
+pool puzzles from the same moment, either racing or on shared boards.
+- **Hosting.** Needs Google; 3 parties a rolling week for everyone (`PartyService.FREE_PARTIES`,
+  mirrored in `pidoku-frontend/src/game/party.ts`), unlimited for supporters. A party counts when
+  it starts, so lobbies that never start are free. This replaced the earlier "supporters only"
+  idea, which would have needed one supporter per friend group. Anyone with the link can join.
+- **Lobby.** Up to 8, closes after 30 minutes unstarted; one open lobby per host. The host
+  leaving closes it. The host picks each puzzle's difficulty; puzzles come from the pool, never
+  dailies, preferring ones no member has played, never one a member has unfinished.
+- **Race.** A 5 s countdown, then the first board for everyone at `starts_at`. Each solve is an
+  ordinary attempt (`attempts.party_id`), so it ranks on the puzzle's leaderboard and shows in
+  history, but its time is the wall clock: the next puzzle's attempt starts when the one before
+  was solved, the client's paused time and restarts are ignored. Total = last solve − start +
+  penalties (`Penalties`, as on leaderboards). Leaving mid-race is a DNF, with no rejoining.
+- **Co-op.** Everyone fills the same boards. Each digit goes to the server, which checks it
+  against the solution: a right one fills the cell for everyone (first to place it gets the
+  credit), a wrong one is that player's mistake only. Team time = last board − start + each
+  member's mistake penalty. No attempts, so co-op is on no leaderboard, streak or history. No hints.
+- **Live.** Polling, with the server's `pollAfterMs` (3 s lobby, 2.5 s race, 1.5 s co-op), paused in
+  hidden tabs; a racer's poll is its progress report (`PUT /progress`). The party moves on as it's
+  read (lobby expiry, finishing when everyone's done or after 2 hours); there's no scheduler.
+- `V23__create_parties.sql`, `V24__create_coop_boards.sql`.
+- **Left for later.** Co-op hints (`HintService` needs an attempt), joining after the start,
+  carrying a race to another device, a rematch button, party history on profiles, SSE.
 
 ### Streak reminders
 Streaks are the reason to come back, but nothing reminds a player that today's is unsolved.
@@ -941,8 +946,8 @@ Principles, for every step below:
   small one-time purchase ($2–3), or one ad on the menu or result screen, never during play.
   Ads (very roughly $1–5 per 1,000 page views) only pay with thousands of regular players and
   bring a consent banner for EU and UK players and a privacy policy, so they're the last resort.
-- **Party races, if built: supporter perk.** Only supporters host a race; anyone joins (see
-  "Party races" under "After v1").
+- **Parties: unlimited hosting for supporters.** Everyone may host 3 a week; supporters as many as
+  they like; anyone joins (see "Party races and co-op" under "After v1").
 - **Review:** three months after the tip jar goes live, and again before milestone 7 ships.
 
 **Supporter badge, as built (2026-11-26).** A player asks for a single-use code on `/me/support` (`PI-`

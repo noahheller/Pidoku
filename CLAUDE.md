@@ -86,7 +86,7 @@ tests fail while any is missing.
 ### API (`dev.noahheller.pidoku.pidokuapi`)
 
 Packaged by feature (`puzzle`, `daily`, `attempt`, `player`, `friend`, `leaderboard`, `streak`,
-`profile`, `event`, `generation`, `practice`). One container image runs in three modes, chosen by Spring profile:
+`profile`, `event`, `generation`, `practice`, `party`). One container image runs in three modes, chosen by Spring profile:
 
 - **default**: tests, `bootRun`. Flyway migrates on startup and Hibernate runs `ddl-auto=validate`.
 - **`api`**: the Cloud Run service, enabled only through Spring AOT (`-Dspring.aot.enabled=true`;
@@ -105,7 +105,12 @@ pause-aware time at observed wall-clock time. `HintService` runs the engine's `n
 player's board and charges `Penalties`, which `pidoku-frontend/src/game/penalties.ts` mirrors for display.
 Practice drills are free up to `PracticeService.FREE_DRILLS` (3) started per rolling 24 hours, unlimited
 for supporters, counted on the server (`pidoku-frontend/src/game/practice.ts` mirrors the number).
-Lessons are free and graded in the browser. A new per-player table must be added to
+Lessons are free and graded in the browser. Friendships are made only by request (`FriendRequestService`),
+and sending or accepting one needs Google. Parties (`party/`, races and co-op) need Google to host, 3 per
+rolling week (`PartyService.FREE_PARTIES`, mirrored in `pidoku-frontend/src/game/party.ts`, checked by
+`party.test.ts`), unlimited for supporters. They're polled at the server's `pollAfterMs` and moved on
+lazily as they're read (`PartyService.settle`), with no scheduler. Race solves are ordinary attempts
+(`attempts.party_id`) timed by the wall clock; co-op makes no attempts. A new per-player table must be added to
 `PlayerService.mergeAnonymous` and `delete`, and to the `TRUNCATE` in `support/IntegrationTest`.
 Auth is Firebase ID tokens checked as a plain OAuth2 JWT resource server. The `e2e` profile instead
 accepts `Bearer e2e.<uid>` tokens.

@@ -50,6 +50,8 @@ class SecurityConfigTest extends IntegrationTest {
     void playerEndpointsNeedAToken() {
         assertThat(mvc.get().uri("/api/players/me")).hasStatus(HttpStatus.UNAUTHORIZED);
         assertThat(mvc.post().uri("/api/attempts")).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(mvc.get().uri("/api/parties/ABCDEFGH")).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(mvc.post().uri("/api/parties")).hasStatus(HttpStatus.UNAUTHORIZED);
         assertThat(mvc.get().uri("/api/players/me").with(player("alice"))).hasStatusOk();
     }
 

@@ -232,6 +232,7 @@ public class LeaderboardService {
     private Leaderboard rank(Puzzle puzzle, LocalDate dailyDate, Instant opensAt, Optional<Player> viewer,
                              boolean friendsOnly, boolean cleanOnly) {
         long viewerId = viewer.map(Player::getId).orElse(-1L);
+        boolean viewerGoogle = viewer.map(Player::isGoogle).orElse(false);
         StatementSpec query = jdbc.sql("""
                         WITH firsts AS (
                             SELECT DISTINCT ON (a.player_id)
@@ -283,15 +284,15 @@ public class LeaderboardService {
 
         List<Leaderboard.Entry> entries = rows.stream()
                 .filter(row -> row.position() <= TOP)
-                .map(row -> row.toEntry(viewerId))
+                .map(row -> row.toEntry(viewerId, viewerGoogle))
                 .toList();
         Leaderboard.Entry you = rows.stream()
                 .filter(row -> row.playerId() == viewerId)
                 .findFirst()
-                .map(row -> row.toEntry(viewerId))
+                .map(row -> row.toEntry(viewerId, viewerGoogle))
                 .orElse(null);
         Leaderboard.Entry fastestClean = rows.stream().filter(Row::fastestClean).findFirst()
-                .map(row -> row.toEntry(viewerId)).orElse(null);
+                .map(row -> row.toEntry(viewerId, viewerGoogle)).orElse(null);
         int total = rows.isEmpty() ? 0 : (int) rows.getFirst().total();
         boolean signInToRank = viewer.map(player -> !player.isGoogle()).orElse(false);
         return new Leaderboard(dailyDate, puzzle.getDifficulty(), puzzle.getShareCode(), friendsOnly, cleanOnly, total,
@@ -303,12 +304,14 @@ public class LeaderboardService {
                int mistakes, int hintsUsed, boolean late, boolean supporter, boolean friend, boolean fastestClean, long rank,
                long position, long total) {
 
-        Leaderboard.Entry toEntry(long viewerId) {
+        Leaderboard.Entry toEntry(long viewerId, boolean viewerGoogle) {
             boolean you = playerId == viewerId;
             // Only the ids of profiles the viewer may open, so private players' ids don't leak.
             Long profileId = ProfileVisibility.fromId(profileVisibility).visibleTo(you, friend) ? playerId : null;
+            // The id to send a friend request to, for viewers who may send one.
+            Long requestId = viewerGoogle && !you ? playerId : null;
             return new Leaderboard.Entry((int) rank, displayName, profileId, elapsedMs, penaltyMs, mistakes, hintsUsed,
-                    late, you, fastestClean, supporter);
+                    late, you, fastestClean, supporter, requestId, friend);
         }
     }
 }

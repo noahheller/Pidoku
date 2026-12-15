@@ -45,13 +45,6 @@ class PlayerDeletionTest extends IntegrationTest {
                 """, puzzle.getId(), uid);
     }
 
-    private void befriend(String a, String b) {
-        jdbc.update("""
-                INSERT INTO friendships (player_id, friend_id)
-                SELECT x.id, y.id FROM players x, players y
-                WHERE (x.firebase_uid, y.firebase_uid) IN ((?, ?), (?, ?))
-                """, a, b, b, a);
-    }
 
     private int count(String sql, Object... args) {
         return jdbc.queryForObject(sql, Integer.class, args);
@@ -73,6 +66,47 @@ class PlayerDeletionTest extends IntegrationTest {
         assertThat(count("SELECT count(*) FROM friendships")).isZero();
         assertThat(count("SELECT count(*) FROM attempts a JOIN players p ON p.id = a.player_id WHERE p.firebase_uid = 'bob'")).isOne();
         assertThat(count("SELECT count(*) FROM attempts")).isOne();
+    }
+
+    @Test
+    void takesThemOutOfPartiesAndClosesTheLobbiesTheyHost() {
+        addPlayer("alice");
+        addPlayer("bob");
+        jdbc.update("""
+                INSERT INTO parties (code, mode, host_id) SELECT 'LOBBY234', 'COOP', id FROM players WHERE firebase_uid = 'alice'
+                """);
+        jdbc.update("""
+                INSERT INTO party_members (party_id, player_id)
+                SELECT pa.id, p.id FROM parties pa, players p WHERE p.firebase_uid IN ('alice', 'bob')
+                """);
+        jdbc.update("INSERT INTO party_puzzles (party_id, position, difficulty, puzzle_id) SELECT id, 1, 'EASY', ? FROM parties", puzzle.getId());
+        jdbc.update("INSERT INTO coop_boards (party_id, position, board) SELECT id, 1, ? FROM parties", TestPuzzles.GIVENS);
+        jdbc.update("""
+                INSERT INTO coop_moves (party_id, position, player_id, cell, digit, correct)
+                SELECT pa.id, 1, p.id, 0, 1, true FROM parties pa, players p WHERE p.firebase_uid = 'alice'
+                """);
+
+        assertThat(delete("alice")).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(count("SELECT count(*) FROM party_members")).isOne();
+        assertThat(count("SELECT count(*) FROM coop_moves")).isZero();
+        assertThat(count("SELECT count(*) FROM parties WHERE host_id IS NULL AND status = 'CANCELLED'")).isOne();
+    }
+
+    @Test
+    void deletesTheirFriendRequestsBothWays() {
+        addPlayer("alice");
+        addPlayer("bob");
+        addPlayer("carol");
+        jdbc.update("""
+                INSERT INTO friend_requests (sender_id, recipient_id)
+                SELECT x.id, y.id FROM players x, players y
+                WHERE (x.firebase_uid, y.firebase_uid) IN (('alice', 'bob'), ('carol', 'alice'), ('bob', 'carol'))
+                """);
+
+        assertThat(delete("alice")).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(count("SELECT count(*) FROM friend_requests")).isOne();
     }
 
     @Test

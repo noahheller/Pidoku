@@ -231,3 +231,28 @@ describe('hints', () => {
     expect(play(daily, { type: 'restart' })).toMatchObject({ hintsUsed: 1, hintPenaltyMs: 10_000 });
   });
 });
+
+describe('a co-op board shared from the server', () => {
+  const withAnswer = (values: number[]) => values.map((v, i) => (i === firstEmpty ? answer : v));
+
+  it('puts others’ digits in, over a wrong one, and clears the cell’s notes', () => {
+    const noted = play(newGame(easy), { type: 'select', index: firstEmpty }, { type: 'input', digit: wrongDigit, asNote: true }, { type: 'input', digit: wrongDigit });
+    const s = play(noted, { type: 'shared', values: withAnswer(easy.givens) });
+    expect(s.values[firstEmpty]).toBe(answer);
+    expect(s.notes[firstEmpty]).toBe(0);
+    expect(s.mistakes).toBe(noted.mistakes);
+  });
+
+  it('can’t be undone, and keeps undo from taking a shared digit back', () => {
+    const noted = play(newGame(easy), { type: 'select', index: easy.givens.indexOf(0, firstEmpty + 1) }, { type: 'input', digit: 2, asNote: true });
+    const merged = play(noted, { type: 'shared', values: withAnswer(easy.givens) });
+    expect(merged.undoStack).toHaveLength(1);
+    expect(play(merged, { type: 'undo' }).values[firstEmpty]).toBe(answer);
+  });
+
+  it('leaves the state alone when nothing’s new, and completes a filled board', () => {
+    const start = newGame(easy);
+    expect(play(start, { type: 'shared', values: easy.givens })).toBe(start);
+    expect(play(start, { type: 'shared', values: easy.solution! }).completed).toBe(true);
+  });
+});

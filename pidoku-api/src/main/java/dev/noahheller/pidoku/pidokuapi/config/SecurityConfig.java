@@ -44,7 +44,7 @@ public class SecurityConfig {
                         // status instead of a 403 from the error page.
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/attempts/**", "/api/players/**", "/api/friends", "/api/friends/**", "/api/events",
-                                "/api/practice", "/api/practice/**").authenticated()
+                                "/api/practice", "/api/practice/**", "/api/parties", "/api/parties/**").authenticated()
                         .anyRequest().denyAll())
                 // A stateless JSON API with no cookies or sessions, so there's nothing for CSRF to steal.
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()))

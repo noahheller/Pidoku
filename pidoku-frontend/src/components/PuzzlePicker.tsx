@@ -1,7 +1,7 @@
-import { CircleAlert, Dumbbell, Flame, GraduationCap, Puzzle, RotateCw, Shuffle, Timer, Trophy, UserRound, Users } from 'lucide-react';
+import { CircleAlert, Dumbbell, Flame, GraduationCap, PartyPopper, Puzzle, RotateCw, Shuffle, Timer, Trophy, UserRound, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { DIFFICULTIES, errorMessage, fetchDailySummary, fetchRecent, fetchStreak, localDate, type DailyStats, type Difficulty } from '../api/client';
+import { DIFFICULTIES, errorMessage, fetchDailySummary, fetchIncomingRequestCount, fetchRecent, fetchStreak, localDate, type DailyStats, type Difficulty } from '../api/client';
 import { pickRandom } from '../api/random';
 import { useDaily } from '../api/useDaily';
 import { useLoad, type Load } from '../api/useLoad';
@@ -32,6 +32,18 @@ interface PuzzlePickerProps {
   onPlay: (puzzle: PuzzleDef, options?: PlayOptions) => void;
 }
 
+/** The Friends link, with a badge for requests waiting to be answered. */
+function FriendsLink() {
+  const { state } = useLoad('incoming-requests', fetchIncomingRequestCount);
+  const waiting = state.status === 'loaded' ? state.value : 0;
+  return (
+    <Link to="/friends" className="btn btn-plain btn-sm" aria-label={waiting > 0 ? `Friends, ${waiting} request${waiting === 1 ? '' : 's'} waiting` : undefined}>
+      <Users className="size-4" aria-hidden="true" /> Friends
+      {waiting > 0 && <span className="badge badge-primary badge-xs tabular-nums">{waiting}</span>}
+    </Link>
+  );
+}
+
 export function PuzzlePicker({ bundled, recent, onPlay }: PuzzlePickerProps) {
   const daily = useDaily();
   const summary = useDailySummary(daily.state.status === 'loaded' ? daily.state.value.date : null);
@@ -50,8 +62,9 @@ export function PuzzlePicker({ bundled, recent, onPlay }: PuzzlePickerProps) {
             <Link to="/practice" className="btn btn-plain btn-sm">
               <Dumbbell className="size-4" aria-hidden="true" /> Practice
             </Link>
-            <Link to="/friends" className="btn btn-plain btn-sm">
-              <Users className="size-4" aria-hidden="true" /> Friends
+            <FriendsLink />
+            <Link to="/party" className="btn btn-plain btn-sm">
+              <PartyPopper className="size-4" aria-hidden="true" /> Party
             </Link>
             <Link to="/me" className="btn btn-plain btn-sm">
               <UserRound className="size-4" aria-hidden="true" /> You

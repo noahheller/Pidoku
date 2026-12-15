@@ -46,6 +46,13 @@ public class Attempt {
     private Instant startedAt;
 
     /**
+     * The party race this attempt is part of (V23), or null. Its clock is the wall clock from the
+     * party's start: it never restarts, and the client's own timer isn't used.
+     */
+    @Column(name = "party_id", insertable = false, updatable = false)
+    private Long partyId;
+
+    /**
      * When the puzzle was solved: when the completion arrived, or for a late one, that minus the
      * delay the client reported. Null while the attempt is unfinished.
      */
