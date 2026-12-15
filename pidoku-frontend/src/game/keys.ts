@@ -1,8 +1,18 @@
 import type { GameAction } from './game';
 import { isPlayable, type Rules } from './rules';
 
-/** The game's keyboard shortcuts: arrows move, digits write (Shift for a note), N toggles notes. */
+/**
+ * The game's keyboard shortcuts: arrows move, digits write (Shift for a note), N toggles notes.
+ * A held key repeats only for moving and undo/redo: a held digit would otherwise toggle in and
+ * out of the cell, counting a mistake each time a wrong one went back in.
+ */
 export function actionForKey(event: KeyboardEvent, rules: Rules): GameAction | null {
+  const action = keyAction(event, rules);
+  if (event.repeat && action && action.type !== 'move' && action.type !== 'undo' && action.type !== 'redo') return null;
+  return action;
+}
+
+function keyAction(event: KeyboardEvent, rules: Rules): GameAction | null {
   const mod = event.ctrlKey || event.metaKey;
   if (mod && event.key.toLowerCase() === 'z') return { type: event.shiftKey ? 'redo' : 'undo' };
   if (mod && event.key.toLowerCase() === 'y') return { type: 'redo' };
