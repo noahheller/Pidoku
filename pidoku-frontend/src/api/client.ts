@@ -187,6 +187,10 @@ export interface Completion {
   lateByMs?: number;
   /** The player used Auto notes. */
   autoNotesUsed?: boolean;
+  /** The solve's digits, `[t, cell, digit]` (0 for an erase), on the game clock; kept for a supporter. */
+  placements?: [number, number, number][];
+  /** When hint steps were taken, on the game clock. */
+  hints?: number[];
 }
 
 export interface DailyPuzzles {
@@ -624,6 +628,108 @@ export async function completeLesson(strategy: string): Promise<void> {
 /** A combo lesson, for a supporter. An ApiError with status 403 for anyone else. */
 export async function fetchCombo(strategy: string, signal?: AbortSignal): Promise<ApiComboLesson> {
   return request<ApiComboLesson>(`/api/practice/combos/${encodeURIComponent(strategy)}`, { token: await requireToken(), signal }, BUSY);
+}
+
+/** A step of a puzzle's breakdown: the move, as a hint's last step shows it, and where it sits in the solve. */
+export interface BreakdownStep extends ExplainedMove {
+  /** Worth stopping at: an elimination, the single it opens up, a bottleneck or the hardest step. */
+  key: boolean;
+  /** Cells a single could fill at this point; 0 for an elimination. */
+  options: number;
+  /** The solver's candidates before the step (bit 1 << digit) when the step needs them; null when the digits alone show it. */
+  notes: number[] | null;
+}
+
+/** How a puzzle the player has solved breaks down: the route the engine's human solver takes. */
+export interface PuzzleBreakdown {
+  shareCode: string;
+  difficulty: string;
+  size: number;
+  givens: number[];
+  /** The hardest technique it needs, e.g. X_WING. */
+  hardestStrategy: string | null;
+  stepCount: number;
+  /** Steps taken when a single could fill a couple of cells at most. */
+  bottlenecks: number;
+  /** The techniques it needs and how often, cheapest first. */
+  techniques: { strategy: string; tier: string; count: number }[];
+  /** The index of the hardest step. */
+  hardestStep: number;
+  /** The player has a supporter badge, so `steps` is filled in. */
+  supporter: boolean;
+  /** Every step, in order; null without a supporter badge. */
+  steps: BreakdownStep[] | null;
+  /** The player's own solve set against the solver's, when there's a log of it; null otherwise. */
+  yours: YourSolveBreakdown | null;
+}
+
+/** A digit the player wrote (or erased), and what the board needed for it then. */
+export interface YourMove {
+  /** The game clock (ms) when it went in. */
+  t: number;
+  cell: number;
+  /** 0 for an erase. */
+  digit: number;
+  correct: boolean;
+  /** For a correct digit, the technique that placed it (or the hardest needed to get there); for a wrong one, the move the board needed. Null if unknown, and for an erase. */
+  strategy: string | null;
+  /** A single placed it straight away; otherwise `strategy` is what the solver needed first. */
+  direct: boolean;
+  /** Since the previous digit or erase. */
+  thinkMs: number;
+  /** For a correct digit new to the board, the single that filled its cell. */
+  placedBy: string | null;
+  /** The eliminations credited to this digit (one technique each): found on the way to it, carried on to later digits. */
+  found: string[];
+}
+
+/** What to look for where the player spent longest: the easiest move open just before a long think. */
+export interface BreakdownTip {
+  /** Index into `moves` of the digit the think came before. */
+  move: number;
+  /** The move fills the cell the player went on to fill. */
+  sameCell: boolean;
+  /** The move is easier than what the player's digit needed. */
+  easier: boolean;
+  /** The move, on the board as the player had it then (`notes` the candidates as they could have been, when it needs them). */
+  step: BreakdownStep;
+}
+
+/** The player's solve set against the solver's: their longest think for anyone, every move for a supporter. */
+export interface YourSolveBreakdown {
+  /** Where the log came from: this browser, or a supporter's account. */
+  source: 'device' | 'account';
+  /** The log doesn't cover every cell: part of the solve was on another device. */
+  partial: boolean;
+  /** Every digit was analysed in the time allowed. */
+  complete: boolean;
+  longestThink: { t: number; thinkMs: number; cell: number; strategy: string | null; direct: boolean } | null;
+  /** Null without a supporter badge. */
+  moves: YourMove[] | null;
+  /** When hint steps were taken; null without a supporter badge. */
+  hints: number[] | null;
+  /** Null without a supporter badge. */
+  tips: BreakdownTip[] | null;
+}
+
+/** What's sent of the player's own solve: as completions carry it. */
+export interface SolveLogBody {
+  placements: [number, number, number][];
+  hints: number[];
+}
+
+/**
+ * How a puzzle breaks down: a summary for anyone who solved it, with every step for a supporter.
+ * With `log` (this browser's record of the solve), `yours` sets it against the solver's; without
+ * one, a supporter's comes from their account. An ApiError with status 403 until the player has
+ * solved it.
+ */
+export async function fetchBreakdown(shareCode: string, signal?: AbortSignal, log?: SolveLogBody | null): Promise<PuzzleBreakdown> {
+  const path = `/api/puzzles/${encodeURIComponent(shareCode)}/breakdown`;
+  const token = await requireToken();
+  return log
+    ? request<PuzzleBreakdown>(path, { method: 'POST', body: log, token, signal }, BUSY)
+    : request<PuzzleBreakdown>(path, { token, signal }, BUSY);
 }
 
 /** Records a combo lesson as finished. */

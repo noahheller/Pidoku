@@ -6,6 +6,7 @@ import dev.noahheller.pidoku.pidokuapi.daily.DailyPuzzleRepository;
 import dev.noahheller.pidoku.pidokuapi.daily.DailyPuzzleService;
 import dev.noahheller.pidoku.pidokuapi.daily.DailySlot;
 import dev.noahheller.pidoku.pidokuapi.practice.DrillRefiller;
+import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleService;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleSource;
@@ -56,6 +57,9 @@ class GeneratorJobTest extends IntegrationTest {
 
     @Autowired
     DrillRefiller drillRefiller;
+
+    @Autowired
+    SolveLogService solveLogs;
 
     @Autowired
     PuzzleService puzzleService;
@@ -267,7 +271,7 @@ class GeneratorJobTest extends IntegrationTest {
 
     @Test
     void jobLeavesAFullPoolAndEveryUpcomingSlotFilled() {
-        new GeneratorJob(poolRefiller, dailyPuzzleScheduler, drillRefiller).run(null);
+        new GeneratorJob(poolRefiller, dailyPuzzleScheduler, drillRefiller, solveLogs).run(null);
 
         for (Difficulty difficulty : Difficulty.values()) {
             assertThat(puzzleService.countInPool(difficulty)).as(difficulty.id()).isEqualTo(POOL_SIZE);

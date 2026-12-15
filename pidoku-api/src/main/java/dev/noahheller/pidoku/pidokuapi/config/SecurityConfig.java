@@ -37,6 +37,8 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) {
         return http
                 .authorizeHttpRequests(requests -> requests
+                        // Before the public puzzle paths: a breakdown is only for a player who solved the puzzle.
+                        .requestMatchers("/api/puzzles/*/breakdown").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/puzzles/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/kofi/webhook").permitAll()
