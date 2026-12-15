@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dailies, enter, fill, makeSupporter, newPlayer, openDaily, solveViaApi } from './support.ts';
+import { api, dailies, enter, fill, makeSupporter, newPlayer, openDaily, solveViaApi } from './support.ts';
 
 test("after a solve, anyone sees what the puzzle needed and their longest think; the comparison is for supporters", async ({ browser, request }) => {
   const { easy } = await dailies(request);
@@ -116,19 +116,30 @@ test("a supporter compares their solve with the solver's, on this device and fro
 });
 
 test('a supporter who thought long before some digits gets tips from those positions', async ({ browser, request }) => {
-  const { hard } = await dailies(request);
+  const { easy } = await dailies(request);
+  // The solver's route, from another supporter who has solved it: digits placed in its order are
+  // each the easiest move on the board as they go in. Thinking long before three of them then gives
+  // three tips. (In any other order, two long thinks can have the same easiest move still open, and
+  // they'd be one tip; the dailies are random, so that would make the test flaky.)
+  const helper = await newPlayer(browser);
+  await makeSupporter(request, helper);
+  await solveViaApi(request, helper, easy);
+  const { steps } = await api<{ steps: { cell: number | null; digit: number | null; notes: number[] | null }[] }>(request, helper, 'GET', `/api/puzzles/${easy.shareCode}/breakdown`);
+  const route = steps.filter((s) => s.cell !== null && s.digit !== null && easy.givens[s.cell] === 0);
+  expect(new Set(route.map((s) => s.cell)).size, 'the route places every empty cell once').toBe(easy.givens.filter((v) => v === 0).length);
+  await helper.context.close();
+
   const player = await newPlayer(browser);
   await makeSupporter(request, player);
   const { page, context } = player;
   // A fake clock (it drives performance.now(), which the game times with), to think for a minute in no time.
   await page.clock.install();
 
-  await openDaily(page, 'Daily Hard');
-  const empties = hard.givens.flatMap((v, i) => (v === 0 ? [i] : []));
-  const long = new Set([empties[3], empties[12], empties[25]]);
-  for (const i of empties) {
-    if (long.has(i)) await page.clock.fastForward('01:00');
-    await enter(page, i, hard.solution[i]);
+  await openDaily(page, 'Daily Easy');
+  const long = new Set([3, 12, 25].map((i) => route[i].cell));
+  for (const { cell, digit } of route) {
+    if (long.has(cell)) await page.clock.fastForward('01:00');
+    await enter(page, cell!, digit!);
   }
   await expect(page.getByRole('heading', { name: 'Solved!' })).toBeVisible();
   await page.getByRole('link', { name: 'Compare with the solver' }).click();
