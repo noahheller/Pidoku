@@ -32,7 +32,8 @@ own difficulty and the puzzle has to be generated on demand.
   but not these exact numbers.
 
 ### Daily puzzle rules
-- Every day has three dailies: one easy, one medium and one hard.
+- Every day has five dailies: easy, medium, hard, expert and fiendish. (Three, easy to hard,
+  until 2026-12-15, when Expert and Fiendish were added so they get leaderboards too.)
 - "Today" is the **player's local date**. The frontend asks for the dailies of the date on
   the player's device, so a new day starts at each player's own midnight and everyone gets
   the same puzzles for the same calendar date (as Wordle does). A solve counts toward the
@@ -113,8 +114,8 @@ Decisions made while building it:
 - The API offers six difficulties: trivial, easy, medium, hard, expert and fiendish. They were
   renamed one step up (Relaxing → Easy, Easy → Medium, Medium → Hard, Hard → Expert) with the
   engine profiles unchanged; V7 relabels stored puzzles and dailies.
-- Each day has three dailies, one easy, one medium and one hard (`pidoku.daily.difficulties`
-  in `application.properties`). A daily is identified by its slot, (date, difficulty), and a
+- Each day has one daily per difficulty in `pidoku.daily.difficulties` (`application.properties`):
+  easy, medium and hard then, with expert and fiendish added on 2026-12-15. A daily is identified by its slot, (date, difficulty), and a
   foreign key on `(puzzle_id, difficulty)` makes the database refuse a puzzle of the wrong
   difficulty in a slot. If the job only managed some of today's slots, the endpoint serves
   the ones it filled.
@@ -161,9 +162,9 @@ Constraints and indexes:
 
 ### Generator job
 - Runs as the `generator` Spring profile of the API, with no web server.
-- Fills the daily slots (easy, medium and hard) for the next 31 days with newly generated
+- Fills the daily slots (one per daily difficulty) for the next 31 days with newly generated
   puzzles, first, since they're what players wait for. Once the 31 days are filled, a normal
-  night generates three.
+  night generates one per daily difficulty, five.
 - Then tops up the pool, generating in parallel: each difficulty gets enough new puzzles that
   the player who has started the most of its pool puzzles still has N (default 50) they haven't
   started. So the pool grows as people play; with no one playing it holds N. A run never adds
@@ -192,7 +193,7 @@ the public read endpoints (and `/actuator/health`). Milestone 3 added Firebase t
 | Endpoint | Purpose | Milestone |
 |---|---|---|
 | `GET /api/puzzles/random?difficulty=hard` | Takes a `pool` puzzle. Sign-in is optional; signed in, it skips puzzles the player has started, and once they've started them all sends a `repeat` | 1, 3, 4 (done) |
-| `GET /api/puzzles/daily/{date}` | A date's easy, medium and hard puzzles; the frontend sends the player's local date | 1 (done) |
+| `GET /api/puzzles/daily/{date}` | A date's daily puzzles, easy to fiendish; the frontend sends the player's local date | 1 (done) |
 | `GET /api/puzzles/{shareCode}` | A shared puzzle, with `dailyDate` if it's a daily | 1, 4 (done) |
 | `GET /api/players/me` | The signed-in player, created on first use; with their friend code (milestone 5) | 3, 5 (done) |
 | `POST /api/attempts` | Puzzle id in → the player's unfinished attempt at it, started now if there isn't one. Starts the server's clock. | 3 (done) |
