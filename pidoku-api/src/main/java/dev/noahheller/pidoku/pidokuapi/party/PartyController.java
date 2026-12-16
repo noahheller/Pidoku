@@ -1,6 +1,7 @@
 package dev.noahheller.pidoku.pidokuapi.party;
 
 import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.Allowance;
+import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.CoopBoard;
 import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.CoopPuzzle;
 import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.MoveResult;
 import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.PartyPuzzle;
@@ -52,8 +53,13 @@ public class PartyController {
     /**
      * @param mode         {@code race} or {@code coop}
      * @param difficulties the puzzles' difficulties, in order, e.g. {@code ["easy", "hard"]}
+     * @param sharedNotes  co-op: the team shares one set of notes; off when left out, and always in a race
      */
-    public record CreateRequest(PartyMode mode, List<Difficulty> difficulties) {
+    public record CreateRequest(PartyMode mode, List<Difficulty> difficulties, Boolean sharedNotes) {
+
+        boolean notesShared() {
+            return Boolean.TRUE.equals(sharedNotes);
+        }
     }
 
     /**
@@ -63,7 +69,7 @@ public class PartyController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PartyState create(@AuthenticationPrincipal Jwt token, @RequestBody CreateRequest request) {
-        return partyService.create(playerService.forToken(token), request.mode(), request.difficulties());
+        return partyService.create(playerService.forToken(token), request.mode(), request.difficulties(), request.notesShared());
     }
 
     /**
@@ -73,7 +79,8 @@ public class PartyController {
     @PutMapping("/{code}/settings")
     public PartyState settings(@AuthenticationPrincipal Jwt token, @PathVariable String code,
                                @RequestBody CreateRequest request) {
-        return partyService.settings(playerService.forToken(token), code, request.mode(), request.difficulties());
+        return partyService.settings(playerService.forToken(token), code, request.mode(), request.difficulties(),
+                request.notesShared());
     }
 
     /**
@@ -143,6 +150,28 @@ public class PartyController {
     @GetMapping("/{code}/boards/{position}")
     public CoopPuzzle coopPuzzle(@AuthenticationPrincipal Jwt token, @PathVariable String code, @PathVariable int position) {
         return coopService.puzzle(playerService.forToken(token), code, position);
+    }
+
+    /**
+     * A change to a cell's shared notes: the digits added and removed, each a bitmask (bit d for
+     * digit d), so two players editing the same cell at once both count.
+     */
+    public record NoteChange(int cell, int add, int remove) {
+    }
+
+    /** @param changes one per cell changed, at most one per cell */
+    public record NotesRequest(List<NoteChange> changes) {
+    }
+
+    /**
+     * Changes a co-op board's shared notes, for a party that shares them → the board with the notes
+     * as they are now. Notes in filled cells are left out. 409 when the party doesn't share notes;
+     * 400 for a cell or digit not on the board.
+     */
+    @PostMapping("/{code}/boards/{position}/notes")
+    public CoopBoard notes(@AuthenticationPrincipal Jwt token, @PathVariable String code, @PathVariable int position,
+                           @RequestBody NotesRequest request) {
+        return coopService.notes(playerService.forToken(token), code, position, request.changes());
     }
 
     /** @param cell row-major index; @param digit 1 to 9 */

@@ -1,10 +1,10 @@
 import { CircleX, Flag, Timer } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
-import { errorMessage, fetchCoopPuzzle, partyPuzzleDef, placeCoopDigit, type CoopPuzzle, type PartyState } from '../../api/client';
+import { errorMessage, fetchCoopPuzzle, partyPuzzleDef, placeCoopDigit, updateCoopNotes, type CoopBoard as SharedBoard, type CoopPuzzle, type PartyState } from '../../api/client';
 import type { PartyConnection } from '../../api/useParty';
 import { useLoad } from '../../api/useLoad';
 import { formatPenalty, formatTime } from '../../game/format';
-import { gameReducer, isLocked, newGame, toSaved, type GameAction, type GameState } from '../../game/game';
+import { gameReducer, isLocked, newGame, noteChanges, toSaved, type GameAction, type GameState } from '../../game/game';
 import { msSince } from '../../game/party';
 import { EMPTY, isPlayable } from '../../game/rules';
 import { loadProgress, saveProgress } from '../../game/storage';
@@ -20,7 +20,9 @@ import { useNow } from './useNow';
 /**
  * Co-op: everyone fills the same boards, one puzzle after another. Each digit goes to the server,
  * which checks it: a right one fills the cell for everybody (polls bring in the others'), a wrong
- * one stays red on this player's board only and counts as their mistake. Notes are each player's own.
+ * one stays red on this player's board only and counts as their mistake. Notes are each player's
+ * own, unless the host chose to share them: then every change to them goes to the server too, and
+ * the others' changes come in with the polls.
  */
 export function CoopGame({ party, connection, onLeave }: { party: PartyState; connection: PartyConnection; onLeave: () => void }) {
   const position = party.board?.position;
@@ -49,8 +51,13 @@ function placement(state: GameState, action: GameAction): { cell: number; digit:
 
 function CoopBoard({ party, coop, connection, onLeave }: { party: PartyState; coop: CoopPuzzle; connection: PartyConnection; onLeave: () => void }) {
   const { code } = party;
+  const sharing = party.sharedNotes === true && coop.board.notes !== null && coop.board.notes !== undefined;
   const [puzzle] = useState(() => partyPuzzleDef(code, coop.position, coop.puzzle));
-  const [state, dispatch] = useReducer(gameReducer, puzzle, (p) => gameReducer(newGame(p, loadProgress(p.id)), { type: 'shared', values: coop.board.values }));
+  const [state, dispatch] = useReducer(gameReducer, puzzle, (p) => {
+    const game = gameReducer(newGame(p, loadProgress(p.id)), { type: 'shared', values: coop.board.values });
+    // The team's notes, in place of any this browser kept.
+    return sharing ? gameReducer(game, { type: 'sharedNotes', from: game.notes, to: coop.board.notes! }) : game;
+  });
   const { rules, completed } = state;
   const stateRef = useRef(state);
   useLayoutEffect(() => {
@@ -67,17 +74,55 @@ function CoopBoard({ party, coop, connection, onLeave }: { party: PartyState; co
     if (shared) dispatch({ type: 'shared', values: shared });
   }, [shared]);
 
+  // Shared notes: the latest version of them this board has taken in. A newer version comes in as
+  // what changed since (see mergeSharedNotes), so a change of this player's still on its way isn't
+  // lost; an older one (a poll overtaken by a reply) is ignored.
+  const notesSeen = useRef({ notes: coop.board.notes ?? [], version: coop.board.notesVersion ?? 0 });
+  const takeNotes = useCallback(
+    (board: SharedBoard | null | undefined) => {
+      if (!sharing || !board?.notes || board.position !== coop.position || board.notesVersion <= notesSeen.current.version) return;
+      dispatch({ type: 'sharedNotes', from: notesSeen.current.notes, to: board.notes });
+      notesSeen.current = { notes: board.notes, version: board.notesVersion };
+    },
+    [sharing, coop.position],
+  );
+  useEffect(() => takeNotes(party.board), [party.board, takeNotes]);
+
   const [sendError, setSendError] = useState<string | null>(null);
   const { refresh, offsetMs } = connection;
+  // A change of this player's to the shared notes goes to the server. (A digit placed clears notes
+  // there as it does here, so only changes from note moves, Erase, Undo and Auto notes are sent.)
+  const shareNotes = useCallback(
+    (before: GameState, after: GameState) => {
+      const changes = noteChanges(before.notes, after.notes);
+      if (changes.length === 0) return;
+      updateCoopNotes(code, coop.position, changes)
+        .then((board) => {
+          setSendError(null);
+          takeNotes(board);
+        })
+        .catch((e: unknown) => {
+          // Not shared, so not kept: take it back off this board too.
+          setSendError(`${errorMessage(e)} Your note wasn't shared.`);
+          dispatch({ type: 'sharedNotes', from: after.notes, to: before.notes });
+        });
+    },
+    [code, coop.position, takeNotes],
+  );
   const play = useCallback(
     (action: GameAction) => {
-      const placed = placement(stateRef.current, action);
+      const before = stateRef.current;
+      const placed = placement(before, action);
       dispatch(action);
-      if (!placed) return;
+      if (!placed) {
+        if (sharing) shareNotes(before, gameReducer(before, action));
+        return;
+      }
       placeCoopDigit(code, coop.position, placed.cell, placed.digit)
         .then((result) => {
           setSendError(null);
           dispatch({ type: 'shared', values: result.board.values });
+          takeNotes(result.board);
           if (result.board.completedAt !== null) refresh();
         })
         .catch((e: unknown) => {
@@ -91,7 +136,7 @@ function CoopBoard({ party, coop, connection, onLeave }: { party: PartyState; co
           }
         });
     },
-    [code, coop.position, refresh],
+    [code, coop.position, refresh, sharing, takeNotes, shareNotes],
   );
   useGameKeys(rules, !completed, play);
   const onSelect = useCallback((index: number) => dispatch({ type: 'select', index }), []);
@@ -138,7 +183,10 @@ function CoopBoard({ party, coop, connection, onLeave }: { party: PartyState; co
           <NumberPad state={state} dispatch={play} />
           <Controls state={state} dispatch={play} restart={false} />
           <PartyProgress party={party} />
-          <p className="text-sm text-base-content/60">Right digits show up for everyone. Wrong ones stay on your board and add to the team's time. Your notes are yours alone.</p>
+          <p className="text-sm text-base-content/60">
+            Right digits show up for everyone. Wrong ones stay on your board and add to the team's time.{' '}
+            {sharing ? 'Notes are shared: everyone sees and edits the same ones.' : 'Your notes are yours alone.'}
+          </p>
           <button type="button" className="btn btn-ghost btn-sm w-fit text-base-content/70" onClick={leave}>
             <Flag className="size-4" aria-hidden="true" /> Leave
           </button>

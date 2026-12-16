@@ -18,7 +18,7 @@ import { PartySettingsFields, type PartySettings } from './PartySettingsFields';
 export function NewPartyPage() {
   const { state, reload } = useLoad('party-allowance', (signal) => fetchPartyAllowance(signal));
   const allowance = state.status === 'loaded' ? state.value : null;
-  const [settings, setSettings] = useState<PartySettings>({ mode: 'race', difficulties: ['easy'] });
+  const [settings, setSettings] = useState<PartySettings>({ mode: 'race', difficulties: ['easy'], sharedNotes: false });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -27,7 +27,7 @@ export function NewPartyPage() {
     event.preventDefault();
     setBusy(true);
     setProblem(null);
-    createParty(settings.mode, settings.difficulties)
+    createParty(settings.mode, settings.difficulties, settings.sharedNotes)
       .then((party) => navigate(`/r/${party.code}`))
       .catch((e: unknown) => {
         setProblem(errorMessage(e));

@@ -1,4 +1,4 @@
-import { Handshake, Plus, Swords, Trash2 } from 'lucide-react';
+import { Handshake, NotebookPen, Plus, Swords, Trash2 } from 'lucide-react';
 import { DIFFICULTIES, type Difficulty, type PartyMode } from '../../api/client';
 import { MAX_PARTY_PUZZLES } from '../../game/party';
 import { Card } from '../SubPage';
@@ -11,12 +11,17 @@ const MODES: { mode: PartyMode; icon: typeof Swords; title: string; text: string
 export interface PartySettings {
   mode: PartyMode;
   difficulties: Difficulty[];
+  /** Co-op: the team shares one set of notes. */
+  sharedNotes: boolean;
 }
 
-/** A party's mode and its one to three puzzles' difficulties: for hosting one, and for changing a lobby's. */
+/**
+ * A party's mode, its one to three puzzles' difficulties and, for co-op, whether notes are shared:
+ * for hosting one, and for changing a lobby's.
+ */
 export function PartySettingsFields({ value, onChange }: { value: PartySettings; onChange: (settings: PartySettings) => void }) {
   const { mode, difficulties } = value;
-  const setDifficulties = (ds: Difficulty[]) => onChange({ mode, difficulties: ds });
+  const setDifficulties = (ds: Difficulty[]) => onChange({ ...value, difficulties: ds });
   const setAt = (i: number, d: Difficulty) => setDifficulties(difficulties.map((x, j) => (j === i ? d : x)));
   return (
     <>
@@ -24,7 +29,7 @@ export function PartySettingsFields({ value, onChange }: { value: PartySettings;
         <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Mode">
           {MODES.map(({ mode: m, icon: Icon, title, text }) => (
             <label key={m} className={`flex cursor-pointer gap-3 rounded-box border p-3 ${mode === m ? 'border-primary bg-primary/10' : 'border-base-300'}`}>
-              <input type="radio" name="mode" className="radio radio-primary radio-sm mt-0.5" checked={mode === m} onChange={() => onChange({ mode: m, difficulties })} />
+              <input type="radio" name="mode" className="radio radio-primary radio-sm mt-0.5" checked={mode === m} onChange={() => onChange({ ...value, mode: m })} />
               <span className="grid gap-1">
                 <span className="flex items-center gap-1.5 font-semibold">
                   <Icon className="size-4" aria-hidden="true" /> {title}
@@ -34,6 +39,17 @@ export function PartySettingsFields({ value, onChange }: { value: PartySettings;
             </label>
           ))}
         </div>
+        {mode === 'coop' && (
+          <label className="flex cursor-pointer items-start gap-3">
+            <input type="checkbox" className="toggle toggle-primary toggle-sm mt-0.5" checked={value.sharedNotes} onChange={(e) => onChange({ ...value, sharedNotes: e.target.checked })} />
+            <span className="grid gap-0.5">
+              <span className="flex items-center gap-1.5 font-semibold">
+                <NotebookPen className="size-4" aria-hidden="true" /> Share notes
+              </span>
+              <span className="text-sm text-base-content/70">Everyone sees and edits the same notes. Off, each player keeps their own.</span>
+            </span>
+          </label>
+        )}
       </Card>
       <Card title="Puzzles">
         <ol className="grid gap-2">

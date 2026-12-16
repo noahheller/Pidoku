@@ -151,7 +151,7 @@ function Lobby({ party, connection, onLeave }: { party: PartyState; connection: 
         className="grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
-          act(() => updatePartySettings(party.code, editing.mode, editing.difficulties), () => setEditing(null));
+          act(() => updatePartySettings(party.code, editing.mode, editing.difficulties, editing.sharedNotes), () => setEditing(null));
         }}
       >
         <PartySettingsFields value={editing} onChange={setEditing} />
@@ -184,6 +184,7 @@ function Lobby({ party, connection, onLeave }: { party: PartyState; connection: 
           <div className="flex flex-wrap items-center gap-2">
             <p className="flex-1 text-sm text-base-content/70">
               {party.difficulties.length === 1 ? 'One puzzle' : `${party.difficulties.length} puzzles`}: {puzzleList(party)}
+              {party.mode === 'coop' && (party.sharedNotes ? ' · Notes shared' : ' · Notes your own')}
             </p>
             {party.host && (
               <button
@@ -192,7 +193,7 @@ function Lobby({ party, connection, onLeave }: { party: PartyState; connection: 
                 disabled={busy}
                 onClick={() => {
                   setProblem(null);
-                  setEditing({ mode: party.mode, difficulties: party.difficulties });
+                  setEditing({ mode: party.mode, difficulties: party.difficulties, sharedNotes: party.sharedNotes ?? false });
                 }}
               >
                 <Pencil className="size-4" aria-hidden="true" /> Change

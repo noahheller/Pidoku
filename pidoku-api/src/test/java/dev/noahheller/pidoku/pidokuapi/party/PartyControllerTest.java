@@ -510,6 +510,94 @@ class PartyControllerTest extends IntegrationTest {
             }
         }
 
+        private MvcTestResult notes(RequestPostProcessor as, String code, int position, String changes) {
+            return mvc.post().uri("/api/parties/{code}/boards/{position}/notes", code, position).with(as)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"changes\": [%s]}".formatted(changes)).exchange();
+        }
+
+        private static String change(int cell, int add, int remove) {
+            return "{\"cell\": %d, \"add\": %d, \"remove\": %d}".formatted(cell, add, remove);
+        }
+
+        /** A started co-op party of host and bob that shares its notes. */
+        private String sharing() {
+            MvcTestResult created = mvc.post().uri("/api/parties").with(google("host")).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"mode\": \"coop\", \"difficulties\": [\"easy\"], \"sharedNotes\": true}").exchange();
+            assertThat(created).hasStatus(HttpStatus.CREATED).bodyJson().extractingPath("$.sharedNotes").isEqualTo(true);
+            String code = read(created, "$.code");
+            assertThat(join(player("bob"), code)).hasStatusOk();
+            assertThat(start(google("host"), code)).hasStatusOk();
+            begin(code);
+            return code;
+        }
+
+        @Test
+        void sharedNotesAreTheTeamsAndChangesFromEachPlayerAllCount() {
+            String code = sharing();
+            int cell = firstEmpty();
+            MvcTestResult fresh = state(player("bob"), code);
+            assertThat(fresh).bodyJson().extractingPath("$.board.notes").asArray().hasSize(GIVENS.length).containsOnly(0);
+            assertThat(fresh).bodyJson().extractingPath("$.board.notesVersion").isEqualTo(0);
+
+            // Bob pencils in 2 and 4; the host adds 6 and takes out 2: both count.
+            MvcTestResult bobs = notes(player("bob"), code, 1, change(cell, (1 << 2) | (1 << 4), 0));
+            assertThat(bobs).hasStatusOk().bodyJson().extractingPath("$.notes[" + cell + "]").isEqualTo((1 << 2) | (1 << 4));
+            assertThat(bobs).bodyJson().extractingPath("$.notesVersion").isEqualTo(1);
+            assertThat(notes(google("host"), code, 1, change(cell, 1 << 6, 1 << 2))).hasStatusOk();
+            assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.board.notes[" + cell + "]").isEqualTo((1 << 4) | (1 << 6));
+            assertThat(board(player("bob"), code, 1)).bodyJson().extractingPath("$.board.notesVersion").isEqualTo(2);
+
+            // Filling the cell clears its notes, and a note there afterwards is left out.
+            MvcTestResult filled = move(google("host"), code, 1, cell, SOLUTION[cell]);
+            assertThat(filled).hasStatusOk().bodyJson().extractingPath("$.board.notes[" + cell + "]").isEqualTo(0);
+            assertThat(notes(player("bob"), code, 1, change(cell, 1 << 3, 0))).hasStatusOk()
+                    .bodyJson().extractingPath("$.notes[" + cell + "]").isEqualTo(0);
+        }
+
+        @Test
+        void aDigitFillingItsLastPlaceInARowClearsItFromTheRowsNotes() {
+            String code = sharing();
+            // An empty cell whose digit appears once per row (not 1 or 5), and another empty cell in its row.
+            int cell = -1;
+            int other = -1;
+            for (int i = 0; i < GIVENS.length && other < 0; i++) {
+                if (GIVENS[i] != 0 || SOLUTION[i] == 1 || SOLUTION[i] == 5) {
+                    continue;
+                }
+                for (int j = i / 9 * 9; j < i / 9 * 9 + 9; j++) {
+                    if (j != i && GIVENS[j] == 0) {
+                        cell = i;
+                        other = j;
+                        break;
+                    }
+                }
+            }
+            int digit = SOLUTION[cell];
+            assertThat(notes(player("bob"), code, 1, change(other, (1 << digit) | (1 << 1), 0))).hasStatusOk();
+            assertThat(move(player("bob"), code, 1, cell, digit)).hasStatusOk();
+            assertThat(state(google("host"), code)).bodyJson().extractingPath("$.board.notes[" + other + "]").isEqualTo(1 << 1);
+        }
+
+        @Test
+        void notesStayEachPlayersOwnUnlessTheHostSharesThem() {
+            String code = started("coop", "easy");
+            assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.sharedNotes").isEqualTo(false);
+            assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.board.notes").isNull();
+            assertThat(notes(player("bob"), code, 1, change(firstEmpty(), 1 << 2, 0))).hasStatus(HttpStatus.CONFLICT);
+        }
+
+        @Test
+        void onlyCellsAndDigitsOnTheBoardAndOnlyForMembers() {
+            String code = sharing();
+            int cell = firstEmpty();
+            // 7 and 8 aren't in the first nine digits of pi.
+            assertThat(notes(player("bob"), code, 1, change(cell, 1 << 7, 0))).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(notes(player("bob"), code, 1, change(GIVENS.length, 1 << 2, 0))).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(notes(player("bob"), code, 1, change(cell, 1 << 2, 0) + ", " + change(cell, 1 << 3, 0)))
+                    .hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(notes(player("carol"), code, 1, change(cell, 1 << 2, 0))).hasStatus(HttpStatus.FORBIDDEN);
+        }
+
         @Test
         void aCorrectDigitFillsTheCellForEveryone() {
             String code = started("coop", "easy");
@@ -619,6 +707,18 @@ class PartyControllerTest extends IntegrationTest {
             assertThat(jdbc.queryForList("SELECT puzzle_id FROM party_puzzles ORDER BY position", Long.class).getFirst())
                     .isEqualTo(hard.getId());
             assertThat(count("SELECT count(*) FROM coop_boards")).isEqualTo(2);
+        }
+
+        @Test
+        void theHostChoosesWhetherCoopNotesAreSharedButNeverInARace() {
+            String code = party("host", "coop", "easy");
+            assertThat(state(google("host"), code)).bodyJson().extractingPath("$.sharedNotes").isEqualTo(false);
+            MvcTestResult shared = mvc.put().uri("/api/parties/{code}/settings", code).with(google("host")).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"mode\": \"coop\", \"difficulties\": [\"easy\"], \"sharedNotes\": true}").exchange();
+            assertThat(shared).hasStatusOk().bodyJson().extractingPath("$.sharedNotes").isEqualTo(true);
+            MvcTestResult race = mvc.put().uri("/api/parties/{code}/settings", code).with(google("host")).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"mode\": \"race\", \"difficulties\": [\"easy\"], \"sharedNotes\": true}").exchange();
+            assertThat(race).hasStatusOk().bodyJson().extractingPath("$.sharedNotes").isEqualTo(false);
         }
 
         @Test
