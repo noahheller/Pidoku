@@ -85,12 +85,12 @@ public class HistoryService {
                                    %s AS elapsed_ms, a.penalty_ms, a.mistakes,
                                    a.hints_used, a.auto_notes_used, a.late
                             FROM attempts a
-                            WHERE a.player_id = :playerId AND a.completed_at IS NOT NULL
+                            WHERE a.player_id = :playerId AND a.completed_at IS NOT NULL AND %s
                             ORDER BY a.puzzle_id, a.completed_at, a.id
                         )
                         SELECT * FROM firsts f
                         WHERE true
-                        """.formatted(AttemptSql.GAME_MS) + (inCommon ? """
+                        """.formatted(AttemptSql.GAME_MS, AttemptSql.NOT_IN_RUNNING_RACE) + (inCommon ? """
                           AND EXISTS (SELECT 1 FROM attempts o
                                       WHERE o.puzzle_id = f.puzzle_id AND o.player_id IN (:company)
                                         AND o.completed_at IS NOT NULL)

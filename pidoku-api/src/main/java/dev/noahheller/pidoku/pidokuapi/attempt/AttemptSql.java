@@ -16,6 +16,14 @@ public final class AttemptSql {
     /** What the leaderboards rank by: {@link #GAME_MS} plus {@code penalty_ms} (see {@link Penalties}). */
     public static final String RANKED_MS = GAME_MS + " + a.penalty_ms";
 
+    /**
+     * True unless the attempt belongs to a party race that isn't over: those puzzles are played only
+     * on the race's page, and their share codes are kept back till it ends (RaceService), so lists
+     * that link to a puzzle leave them out until then.
+     */
+    public static final String NOT_IN_RUNNING_RACE = """
+            (a.party_id IS NULL OR EXISTS (SELECT 1 FROM parties p WHERE p.id = a.party_id AND p.status = 'FINISHED'))""";
+
     private AttemptSql() {
     }
 }

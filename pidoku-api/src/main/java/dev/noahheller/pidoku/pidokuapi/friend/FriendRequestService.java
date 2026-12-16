@@ -166,14 +166,24 @@ public class FriendRequestService {
         if (exists(me, them) && !declinedBefore(me, them, now.minus(DECLINE_COOLDOWN))) {
             return new SentRequest(Status.SENT, friend);
         }
-        int sentToday = jdbc.sql("SELECT count(*) FROM friend_requests WHERE sender_id = :me AND created_at > :since")
+        // Counted from the send log (V29), not the requests: cancelling one deletes it, and mustn't
+        // give the send back. The player is locked above, so two sends can't both slip under.
+        OffsetDateTime since = at(now.minus(Duration.ofDays(1)));
+        jdbc.sql("DELETE FROM friend_request_sends WHERE sender_id = :me AND sent_at <= :since")
                 .param("me", me)
-                .param("since", at(now.minus(Duration.ofDays(1))))
+                .param("since", since)
+                .update();
+        int sentToday = jdbc.sql("SELECT count(*) FROM friend_request_sends WHERE sender_id = :me")
+                .param("me", me)
                 .query(Integer.class)
                 .single();
         if (sentToday >= DAILY_SENDS) {
             throw new TooManyRequestsException();
         }
+        jdbc.sql("INSERT INTO friend_request_sends (sender_id, sent_at) VALUES (:me, :now)")
+                .param("me", me)
+                .param("now", at(now))
+                .update();
         jdbc.sql("""
                         INSERT INTO friend_requests (sender_id, recipient_id, created_at)
                         VALUES (:me, :them, :now)

@@ -238,6 +238,27 @@ class SolveLogTest extends IntegrationTest {
     }
 
     @Test
+    void aWrongDigitFixedOnAnotherDeviceDoesntSinkTheLog() {
+        // A wrong digit here, put right on another device (its sync is the resumed marker), and the
+        // rest of the solve here: the cell's last logged digit is wrong, but the log stands.
+        long cell = ROUTE.getFirst().get(1);
+        long wrong = SOLUTION[(int) cell] == 9 ? 6 : 9;
+        List<List<Long>> log = new ArrayList<>();
+        log.add(List.of(1_000L, cell, wrong));
+        log.add(List.of(2_000L, -1L, 0L));
+        ROUTE.stream().skip(1).map(p -> List.of(p.get(0) + 2_000, p.get(1), p.get(2))).forEach(log::add);
+        assertThat(SolveLog.parse(log, null, puzzle)).isPresent();
+
+        // Without the marker the wrong digit was the last word, and the log is dropped.
+        log.remove(1);
+        assertThat(SolveLog.parse(log, null, puzzle)).isEmpty();
+        // As is a wrong digit written after it.
+        log.add(1, List.of(2_000L, -1L, 0L));
+        log.add(List.of(log.getLast().get(0) + 1, cell, wrong));
+        assertThat(SolveLog.parse(log, null, puzzle)).isEmpty();
+    }
+
+    @Test
     void aReplayReplacesTheLog() {
         start("alice");
         makeSupporter("alice");

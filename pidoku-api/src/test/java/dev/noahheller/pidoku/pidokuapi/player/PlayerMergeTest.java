@@ -238,6 +238,42 @@ class PlayerMergeTest extends IntegrationTest {
     }
 
     @Test
+    void whereBothRacedInOnePartyOnlyTheGooglePlayersRaceStaysInIt() {
+        long google = addPlayer("google-uid", "Noah");
+        long anon = addPlayer("anon-uid", null);
+        // Both raced in SHARED23 and solved its puzzle; only the anonymous player raced in ALONE234.
+        jdbc.update("""
+                INSERT INTO parties (code, mode, host_id, status, started_at, starts_at)
+                VALUES ('SHARED23', 'RACE', ?, 'RUNNING', now(), now()), ('ALONE234', 'RACE', ?, 'RUNNING', now(), now())
+                """, google, anon);
+        jdbc.update("""
+                INSERT INTO party_members (party_id, player_id)
+                SELECT pa.id, p.id FROM parties pa, players p
+                WHERE (pa.code, p.firebase_uid) IN (('SHARED23', 'google-uid'), ('SHARED23', 'anon-uid'), ('ALONE234', 'anon-uid'))
+                """);
+        solve("google-uid", 60);
+        solve("anon-uid", 50);
+        jdbc.update("UPDATE attempts SET party_id = (SELECT id FROM parties WHERE code = 'SHARED23')");
+        start("anon-uid");
+        jdbc.update("UPDATE attempts SET party_id = (SELECT id FROM parties WHERE code = 'ALONE234') WHERE completed_at IS NULL");
+
+        assertThat(merge(googlePlayer("google-uid", "Noah"), "anonymous.anon-uid")).hasStatus(HttpStatus.NO_CONTENT);
+
+        // The Google player's solve is the party's; the anonymous one's stays a solve, out of it.
+        assertThat(count("""
+                SELECT count(*) FROM attempts a JOIN parties p ON p.id = a.party_id
+                WHERE p.code = 'SHARED23' AND a.player_id = ? AND a.elapsed_ms = 60000
+                """, google)).isOne();
+        assertThat(count("SELECT count(*) FROM attempts WHERE party_id IS NULL AND elapsed_ms = 50000 AND player_id = ?", google)).isOne();
+        // A party only the anonymous player was in moves over whole.
+        assertThat(count("""
+                SELECT count(*) FROM attempts a JOIN parties p ON p.id = a.party_id
+                WHERE p.code = 'ALONE234' AND a.player_id = ? AND a.completed_at IS NULL
+                """, google)).isOne();
+        assertThat(count("SELECT count(*) FROM players WHERE id = ?", anon)).isZero();
+    }
+
+    @Test
     void movesFriendRequestsWithoutOnesBetweenTheTwoOrToFriends() {
         long google = addPlayer("google-uid", "Noah");
         addPlayer("anon-uid", null);

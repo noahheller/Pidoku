@@ -433,7 +433,8 @@ public class PartyService {
             case LOBBY -> 3000L;
             case RUNNING -> party.mode() == PartyMode.COOP ? 1500L : 2500L;
             // Its results page watches for a rematch for a while, so the others can follow the host.
-            case FINISHED -> party.rematchId() == null && party.finishedAt().plus(REMATCH_WINDOW).isAfter(now)
+            // Also after one closed unstarted: the host may open another.
+            case FINISHED -> rematchCode == null && party.finishedAt().plus(REMATCH_WINDOW).isAfter(now)
                     ? REMATCH_POLL_MS : null;
             case CANCELLED -> null;
         };
