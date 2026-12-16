@@ -3,8 +3,11 @@ import { api, enter, fill, newPlayer, type ApiPuzzle, type Player } from './supp
 
 const name = (p: Pick<Player, 'uid'>, first: string) => `${first} ${p.uid.slice(-6)}`;
 
-/** The host opens a lobby for one easy puzzle and the guest joins it by its link. Returns its code. */
-async function openParty(host: Player, guest: Player, mode: 'Race' | 'Co-op'): Promise<string> {
+/**
+ * The host opens a lobby for one easy puzzle and the guest joins it, by its link or by typing its
+ * code under Party, and the host starts it. Returns its code.
+ */
+async function openParty(host: Player, guest: Player, mode: 'Race' | 'Co-op', joinBy: 'link' | 'code' = 'link'): Promise<string> {
   await host.page.goto('/');
   await host.page.getByRole('link', { name: 'Party' }).click();
   await expect(host.page.getByRole('heading', { name: 'Host a party' })).toBeVisible();
@@ -15,8 +18,17 @@ async function openParty(host: Player, guest: Player, mode: 'Race' | 'Co-op'): P
   const url = (await host.page.getByLabel('Party link').textContent())!.trim();
   const code = url.split('/').at(-1)!;
 
-  await guest.page.goto(`/r/${code}`);
-  await guest.page.getByRole('button', { name: 'Join the party' }).click();
+  if (joinBy === 'link') {
+    await guest.page.goto(`/r/${code}`);
+    await guest.page.getByRole('button', { name: 'Join the party' }).click();
+  } else {
+    // The code as someone might type it from hearing it read out.
+    await expect(host.page.getByLabel('Party code')).toHaveText(code);
+    await guest.page.goto('/party');
+    await guest.page.getByRole('textbox', { name: /Got a code/ }).fill(`${code.slice(0, 4).toLowerCase()} ${code.slice(4)}`);
+    await guest.page.getByRole('button', { name: 'Join', exact: true }).click();
+    await expect(guest.page).toHaveURL(new RegExp(`/r/${code}$`));
+  }
   await expect(guest.page.getByText('Waiting for the host to start')).toBeVisible();
 
   // The host sees them arrive, and starts.
@@ -62,6 +74,13 @@ test('a party race: everyone starts together, sees the others’ progress, and g
     await expect(page.getByRole('link', { name: new RegExp(`Easy · ${puzzle.shareCode ?? '[A-Z0-9]+'}`) })).toBeVisible();
   }
 
+  // The guest's solve is theirs on the puzzle too: from Recent it opens on its result, not afresh.
+  await guest.page.goto('/');
+  const recent = guest.page.getByRole('region', { name: 'Recent' });
+  await expect(recent.getByRole('button').first()).toContainText('Solved');
+  await recent.getByRole('button').first().click();
+  await expect(guest.page.getByRole('heading', { name: 'Solved!' })).toBeVisible();
+
   await host.context.close();
   await guest.context.close();
 });
@@ -94,6 +113,47 @@ test('a co-op party: everyone fills the same board, and solves it together', asy
     await expect(team).toContainText(`${half + 1} digit`);
     await expect(team).toContainText(`${rest.length - half} digit`);
   }
+
+  await host.context.close();
+  await guest.context.close();
+});
+
+test('a rematch: the host plays again, the others are brought along, and the host can change it first', async ({ browser, request }) => {
+  const host = await newPlayer(browser, { google: true });
+  const guest = await newPlayer(browser);
+  await api(request, host, 'PATCH', '/api/players/me', { displayName: name(host, 'Host') });
+  await api(request, guest, 'PATCH', '/api/players/me', { displayName: name(guest, 'Guest') });
+
+  const code = await openParty(host, guest, 'Race', 'code');
+  await boardShows(guest.page);
+  const { puzzle } = await api<{ puzzle: ApiPuzzle }>(request, guest, 'GET', `/api/parties/${code}/puzzles/1`);
+  await fill(guest.page, puzzle);
+  await boardShows(host.page);
+  host.page.once('dialog', (dialog) => void dialog.accept());
+  await host.page.getByRole('button', { name: 'Give up' }).click();
+  await expect(guest.page.getByRole('heading', { name: 'Race results' })).toBeVisible();
+  await expect(guest.page.getByText('If the host starts a rematch')).toBeVisible();
+
+  // The host plays again: a new lobby, which the guest is taken into, joined.
+  await host.page.getByRole('button', { name: 'Play again' }).click();
+  await expect(host.page).not.toHaveURL(new RegExp(`/r/${code}$`));
+  const rematch = new URL(host.page.url()).pathname.split('/').at(-1)!;
+  await expect(guest.page).toHaveURL(new RegExp(`/r/${rematch}$`), { timeout: 15_000 });
+  await expect(guest.page.getByText('Waiting for the host to start')).toBeVisible();
+  await expect(host.page.getByRole('list', { name: 'Players' })).toContainText(name(guest, 'Guest'));
+
+  // The host makes it two puzzles before starting; the guest sees it.
+  await host.page.getByRole('button', { name: 'Change' }).click();
+  await host.page.getByRole('button', { name: 'Add a puzzle' }).click();
+  await host.page.getByLabel('Puzzle 2 difficulty').selectOption('medium');
+  await host.page.getByRole('button', { name: 'Save' }).click();
+  await expect(host.page.getByText('2 puzzles: Easy and Medium')).toBeVisible();
+  await expect(guest.page.getByText('2 puzzles: Easy and Medium')).toBeVisible();
+
+  // Back on the old results, it's still there, and points at the rematch.
+  await guest.page.goBack();
+  await expect(guest.page.getByRole('heading', { name: 'Race results' })).toBeVisible();
+  await expect(guest.page.getByRole('link', { name: 'Join the rematch' })).toBeVisible();
 
   await host.context.close();
   await guest.context.close();

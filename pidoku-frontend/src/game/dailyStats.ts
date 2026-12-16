@@ -30,12 +30,17 @@ function describe(time: SummaryTime | null): CardStats['fastest'] {
 }
 
 /**
- * A daily the player solved on another device, as this browser would have saved it: the solved
+ * A daily (or a puzzle on the Recent list, see game/recent.ts) the player solved on another device, as this browser would have saved it: the solved
  * board with the solve's time, mistakes and hints, so the card says Solved and opening it shows the
  * result rather than the start screen. Null when there's nothing to add: not solved, already solved
  * here, or a puzzle without a solution to fill the board with.
  */
-export function solvedElsewhere(puzzle: PuzzleDef, yours: YourSolve | null | undefined, local: SavedProgress | null, now: number = Date.now()): SavedProgress | null {
+export function solvedElsewhere(
+  puzzle: PuzzleDef,
+  yours: Pick<YourSolve, 'elapsedMs' | 'mistakes' | 'hintsUsed' | 'hintPenaltyMs' | 'autoNotesUsed'> | null | undefined,
+  local: SavedProgress | null,
+  now: number = Date.now(),
+): SavedProgress | null {
   if (!yours || local?.completed || !puzzle.solution) return null;
   return {
     values: [...puzzle.solution],

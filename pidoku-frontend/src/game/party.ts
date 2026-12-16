@@ -1,5 +1,7 @@
 import type { PartyAllowance, PartyMember, PartyState } from '../api/client';
 import { formatDate } from './format';
+import type { SavedProgress } from './game';
+import type { RecordedResult } from './storage';
 import { ordinal } from './leaderboardStats';
 import { EMPTY } from './rules';
 
@@ -77,4 +79,35 @@ export function puzzleList(party: Pick<PartyState, 'difficulties'>): string {
 /** A party's link, to send to the people joining it. */
 export function partyUrl(code: string, origin: string = window.location.origin): string {
   return `${origin}/r/${code}`;
+}
+
+/** This browser's key for a party's puzzle (api/client.ts partyPuzzleDef), 1 being the first. */
+export function partyPuzzleId(code: string, position: number): string {
+  return `party-${code}-${position}`;
+}
+
+/**
+ * A race puzzle the player solved, as the puzzle itself would have it saved had they solved it on
+ * its own: so opening it afterwards (from Recent, or the results' links) shows the result and its
+ * breakdown, not a fresh board. Its time is the race's for that puzzle. Null if they didn't solve it.
+ */
+export function carriedRaceSolve(local: SavedProgress | null, split: { elapsedMs: number } | undefined): { progress: SavedProgress; result: RecordedResult } | null {
+  if (!local?.completed) return null;
+  const elapsedMs = split?.elapsedMs ?? local.elapsedMs;
+  return { progress: { ...local, elapsedMs }, result: { elapsedMs, late: false } };
+}
+
+/** What party codes are made of (pidoku-api's ShareCodeGenerator.ALPHABET and LENGTH). */
+export const PARTY_CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+export const PARTY_CODE_LENGTH = 8;
+const CODE = new RegExp(`^[${PARTY_CODE_ALPHABET}]{${PARTY_CODE_LENGTH}}$`);
+
+/**
+ * A party code as typed or pasted: any case, with spaces or dashes, or the whole party link. Null
+ * if it can't be one (party codes are 8 characters, without 0, 1, I, L or O).
+ */
+export function normalizePartyCode(input: string): string | null {
+  const link = /\/r\/([^/?#\s]+)/.exec(input);
+  const code = (link ? link[1] : input).replace(/[\s-]/g, '').toUpperCase();
+  return CODE.test(code) ? code : null;
 }

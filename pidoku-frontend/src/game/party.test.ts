@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import partyServiceSource from '../../../pidoku-api/src/main/java/dev/noahheller/pidoku/pidokuapi/party/PartyService.java?raw';
 import type { PartyMember } from '../api/client';
-import { filledCorrectly, FREE_PARTIES, MAX_PARTY_PUZZLES, msSince, PARTY_WINDOW_DAYS, partiesLeftText, raceProgress, raceStanding, secondsUntil, serverOffsetMs } from './party';
+import shareCodeSource from '../../../pidoku-api/src/main/java/dev/noahheller/pidoku/pidokuapi/puzzle/ShareCodeGenerator.java?raw';
+import { carriedRaceSolve, filledCorrectly, FREE_PARTIES, MAX_PARTY_PUZZLES, msSince, normalizePartyCode, PARTY_CODE_ALPHABET, PARTY_CODE_LENGTH, PARTY_WINDOW_DAYS, partiesLeftText, raceProgress, raceStanding, secondsUntil, serverOffsetMs } from './party';
 
 describe('the limits mirror the API', () => {
   it('matches PartyService', () => {
     expect(partyServiceSource).toContain(`int FREE_PARTIES = ${FREE_PARTIES};`);
     expect(partyServiceSource).toContain(`WINDOW = Duration.ofDays(${PARTY_WINDOW_DAYS});`);
     expect(partyServiceSource).toContain(`int MAX_PUZZLES = ${MAX_PARTY_PUZZLES};`);
+  });
+
+  it('reads codes as ShareCodeGenerator makes them', () => {
+    expect(shareCodeSource).toContain(`ALPHABET = "${PARTY_CODE_ALPHABET}";`);
+    expect(shareCodeSource).toContain(`int LENGTH = ${PARTY_CODE_LENGTH};`);
   });
 });
 
@@ -66,5 +72,42 @@ describe('race standings', () => {
     expect(raceProgress(member({ solved: 1, filledPercent: 50 }), 2)).toBe(75);
     expect(raceProgress(member({ solved: 0, filledPercent: null }), 3)).toBe(0);
     expect(raceProgress(member({ solved: 2, rank: 1 }), 2)).toBe(100);
+  });
+});
+
+describe('normalizePartyCode', () => {
+  it('takes a code typed in any case, with spaces or dashes, or a pasted link', () => {
+    expect(normalizePartyCode('7kq4m2xd')).toBe('7KQ4M2XD');
+    expect(normalizePartyCode(' 7KQ4 M2XD ')).toBe('7KQ4M2XD');
+    expect(normalizePartyCode('7KQ4-M2XD')).toBe('7KQ4M2XD');
+    expect(normalizePartyCode('https://pidoku.app/r/7kq4m2xd')).toBe('7KQ4M2XD');
+    expect(normalizePartyCode('https://pidoku.app/r/7KQ4M2XD?ref=share')).toBe('7KQ4M2XD');
+  });
+
+  it('refuses what can’t be a party code', () => {
+    expect(normalizePartyCode('')).toBeNull();
+    expect(normalizePartyCode('7KQ4M2X')).toBeNull();
+    expect(normalizePartyCode('7KQ4M2XDD')).toBeNull();
+    // 0, 1, I, L and O are never used.
+    expect(normalizePartyCode('7KQ4M2X0')).toBeNull();
+    expect(normalizePartyCode('7KQ4M2XL')).toBeNull();
+  });
+});
+
+describe('carriedRaceSolve', () => {
+  const solved = { values: [3, 1], notes: [0, 0], mistakes: 1, elapsedMs: 90_000, completed: true, hintsUsed: 2, hintPenaltyMs: 30_000 };
+
+  it('files a solved race puzzle with the race’s time for it', () => {
+    expect(carriedRaceSolve(solved, { elapsedMs: 84_000 })).toEqual({
+      progress: { ...solved, elapsedMs: 84_000 },
+      result: { elapsedMs: 84_000, late: false },
+    });
+    // Without the split (not in the results), the board's own clock.
+    expect(carriedRaceSolve(solved, undefined)?.result.elapsedMs).toBe(90_000);
+  });
+
+  it('carries nothing over for a puzzle not solved', () => {
+    expect(carriedRaceSolve(null, { elapsedMs: 1 })).toBeNull();
+    expect(carriedRaceSolve({ ...solved, completed: false }, { elapsedMs: 1 })).toBeNull();
   });
 });

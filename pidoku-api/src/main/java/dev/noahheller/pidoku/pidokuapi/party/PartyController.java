@@ -66,6 +66,27 @@ public class PartyController {
         return partyService.create(playerService.forToken(token), request.mode(), request.difficulties());
     }
 
+    /**
+     * Changes a lobby's mode and puzzles (host only), with the same body as creating one. 403 for
+     * anyone else; 409 once it has started or closed; 400 for no puzzles or too many.
+     */
+    @PutMapping("/{code}/settings")
+    public PartyState settings(@AuthenticationPrincipal Jwt token, @PathVariable String code,
+                               @RequestBody CreateRequest request) {
+        return partyService.settings(playerService.forToken(token), code, request.mode(), request.difficulties());
+    }
+
+    /**
+     * Opens a rematch of a finished party (host only): a new lobby with the same settings, which the
+     * finished party's {@code rematchCode} then names. Asking again answers with the same one while
+     * it's open. 403 for anyone else; 409 unless the party has finished; 429 with
+     * {@code nextPartyAt} once the host's parties for the week are used.
+     */
+    @PostMapping("/{code}/rematch")
+    public PartyState rematch(@AuthenticationPrincipal Jwt token, @PathVariable String code) {
+        return partyService.rematch(playerService.forToken(token), code);
+    }
+
     /** The party as the player sees it: polled by everyone in it. 404 for an unknown code. */
     @GetMapping("/{code}")
     public PartyState state(@AuthenticationPrincipal Jwt token, @PathVariable String code) {

@@ -16,6 +16,7 @@ import { useLoad } from '../../api/useLoad';
 import { formatPenalty, formatTime } from '../../game/format';
 import { gameReducer, isMistake, newGame, toSaved, type GameAction } from '../../game/game';
 import { hintHighlight, hintUsed } from '../../game/hints';
+import { placementsOf } from '../../game/moveLog';
 import { filledCorrectly, msSince } from '../../game/party';
 import { penaltyMs } from '../../game/penalties';
 import { loadProgress, saveProgress } from '../../game/storage';
@@ -23,6 +24,7 @@ import { Board } from '../Board';
 import { Controls } from '../Controls';
 import { HintPanel, RulesHint, Shortcuts, type HintView } from '../gameParts';
 import { useGameKeys } from '../useGameKeys';
+import { useMoveLog } from '../useMoveLog';
 import { NumberPad } from '../NumberPad';
 import { Failed, Loading } from '../SubPage';
 import { PartyProgress } from './PartyMembers';
@@ -103,8 +105,23 @@ function RaceBoard({ party, race, connection, onLeave }: { party: PartyState; ra
     saveProgress(puzzle.id, toSaved(state));
   }, [puzzle.id, state]);
 
-  // While the board is up, every poll reports how far the player has got.
+  // The game's clock follows the race's (the wall clock from the start), brought up to date before
+  // every move, so the move log below is timed as the race was.
   const { setPoll, refresh, offsetMs } = connection;
+  const clock = useRef(state.elapsedMs);
+  const syncClock = useCallback(() => {
+    const now = msSince(race.attempt.startedAt, Date.now(), offsetMs);
+    if (now <= clock.current) return;
+    dispatch({ type: 'tick', ms: now - clock.current });
+    clock.current = now;
+  }, [race.attempt.startedAt, offsetMs]);
+
+  // The solve's digits, as any game logs them, under the party's puzzle: the share code isn't known
+  // until the party has finished, when PartyResults carries the solve over to the puzzle (see
+  // game/party.ts carriedRaceSolve). Before the completion below, so the solving digit is in it.
+  const { current: currentLog } = useMoveLog({ shareCode: puzzle.id, state, ready: true });
+
+  // While the board is up, every poll reports how far the player has got.
   useEffect(() => {
     setPoll((c, signal) => {
       const { values: v } = stateRef.current;
@@ -117,21 +134,30 @@ function RaceBoard({ party, race, connection, onLeave }: { party: PartyState; ra
   const [completing, setCompleting] = useState<Completing>({ status: 'idle' });
   const complete = useCallback(() => {
     const { values: grid, mistakes: wrong, autoNotesUsed } = stateRef.current;
+    // The digits go along, as from any game: the server keeps them for a supporter's breakdown.
+    const log = currentLog();
+    const placed = log ? placementsOf(log.events) : {};
     setCompleting({ status: 'sending' });
-    completeAttempt(race.attempt.id, { grid, mistakes: wrong, autoNotesUsed })
+    completeAttempt(race.attempt.id, { grid, mistakes: wrong, autoNotesUsed, ...placed })
       .then(() => {
         setCompleting({ status: 'idle' });
         refresh();
       })
       .catch((e: unknown) => setCompleting({ status: 'failed', message: errorMessage(e) }));
-  }, [race.attempt.id, refresh]);
+  }, [race.attempt.id, refresh, currentLog]);
   useEffect(() => {
     if (!completed) return;
     const timer = setTimeout(complete, 0);
     return () => clearTimeout(timer);
   }, [completed, complete]);
 
-  const play = useCallback((action: GameAction) => dispatch(action), []);
+  const play = useCallback(
+    (action: GameAction) => {
+      syncClock();
+      dispatch(action);
+    },
+    [syncClock],
+  );
   useGameKeys(rules, !completed, play);
   const onSelect = useCallback((index: number) => dispatch({ type: 'select', index }), []);
 
@@ -149,13 +175,14 @@ function RaceBoard({ party, race, connection, onLeave }: { party: PartyState; ra
     setHintBusy(true);
     fetchHint(race.attempt.id, { values: current.values, notes: current.notes })
       .then((received) => {
+        syncClock();
         dispatch({ type: 'hinted', hintsUsed: received.hintsUsed, hintPenaltyMs: received.hintPenaltyMs });
         setHint({ values: current.values, hint: received });
         setHintNotice(null);
       })
       .catch((e: unknown) => setHintNotice({ values: current.values, message: errorMessage(e) }))
       .finally(() => setHintBusy(false));
-  }, [race.attempt.id]);
+  }, [race.attempt.id, syncClock]);
   const boardHasMistake = values.some((_, i) => isMistake(state, i));
   const acted = hint !== null && hintUsed(rules, hint.hint, hint.values, values, puzzle.solution!);
   const shownNotice = hintNotice && hintNotice.values === values && !completed ? hintNotice : null;

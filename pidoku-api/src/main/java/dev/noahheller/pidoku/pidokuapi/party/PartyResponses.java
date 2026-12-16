@@ -82,11 +82,13 @@ public final class PartyResponses {
      * @param members        in the lobby by when they joined; once started, by standing
      * @param board          co-op: the board being played, for members; null otherwise
      * @param teamMs         co-op: the team's time once every board is filled, plus penalties
+     * @param rematchCode    a finished party's rematch, while it's open or running; null otherwise
      */
     public record PartyState(String code, PartyMode mode, PartyStatus status, boolean member, boolean host,
                              List<Difficulty> difficulties, List<String> shareCodes, Instant createdAt,
                              Instant lobbyExpiresAt, Instant startsAt, Instant finishedAt, Instant serverTime,
-                             Long pollAfterMs, int maxMembers, List<Member> members, CoopBoard board, Long teamMs) {
+                             Long pollAfterMs, int maxMembers, List<Member> members, CoopBoard board, Long teamMs,
+                             String rematchCode) {
     }
 
     /**

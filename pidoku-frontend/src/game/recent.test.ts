@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PuzzleDef } from './puzzleFile';
-import { addRecent, localEntries, recentList, type RecentEntry } from './recent';
+import { addRecent, localEntries, recentList, serverEntries, solvedFromServer, type RecentEntry } from './recent';
 import { saveProgress, saveResult } from './storage';
 
 const puzzle = (id: string, dailyDate?: string): PuzzleDef => ({ id, name: id, difficulty: null, size: 9, givens: [], solution: null, score: null, hardestStrategy: null, ...(dailyDate ? { dailyDate } : {}) });
@@ -64,5 +64,28 @@ describe('recentList', () => {
 
   it("keeps the list's order for puzzles without a time, newest played last", () => {
     expect(ids(recentList(null, [entry('a', 0), entry('b', 0)]))).toEqual(['b', 'a']);
+  });
+});
+
+describe('solvedFromServer', () => {
+  const apiPuzzle: PuzzleDef = { ...puzzle('api-ABC'), apiId: 7, givens: [3, 0], solution: [3, 1] };
+  const [solved] = serverEntries([
+    { puzzle: apiPuzzle, completed: true, timeMs: 61_000, mistakes: 2, penaltyMs: 78_000, autoNotesUsed: false, lastPlayedAt: '2026-12-15T10:00:00Z', hintsUsed: 1, hintPenaltyMs: 30_000, late: true },
+  ]);
+
+  it('saves a solve from another device (or a party race) as solved here, with its result', () => {
+    expect(solvedFromServer(solved, null, 5)).toEqual({
+      progress: { values: [3, 1], notes: [0, 0], mistakes: 2, elapsedMs: 61_000, completed: true, autoNotesUsed: false, hintsUsed: 1, hintPenaltyMs: 30_000, savedAt: 5 },
+      result: { elapsedMs: 61_000, late: true },
+    });
+    // Played here but left unfinished: the solve wins.
+    expect(solvedFromServer(solved, { values: [3, 0], notes: [0, 0], mistakes: 0, elapsedMs: 1, completed: false })?.progress.completed).toBe(true);
+  });
+
+  it('adds nothing for a puzzle solved here already, one not solved, or one not from the API', () => {
+    expect(solvedFromServer(solved, { values: [3, 1], notes: [0, 0], mistakes: 0, elapsedMs: 1, completed: true })).toBeNull();
+    const [unfinished] = serverEntries([{ puzzle: apiPuzzle, completed: false, timeMs: 5_000, mistakes: 0, penaltyMs: 0, autoNotesUsed: false, lastPlayedAt: '2026-12-15T10:00:00Z', hintsUsed: 0, hintPenaltyMs: 0, late: false }]);
+    expect(solvedFromServer(unfinished, null)).toBeNull();
+    expect(solvedFromServer(entry('local', 1, true), null)).toBeNull();
   });
 });

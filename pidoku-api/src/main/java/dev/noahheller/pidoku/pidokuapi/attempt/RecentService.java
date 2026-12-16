@@ -34,7 +34,7 @@ public class RecentService {
     }
 
     private record Row(long puzzleId, boolean completed, Long timeMs, int mistakes, long penaltyMs, long hintPenaltyMs,
-                       boolean autoNotesUsed, OffsetDateTime lastPlayedAt) {
+                       int hintsUsed, boolean late, boolean autoNotesUsed, OffsetDateTime lastPlayedAt) {
 
         /**
          * What the leaderboards add to the time. A solve has it stored; an unfinished game's mistakes
@@ -65,7 +65,7 @@ public class RecentService {
                                         ELSE (progress ->> 'activeMs')::bigint END AS time_ms,
                                    CASE WHEN completed_at IS NOT NULL THEN mistakes
                                         ELSE COALESCE((progress ->> 'mistakes')::int, 0) END AS mistakes,
-                                   penalty_ms, hint_penalty_ms, auto_notes_used,
+                                   penalty_ms, hint_penalty_ms, hints_used, late, auto_notes_used,
                                    max(last_played) OVER (PARTITION BY puzzle_id) AS last_played
                             FROM played a
                             ORDER BY puzzle_id, completed_at IS NULL DESC, last_played DESC, id DESC
@@ -76,7 +76,7 @@ public class RecentService {
                 .param("limit", LIMIT)
                 .query((rs, n) -> new Row(rs.getLong("puzzle_id"), rs.getBoolean("completed"),
                         rs.getObject("time_ms", Long.class), rs.getInt("mistakes"), rs.getLong("penalty_ms"), rs.getLong("hint_penalty_ms"),
-                        rs.getBoolean("auto_notes_used"),
+                        rs.getInt("hints_used"), rs.getBoolean("late"), rs.getBoolean("auto_notes_used"),
                         rs.getObject("last_played", OffsetDateTime.class)))
                 .list();
         if (rows.isEmpty()) return List.of();
@@ -93,7 +93,7 @@ public class RecentService {
                 .map(row -> new RecentPuzzle(
                         PuzzleResponse.from(byId.get(row.puzzleId()), dailyDates.get(row.puzzleId())),
                         row.completed(), row.timeMs(), row.mistakes(), row.penalty(), row.autoNotesUsed(),
-                        row.lastPlayedAt().toInstant()))
+                        row.lastPlayedAt().toInstant(), row.hintsUsed(), row.hintPenaltyMs(), row.late()))
                 .toList();
     }
 }

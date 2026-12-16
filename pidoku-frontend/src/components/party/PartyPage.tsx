@@ -1,22 +1,30 @@
-import { Check, Clock, Copy, DoorOpen, LogOut, PartyPopper, Play, Share2, Users, WifiOff } from 'lucide-react';
-import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
-import { ApiError, errorMessage, joinParty, leaveParty, startParty, type PartyState } from '../../api/client';
+import { Check, Clock, Copy, DoorOpen, LogOut, PartyPopper, Pencil, Play, Share2, Users, WifiOff } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { ApiError, errorMessage, joinParty, leaveParty, startParty, updatePartySettings, type PartyState } from '../../api/client';
 import { useParty, type PartyConnection } from '../../api/useParty';
 import { partyUrl, puzzleList, secondsUntil } from '../../game/party';
 import { BackLink, Failed, Loading } from '../SubPage';
 import { CoopGame } from './CoopGame';
 import { LobbyMembers, PartyProgress, PartyResults } from './PartyMembers';
+import { PartySettingsFields, type PartySettings } from './PartySettingsFields';
 import { useNow } from './useNow';
 import { RaceGame } from './RaceGame';
 
 /**
  * `/r/:code`: a party, from its lobby through the countdown and the game to the results. Signs the
  * player in (anonymously) when opened, like starting a puzzle does: anyone with the link may join.
+ * Opened with `{ join: true }` in the history state (a code typed in, or following the host to a
+ * rematch), it joins the lobby straight away.
  */
 export function PartyPage() {
   const { code = '' } = useParams();
-  const connection = useParty(code.toUpperCase());
+  // A party of its own for each code, so moving on to a rematch starts from nothing.
+  return <PartyScreen key={code.toUpperCase()} code={code.toUpperCase()} />;
+}
+
+function PartyScreen({ code }: { code: string }) {
+  const connection = useParty(code);
   const { party, error, reconnecting } = connection;
   const navigate = useNavigate();
 
@@ -102,11 +110,15 @@ function Countdown({ seconds, party }: { seconds: number; party: PartyState }) {
 function Lobby({ party, connection, onLeave }: { party: PartyState; connection: PartyConnection; onLeave: () => void }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const act = (request: () => Promise<PartyState>) => {
+  const [editing, setEditing] = useState<PartySettings | null>(null);
+  const act = (request: () => Promise<PartyState>, after?: () => void) => {
     setBusy(true);
     setProblem(null);
     request()
-      .then(connection.apply)
+      .then((state) => {
+        connection.apply(state);
+        after?.();
+      })
       .catch((e: unknown) => {
         setProblem(errorMessage(e));
         connection.refresh();
@@ -116,18 +128,77 @@ function Lobby({ party, connection, onLeave }: { party: PartyState; connection: 
   const full = party.members.length >= party.maxMembers;
   const enough = party.members.length >= 2;
 
+  // Arrived by typing the code, or following the host to a rematch: that was the choice to join.
+  // Once only (on every render until then, as it needs the party), and the history entry forgets
+  // it, so coming back after leaving doesn't rejoin.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const joinOnArrival = (location.state as { join?: boolean } | null)?.join === true;
+  const joined = useRef(false);
+  useEffect(() => {
+    if (!joinOnArrival || joined.current) return;
+    const timer = setTimeout(() => {
+      joined.current = true;
+      void navigate(location.pathname, { replace: true, state: null });
+      if (!party.member && !full) act(() => joinParty(party.code));
+    }, 0);
+    return () => clearTimeout(timer);
+  });
+
+  if (editing) {
+    return (
+      <form
+        className="grid gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          act(() => updatePartySettings(party.code, editing.mode, editing.difficulties), () => setEditing(null));
+        }}
+      >
+        <PartySettingsFields value={editing} onChange={setEditing} />
+        {problem && (
+          <div role="alert" className="alert alert-soft alert-warning">
+            {problem}
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" className="btn btn-primary" disabled={busy}>
+            <Check className="size-4" aria-hidden="true" /> Save
+          </button>
+          <button type="button" className="btn btn-plain" disabled={busy} onClick={() => setEditing(null)}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    );
+  }
+
   return (
     <>
       <section className="card border border-base-300 bg-base-100 shadow-sm">
         <div className="card-body gap-4 p-4 sm:p-5">
           <p>
             {party.mode === 'race'
-              ? 'Everyone gets the same puzzles at the same moment. Fastest to solve them all, with penalties for mistakes and hints, wins.'
+              ? 'Everyone gets the same puzzles at the same time. Solve the puzzles the fasted (with penalties) to win.'
               : 'Everyone fills the same boards together. Right digits show up for the whole team; wrong ones add to the team’s time.'}
           </p>
-          <p className="text-sm text-base-content/70">
-            {party.difficulties.length === 1 ? 'One puzzle' : `${party.difficulties.length} puzzles`}: {puzzleList(party)}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="flex-1 text-sm text-base-content/70">
+              {party.difficulties.length === 1 ? 'One puzzle' : `${party.difficulties.length} puzzles`}: {puzzleList(party)}
+            </p>
+            {party.host && (
+              <button
+                type="button"
+                className="btn btn-plain btn-sm"
+                disabled={busy}
+                onClick={() => {
+                  setProblem(null);
+                  setEditing({ mode: party.mode, difficulties: party.difficulties });
+                }}
+              >
+                <Pencil className="size-4" aria-hidden="true" /> Change
+              </button>
+            )}
+          </div>
           {party.member && <InviteLink code={party.code} />}
           {!party.member &&
             (full ? (
@@ -207,7 +278,13 @@ function InviteLink({ code }: { code: string }) {
   };
   return (
     <div className="grid gap-2">
-      <p className="text-sm text-base-content/70">Send this link to the people you want to play with:</p>
+      <p className="text-sm text-base-content/70">
+        Send this link to the people you want to play with, or have them type the code{' '}
+        <span className="font-mono font-semibold tracking-wider text-base-content" aria-label="Party code">
+          {code}
+        </span>{' '}
+        under Party.
+      </p>
       <div className="flex flex-wrap items-center gap-2 rounded-box bg-base-200 p-3">
         <span className="font-mono text-sm break-all select-all" aria-label="Party link">
           {url}
