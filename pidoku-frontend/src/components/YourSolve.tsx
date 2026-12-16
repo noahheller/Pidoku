@@ -122,7 +122,7 @@ export function YourSolve({ breakdown, yours, moves, local }: { breakdown: Puzzl
                         <>
                           {' '}
                           <Link to={`/practice/${t.step.strategy}`} className="link link-primary">
-                            Practise it
+                            Practice it
                           </Link>
                         </>
                       )}

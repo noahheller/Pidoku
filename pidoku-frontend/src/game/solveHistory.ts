@@ -127,6 +127,18 @@ export async function finishSolve(shareCode: string, log: MoveLog): Promise<void
   for (const key of toDrop(all, Date.now())) await run('readwrite', (s) => s.delete(key));
 }
 
+/**
+ * Files a finished solve logged under one key under another: a party race's, logged under the
+ * party's puzzle until its share code is known (see components/party/useCarryRaceSolves.ts).
+ */
+export async function moveFinishedSolve(from: string, to: string): Promise<void> {
+  const record = await loadFinishedSolve(from);
+  if (!record) return;
+  const { events, notesTruncated, partial } = record;
+  await finishSolve(to, { events, notesTruncated, partial });
+  await run('readwrite', (s) => s.delete(from));
+}
+
 /** Forgets every solve: on signing out or deleting the account, so the next person can't see them. */
 export async function clearSolves(): Promise<void> {
   await run('readwrite', (s) => s.clear());

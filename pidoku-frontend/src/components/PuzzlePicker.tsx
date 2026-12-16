@@ -9,7 +9,7 @@ import { cardStats, solvedElsewhere } from '../game/dailyStats';
 import { formatDate, formatPenalty, formatTime } from '../game/format';
 import type { PuzzleDef } from '../game/puzzleFile';
 import type { TimeToBeat } from '../game/leaderboardStats';
-import { localEntries, recentList, serverEntries, type RecentEntry } from '../game/recent';
+import { localEntries, recentList, serverEntries, solvedFromServer, type RecentEntry } from '../game/recent';
 import { canAutoNote } from '../game/game';
 import { PI_DIGITS } from '../game/rules';
 import { clearProgress, clearResult, loadProgress, loadStreak, saveProgress, saveResult, saveStreak, type CachedStreak } from '../game/storage';
@@ -393,12 +393,22 @@ function Recent({ local, onPlay }: { local: PuzzleDef[]; onPlay: (p: PuzzleDef) 
         Recent
       </h2>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
-        {entries.map(({ puzzle, completed, timeMs, penaltyMs, autoNotesUsed }) => (
+        {entries.map((entry) => {
+          const { puzzle, completed, timeMs, penaltyMs, autoNotesUsed } = entry;
+          return (
           <li key={puzzle.id}>
             <button
               type="button"
               className="card card-border h-full w-full cursor-pointer gap-1 border-base-300 bg-base-100 p-4 text-left transition hover:border-primary hover:shadow-md motion-safe:hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-primary"
-              onClick={() => onPlay(puzzle)}
+              onClick={() => {
+                // Solved on another device or in a party race: open it on its result, not afresh.
+                const solved = solvedFromServer(entry, loadProgress(puzzle.id));
+                if (solved) {
+                  saveProgress(puzzle.id, solved.progress);
+                  saveResult(puzzle.id, solved.result);
+                }
+                onPlay(puzzle);
+              }}
             >
               <span className="text-lg font-semibold">{puzzle.name}</span>
               {puzzle.dailyDate && <span className="text-sm text-base-content/60">{formatDate(puzzle.dailyDate)}</span>}
@@ -417,7 +427,8 @@ function Recent({ local, onPlay }: { local: PuzzleDef[]; onPlay: (p: PuzzleDef) 
               )}
             </button>
           </li>
-        ))}
+          );
+        })}
       </ul>
     </section>
   );

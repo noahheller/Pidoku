@@ -421,7 +421,8 @@ class PartyControllerTest extends IntegrationTest {
 
             MvcTestResult results = state(player("bob"), code);
             assertThat(results).bodyJson().extractingPath("$.status").isEqualTo("finished");
-            assertThat(results).bodyJson().extractingPath("$.pollAfterMs").isNull();
+            // Only to notice a rematch (see Rematch).
+            assertThat(results).bodyJson().extractingPath("$.pollAfterMs").isEqualTo((int) PartyService.REMATCH_POLL_MS);
             assertThat(results).bodyJson().extractingPath("$.shareCodes").asArray().hasSize(2);
             // Bob's two mistakes cost 48 s, more than he was ahead.
             assertThat(results).bodyJson().extractingPath("$.members[*].displayName").isEqualTo(List.of("host", "bob"));
@@ -509,6 +510,94 @@ class PartyControllerTest extends IntegrationTest {
             }
         }
 
+        private MvcTestResult notes(RequestPostProcessor as, String code, int position, String changes) {
+            return mvc.post().uri("/api/parties/{code}/boards/{position}/notes", code, position).with(as)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"changes\": [%s]}".formatted(changes)).exchange();
+        }
+
+        private static String change(int cell, int add, int remove) {
+            return "{\"cell\": %d, \"add\": %d, \"remove\": %d}".formatted(cell, add, remove);
+        }
+
+        /** A started co-op party of host and bob that shares its notes. */
+        private String sharing() {
+            MvcTestResult created = mvc.post().uri("/api/parties").with(google("host")).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"mode\": \"coop\", \"difficulties\": [\"easy\"], \"sharedNotes\": true}").exchange();
+            assertThat(created).hasStatus(HttpStatus.CREATED).bodyJson().extractingPath("$.sharedNotes").isEqualTo(true);
+            String code = read(created, "$.code");
+            assertThat(join(player("bob"), code)).hasStatusOk();
+            assertThat(start(google("host"), code)).hasStatusOk();
+            begin(code);
+            return code;
+        }
+
+        @Test
+        void sharedNotesAreTheTeamsAndChangesFromEachPlayerAllCount() {
+            String code = sharing();
+            int cell = firstEmpty();
+            MvcTestResult fresh = state(player("bob"), code);
+            assertThat(fresh).bodyJson().extractingPath("$.board.notes").asArray().hasSize(GIVENS.length).containsOnly(0);
+            assertThat(fresh).bodyJson().extractingPath("$.board.notesVersion").isEqualTo(0);
+
+            // Bob pencils in 2 and 4; the host adds 6 and takes out 2: both count.
+            MvcTestResult bobs = notes(player("bob"), code, 1, change(cell, (1 << 2) | (1 << 4), 0));
+            assertThat(bobs).hasStatusOk().bodyJson().extractingPath("$.notes[" + cell + "]").isEqualTo((1 << 2) | (1 << 4));
+            assertThat(bobs).bodyJson().extractingPath("$.notesVersion").isEqualTo(1);
+            assertThat(notes(google("host"), code, 1, change(cell, 1 << 6, 1 << 2))).hasStatusOk();
+            assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.board.notes[" + cell + "]").isEqualTo((1 << 4) | (1 << 6));
+            assertThat(board(player("bob"), code, 1)).bodyJson().extractingPath("$.board.notesVersion").isEqualTo(2);
+
+            // Filling the cell clears its notes, and a note there afterwards is left out.
+            MvcTestResult filled = move(google("host"), code, 1, cell, SOLUTION[cell]);
+            assertThat(filled).hasStatusOk().bodyJson().extractingPath("$.board.notes[" + cell + "]").isEqualTo(0);
+            assertThat(notes(player("bob"), code, 1, change(cell, 1 << 3, 0))).hasStatusOk()
+                    .bodyJson().extractingPath("$.notes[" + cell + "]").isEqualTo(0);
+        }
+
+        @Test
+        void aDigitFillingItsLastPlaceInARowClearsItFromTheRowsNotes() {
+            String code = sharing();
+            // An empty cell whose digit appears once per row (not 1 or 5), and another empty cell in its row.
+            int cell = -1;
+            int other = -1;
+            for (int i = 0; i < GIVENS.length && other < 0; i++) {
+                if (GIVENS[i] != 0 || SOLUTION[i] == 1 || SOLUTION[i] == 5) {
+                    continue;
+                }
+                for (int j = i / 9 * 9; j < i / 9 * 9 + 9; j++) {
+                    if (j != i && GIVENS[j] == 0) {
+                        cell = i;
+                        other = j;
+                        break;
+                    }
+                }
+            }
+            int digit = SOLUTION[cell];
+            assertThat(notes(player("bob"), code, 1, change(other, (1 << digit) | (1 << 1), 0))).hasStatusOk();
+            assertThat(move(player("bob"), code, 1, cell, digit)).hasStatusOk();
+            assertThat(state(google("host"), code)).bodyJson().extractingPath("$.board.notes[" + other + "]").isEqualTo(1 << 1);
+        }
+
+        @Test
+        void notesStayEachPlayersOwnUnlessTheHostSharesThem() {
+            String code = started("coop", "easy");
+            assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.sharedNotes").isEqualTo(false);
+            assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.board.notes").isNull();
+            assertThat(notes(player("bob"), code, 1, change(firstEmpty(), 1 << 2, 0))).hasStatus(HttpStatus.CONFLICT);
+        }
+
+        @Test
+        void onlyCellsAndDigitsOnTheBoardAndOnlyForMembers() {
+            String code = sharing();
+            int cell = firstEmpty();
+            // 7 and 8 aren't in the first nine digits of pi.
+            assertThat(notes(player("bob"), code, 1, change(cell, 1 << 7, 0))).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(notes(player("bob"), code, 1, change(GIVENS.length, 1 << 2, 0))).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(notes(player("bob"), code, 1, change(cell, 1 << 2, 0) + ", " + change(cell, 1 << 3, 0)))
+                    .hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(notes(player("carol"), code, 1, change(cell, 1 << 2, 0))).hasStatus(HttpStatus.FORBIDDEN);
+        }
+
         @Test
         void aCorrectDigitFillsTheCellForEveryone() {
             String code = started("coop", "easy");
@@ -589,5 +678,161 @@ class PartyControllerTest extends IntegrationTest {
         assertThat(mvc.get().uri("/api/parties/allowance")).hasStatus(HttpStatus.UNAUTHORIZED);
         assertThat(mvc.post().uri("/api/parties").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    private MvcTestResult settings(RequestPostProcessor as, String code, String mode, String... difficulties) {
+        String list = String.join(", ", Arrays.stream(difficulties).map(d -> "\"" + d + "\"").toList());
+        return mvc.put().uri("/api/parties/{code}/settings", code).with(as).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"mode\": \"%s\", \"difficulties\": [%s]}".formatted(mode, list)).exchange();
+    }
+
+    private MvcTestResult rematch(RequestPostProcessor as, String code) {
+        return mvc.post().uri("/api/parties/{code}/rematch", code).with(as).exchange();
+    }
+
+    @Nested
+    class Settings {
+
+        @Test
+        void theHostChangesTheModeAndPuzzlesInTheLobby() {
+            String code = party("host", "race", "easy");
+            join(player("bob"), code);
+
+            MvcTestResult changed = settings(google("host"), code, "coop", "hard", "easy");
+            assertThat(changed).hasStatusOk().bodyJson().extractingPath("$.mode").isEqualTo("coop");
+            assertThat(changed).bodyJson().extractingPath("$.difficulties").isEqualTo(List.of("hard", "easy"));
+            // Everyone sees it, and the start picks puzzles of the new difficulties.
+            assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.difficulties").isEqualTo(List.of("hard", "easy"));
+            assertThat(start(google("host"), code)).hasStatusOk();
+            assertThat(jdbc.queryForList("SELECT puzzle_id FROM party_puzzles ORDER BY position", Long.class).getFirst())
+                    .isEqualTo(hard.getId());
+            assertThat(count("SELECT count(*) FROM coop_boards")).isEqualTo(2);
+        }
+
+        @Test
+        void theHostChoosesWhetherCoopNotesAreSharedButNeverInARace() {
+            String code = party("host", "coop", "easy");
+            assertThat(state(google("host"), code)).bodyJson().extractingPath("$.sharedNotes").isEqualTo(false);
+            MvcTestResult shared = mvc.put().uri("/api/parties/{code}/settings", code).with(google("host")).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"mode\": \"coop\", \"difficulties\": [\"easy\"], \"sharedNotes\": true}").exchange();
+            assertThat(shared).hasStatusOk().bodyJson().extractingPath("$.sharedNotes").isEqualTo(true);
+            MvcTestResult race = mvc.put().uri("/api/parties/{code}/settings", code).with(google("host")).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"mode\": \"race\", \"difficulties\": [\"easy\"], \"sharedNotes\": true}").exchange();
+            assertThat(race).hasStatusOk().bodyJson().extractingPath("$.sharedNotes").isEqualTo(false);
+        }
+
+        @Test
+        void onlyTheHostAndOnlyBeforeTheStart() {
+            String code = party("host", "race", "easy");
+            join(player("bob"), code);
+            assertThat(settings(player("bob"), code, "race", "hard")).hasStatus(HttpStatus.FORBIDDEN);
+            assertThat(settings(google("host"), code, "race")).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(settings(google("host"), code, "race", "easy", "easy", "easy", "easy")).hasStatus(HttpStatus.BAD_REQUEST);
+            start(google("host"), code);
+            assertThat(settings(google("host"), code, "race", "hard")).hasStatus(HttpStatus.CONFLICT);
+            assertThat(settings(google("host"), "NOPARTY2", "race", "hard")).hasStatus(HttpStatus.NOT_FOUND);
+        }
+    }
+
+    @Nested
+    class Rematch {
+
+        /** A finished race of host and bob. */
+        private String finished() {
+            String code = started("race", "easy");
+            solve(google("host"), code, 1, 0);
+            solve(player("bob"), code, 1, 0);
+            assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.status").isEqualTo("finished");
+            return code;
+        }
+
+        @Test
+        void theHostOpensALobbyWithTheSameSettingsThatTheOthersCanFollow() {
+            String code = finished();
+            // The results page keeps polling, to notice a rematch.
+            assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.pollAfterMs").isEqualTo((int) PartyService.REMATCH_POLL_MS);
+            assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.rematchCode").isNull();
+
+            MvcTestResult opened = rematch(google("host"), code);
+            assertThat(opened).hasStatusOk().bodyJson().extractingPath("$.status").isEqualTo("lobby");
+            String next = read(opened, "$.code");
+            assertThat(next).isNotEqualTo(code);
+            assertThat(opened).bodyJson().extractingPath("$.mode").isEqualTo("race");
+            assertThat(opened).bodyJson().extractingPath("$.difficulties").isEqualTo(List.of("easy"));
+            assertThat(opened).bodyJson().extractingPath("$.host").isEqualTo(true);
+
+            MvcTestResult old = state(player("bob"), code);
+            assertThat(old).bodyJson().extractingPath("$.rematchCode").isEqualTo(next);
+            assertThat(old).bodyJson().extractingPath("$.pollAfterMs").isNull();
+            // The old results stay as they were.
+            assertThat(old).bodyJson().extractingPath("$.status").isEqualTo("finished");
+            assertThat(old).bodyJson().extractingPath("$.shareCodes").asArray().hasSize(1);
+
+            assertThat(join(player("bob"), next)).hasStatusOk();
+            // Asking again gives the same lobby.
+            assertThat(rematch(google("host"), code)).hasStatusOk().bodyJson().extractingPath("$.code").isEqualTo(next);
+            // It's a party like any other: starting it counts toward the limit.
+            assertThat(start(google("host"), next)).hasStatusOk();
+            assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.rematchCode").isEqualTo(next);
+            assertThat(mvc.get().uri("/api/parties/allowance").with(google("host"))).bodyJson()
+                    .extractingPath("$.partiesLeft").isEqualTo(PartyService.FREE_PARTIES - 2);
+        }
+
+        @Test
+        void onlyTheHostAndOnlyOnceItsFinished() {
+            String code = started("race", "easy");
+            assertThat(rematch(google("host"), code)).hasStatus(HttpStatus.CONFLICT);
+            solve(google("host"), code, 1, 0);
+            solve(player("bob"), code, 1, 0);
+            assertThat(rematch(player("bob"), code)).hasStatus(HttpStatus.FORBIDDEN);
+            assertThat(rematch(google("host"), "NOPARTY2")).hasStatus(HttpStatus.NOT_FOUND);
+        }
+
+        @Test
+        void aClosedRematchIsntOfferedAndANewOneCanBeOpened() {
+            String code = finished();
+            String first = read(rematch(google("host"), code), "$.code");
+            assertThat(leave(google("host"), first)).hasStatus(HttpStatus.NO_CONTENT);
+            assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.rematchCode").isNull();
+
+            String second = read(rematch(google("host"), code), "$.code");
+            assertThat(second).isNotEqualTo(first);
+            assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.rematchCode").isEqualTo(second);
+        }
+
+        @Test
+        void theHostsOtherLobbyClosesAndTheLimitApplies() {
+            String code = finished();
+            String other = party("host", "coop", "hard");
+            String next = read(rematch(google("host"), code), "$.code");
+            assertThat(state(google("host"), other)).bodyJson().extractingPath("$.status").isEqualTo("cancelled");
+            assertThat(state(google("host"), next)).bodyJson().extractingPath("$.status").isEqualTo("lobby");
+
+            // A second race, and a third party started this week: none left for a rematch.
+            String again = finished2();
+            jdbc.update("""
+                    INSERT INTO parties (code, mode, host_id, status, started_at, starts_at, finished_at)
+                    SELECT 'LIMIT234', 'RACE', id, 'FINISHED', now(), now(), now() FROM players WHERE firebase_uid = 'host'
+                    """);
+            assertThat(rematch(google("host"), again)).hasStatus(HttpStatus.TOO_MANY_REQUESTS);
+        }
+
+        /** Another finished race, of host and carol (opening it closes the host's open lobby). */
+        private String finished2() {
+            String code = party("host", "race", "easy");
+            assertThat(join(player("carol"), code)).hasStatusOk();
+            assertThat(start(google("host"), code)).hasStatusOk();
+            begin(code);
+            solve(google("host"), code, 1, 0);
+            solve(player("carol"), code, 1, 0);
+            return code;
+        }
+
+        @Test
+        void theResultsStopWatchingForARematchAfterAWhile() {
+            String code = finished();
+            jdbc.update("UPDATE parties SET finished_at = now() - interval '31 minutes', starts_at = now() - interval '40 minutes', started_at = now() - interval '41 minutes' WHERE code = ?", code);
+            assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.pollAfterMs").isNull();
+        }
     }
 }

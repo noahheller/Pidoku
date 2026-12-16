@@ -80,10 +80,14 @@ class RecentControllerTest extends IntegrationTest {
     void aSolvesPenaltyIncludesItsHints() {
         Puzzle puzzle = pool(1);
         attempt("alice", puzzle, 10, 100_000L);
-        jdbc.update("UPDATE attempts SET hints_used = 2, hint_penalty_ms = 30000");
+        jdbc.update("UPDATE attempts SET hints_used = 2, hint_penalty_ms = 30000, late = true");
 
-        assertThat(mvc.get().uri("/api/players/me/recent").with(player("alice"))).hasStatusOk()
-                .bodyJson().extractingPath("$[0].penaltyMs").asNumber().isEqualTo(42_000);
+        var json = assertThat(mvc.get().uri("/api/players/me/recent").with(player("alice"))).hasStatusOk().bodyJson();
+        json.extractingPath("$[0].penaltyMs").asNumber().isEqualTo(42_000);
+        // Enough to show the solve as solved on a device that never saw it (the frontend's Recent).
+        json.extractingPath("$[0].hintsUsed").asNumber().isEqualTo(2);
+        json.extractingPath("$[0].hintPenaltyMs").asNumber().isEqualTo(30_000);
+        json.extractingPath("$[0].late").isEqualTo(true);
     }
 
     @Test

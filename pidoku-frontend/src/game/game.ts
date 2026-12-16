@@ -63,7 +63,9 @@ export type GameAction =
   /** The server's hint totals for the attempt: after a hint, or when the attempt starts. */
   | { type: 'hinted'; hintsUsed: number; hintPenaltyMs: number }
   /** A co-op party's shared board: everyone's correct digits, to merge into this player's. */
-  | { type: 'shared'; values: number[] };
+  | { type: 'shared'; values: number[] }
+  /** A co-op team's shared notes changed from `from` to `to` (see mergeSharedNotes). */
+  | { type: 'sharedNotes'; from: number[]; to: number[] };
 
 /** Auto notes is only offered on the hardest puzzles; easier ones are meant to be solved without it. */
 export function canAutoNote(puzzle: PuzzleDef): boolean {
@@ -201,6 +203,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'shared':
       return mergeShared(state, action.values);
 
+    case 'sharedNotes':
+      return mergeSharedNotes(state, action.from, action.to);
+
     case 'restart': {
       // A daily is ranked, so restarting one only clears the board: its time, mistakes and hints
       // carry on (the server keeps its clock running too).
@@ -282,6 +287,39 @@ function mergeShared(state: GameState, shared: readonly number[]): GameState {
   const patch = (snapshots: Snapshot[]) =>
     snapshots.map((s) => ({ ...s, values: s.values.map((v, i) => (shared[i] !== EMPTY ? shared[i] : v)) }));
   return withCompletion({ ...state, values, notes, undoStack: patch(state.undoStack), redoStack: patch(state.redoStack) });
+}
+
+/**
+ * Merges a change to a co-op team's shared notes in: the digits added to and removed from each
+ * cell between the two versions are added and removed here too, rather than the notes being
+ * replaced, so a change of this player's own that's still on its way survives. The undo history
+ * gets them too, so Undo takes back only the player's own changes. Not undoable itself.
+ */
+function mergeSharedNotes(state: GameState, from: readonly number[], to: readonly number[]): GameState {
+  const cells = state.notes.length;
+  if (from.length !== cells || to.length !== cells) return state;
+  const changes = noteChanges(from, to);
+  if (changes.length === 0) return state;
+  const apply = (notes: number[]) => {
+    const next = [...notes];
+    for (const { cell, add, remove } of changes) next[cell] = (next[cell] | add) & ~remove;
+    return next;
+  };
+  const notes = apply(state.notes);
+  if (notes.every((n, i) => n === state.notes[i])) return state;
+  const patch = (snapshots: Snapshot[]) => snapshots.map((s) => ({ ...s, notes: apply(s.notes) }));
+  return { ...state, notes, undoStack: patch(state.undoStack), redoStack: patch(state.redoStack) };
+}
+
+/** What changed between two sets of notes: per cell, the digits added and removed, as bitmasks. */
+export function noteChanges(before: readonly number[], after: readonly number[]): { cell: number; add: number; remove: number }[] {
+  const changes: { cell: number; add: number; remove: number }[] = [];
+  for (let cell = 0; cell < after.length; cell++) {
+    const add = after[cell] & ~before[cell];
+    const remove = before[cell] & ~after[cell];
+    if (add !== 0 || remove !== 0) changes.push({ cell, add, remove });
+  }
+  return changes;
 }
 
 function commit(state: GameState, values: number[], notes: number[]): GameState {

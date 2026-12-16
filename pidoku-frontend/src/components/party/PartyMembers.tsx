@@ -1,9 +1,11 @@
-import { Crown, EyeOff, Flag, Medal, PartyPopper, Puzzle, UserCheck, Users } from 'lucide-react';
-import { Link } from 'react-router';
-import type { PartyMember, PartyState } from '../../api/client';
+import { Crown, DoorOpen, EyeOff, Flag, Medal, PartyPopper, Puzzle, RotateCcw, UserCheck, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { errorMessage, startRematch, type PartyMember, type PartyState } from '../../api/client';
 import { formatPenalty, formatTime } from '../../game/format';
 import { memberName, raceProgress, raceStanding } from '../../game/party';
 import { PlayerActions } from '../PlayerActions';
+import { useCarryRaceSolves } from './useCarryRaceSolves';
 
 function MemberBadges({ member }: { member: PartyMember }) {
   return (
@@ -74,8 +76,9 @@ export function PartyProgress({ party }: { party: PartyState }) {
   );
 }
 
-/** The race's or the team's results, with the puzzles to share or play again. */
+/** The race's or the team's results, with the puzzles to share or play again, and a rematch. */
 export function PartyResults({ party }: { party: PartyState }) {
+  useCarryRaceSolves(party);
   return (
     <section className="card border border-base-300 bg-base-100 shadow-sm" aria-labelledby="results-title">
       <div className="card-body gap-4 p-4 sm:p-6">
@@ -97,11 +100,70 @@ export function PartyResults({ party }: { party: PartyState }) {
             </ul>
           </div>
         )}
-        <Link to="/party" className="btn btn-primary w-fit">
+        <Rematch party={party} />
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Playing again with the same people. The host opens a rematch: a new lobby with the same settings.
+ * Everyone else still on these results is moved into it as it appears (and joined, as if they'd
+ * typed its code); anyone arriving once it's open gets a button instead.
+ */
+function Rematch({ party }: { party: PartyState }) {
+  const navigate = useNavigate();
+  // Null from an API that doesn't know rematches yet, too.
+  const rematchCode = party.rematchCode ?? null;
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  // What it was when these results came up: a rematch opened since is followed.
+  const [openedBefore] = useState(rematchCode);
+  const follow = rematchCode !== null && rematchCode !== openedBefore && party.member && !party.host;
+  useEffect(() => {
+    if (follow) void navigate(`/r/${rematchCode}`, { state: { join: true } });
+  }, [follow, navigate, rematchCode]);
+
+  const playAgain = () => {
+    setBusy(true);
+    setProblem(null);
+    startRematch(party.code)
+      .then((rematch) => navigate(`/r/${rematch.code}`))
+      .catch((e: unknown) => {
+        setProblem(errorMessage(e));
+        setBusy(false);
+      });
+  };
+
+  return (
+    <div className="grid gap-2">
+      {problem && (
+        <div role="alert" className="alert alert-soft alert-warning">
+          {problem}
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {party.host && (
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={playAgain}>
+            <RotateCcw className="size-4" aria-hidden="true" /> {rematchCode ? 'Back to the rematch' : 'Play again'}
+          </button>
+        )}
+        {!party.host && rematchCode !== null && (
+          <Link to={`/r/${rematchCode}`} state={{ join: true }} className="btn btn-primary">
+            <DoorOpen className="size-4" aria-hidden="true" /> Join the rematch
+          </Link>
+        )}
+        <Link to="/party" className={`btn ${party.host || rematchCode !== null ? 'btn-plain' : 'btn-primary'}`}>
           <PartyPopper className="size-4" aria-hidden="true" /> Host another party
         </Link>
       </div>
-    </section>
+      {party.host && !rematchCode && <p className="text-sm text-base-content/60">Play again opens a new lobby with the same puzzles’ difficulties. Everyone still here is brought along.</p>}
+      {!party.host && party.member && rematchCode === null && party.pollAfterMs !== null && (
+        <p className="flex items-center gap-1.5 text-sm text-base-content/60">
+          <span className="loading loading-dots loading-xs" aria-hidden="true" /> If the host starts a rematch, you’ll be taken to it.
+        </p>
+      )}
+    </div>
   );
 }
 

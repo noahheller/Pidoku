@@ -1,7 +1,9 @@
-import type { RecentPuzzle } from '../api/client';
+import type { RecentPuzzle, YourSolve } from '../api/client';
+import { solvedElsewhere } from './dailyStats';
+import type { SavedProgress } from './game';
 import { penaltyMs } from './penalties';
 import type { PuzzleDef } from './puzzleFile';
-import { loadProgress, loadResult } from './storage';
+import { loadProgress, loadResult, type RecordedResult } from './storage';
 
 /**
  * The Recent list on the home screen: the last puzzles played, unfinished first ("Continue"),
@@ -23,6 +25,8 @@ export interface RecentEntry {
   autoNotesUsed: boolean;
   /** When it was last played (ms since 1970); 0 if unknown. */
   lastPlayedAt: number;
+  /** The server's record of the solve, for a solved entry from the server. */
+  yours?: YourSolve;
 }
 
 /**
@@ -49,7 +53,25 @@ export function localEntries(list: readonly PuzzleDef[]): RecentEntry[] {
 
 /** The server's list as entries. */
 export function serverEntries(recent: readonly RecentPuzzle[]): RecentEntry[] {
-  return recent.map((r) => ({ puzzle: r.puzzle, completed: r.completed, timeMs: r.timeMs, penaltyMs: r.penaltyMs, autoNotesUsed: r.autoNotesUsed, lastPlayedAt: Date.parse(r.lastPlayedAt) || 0 }));
+  return recent.map((r) => {
+    const yours: YourSolve | undefined =
+      r.completed && r.timeMs !== null
+        ? { elapsedMs: r.timeMs, mistakes: r.mistakes, hintsUsed: r.hintsUsed ?? 0, hintPenaltyMs: r.hintPenaltyMs ?? 0, autoNotesUsed: r.autoNotesUsed, late: r.late ?? false }
+        : undefined;
+    return { puzzle: r.puzzle, completed: r.completed, timeMs: r.timeMs, penaltyMs: r.penaltyMs, autoNotesUsed: r.autoNotesUsed, lastPlayedAt: Date.parse(r.lastPlayedAt) || 0, yours };
+  });
+}
+
+/**
+ * A puzzle the server says the player solved but this browser doesn't have as solved (solved on
+ * another device, or in a party race, which plays under the party): what to save before opening
+ * it, so it opens on its result (with the breakdown) rather than as a fresh game. Null when
+ * there's nothing to add.
+ */
+export function solvedFromServer(entry: RecentEntry, local: SavedProgress | null, now: number = Date.now()): { progress: SavedProgress; result: RecordedResult } | null {
+  if (!entry.yours || entry.puzzle.apiId === undefined) return null;
+  const progress = solvedElsewhere(entry.puzzle, entry.yours, local, now);
+  return progress && { progress, result: { elapsedMs: entry.yours.elapsedMs, late: entry.yours.late } };
 }
 
 /**

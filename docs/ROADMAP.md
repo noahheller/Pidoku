@@ -744,8 +744,26 @@ pool puzzles from the same moment, either racing or on shared boards.
   hidden tabs; a racer's poll is its progress report (`PUT /progress`). The party moves on as it's
   read (lobby expiry, finishing when everyone's done or after 2 hours); there's no scheduler.
 - `V24__create_parties.sql`, `V25__create_coop_boards.sql`.
+- **Follow-ups (2026-12-15, branch `friend-party-tweak`).**
+  - The host can change a lobby's mode and difficulties before starting (`PUT …/settings`).
+  - **Rematch.** "Play again" on the results opens a new lobby with the same settings
+    (`parties.rematch_id`, `V26__add_party_rematch.sql`). Members still on the results are moved in
+    and joined; anyone arriving later gets a "Join the rematch" button. It counts as a new party
+    when it starts. The results poll every 4 s for 30 minutes after the finish, to notice it.
+  - **Shared notes in co-op.** An option the host sets when hosting or in the lobby. The team then
+    has one set of notes per board (`coop_boards.notes`, `V27__add_coop_shared_notes.sql`). Each
+    change is sent as the digits added and removed in each cell, and comes back to the others with
+    the polls as a change too, so a note still on its way isn't lost and Undo only takes back the
+    player's own. The server clears notes as digits fill cells, as the game does.
+  - **Join by code.** A box under Party takes the 8-character code (or a pasted link), and joins
+    straight away. The lobby shows the code next to the link.
+  - **A race solve is the puzzle's solve.** The race board is kept under the party (its share code
+    isn't sent until the end). Once the results reveal it, the board, result and move log are filed
+    under the puzzle, so opening it (from Recent or the results) shows its result and breakdown.
+    Races also send their digits like any game, timed on the race clock, for a supporter's breakdown.
+    Recent also marks as solved, before opening, any puzzle the server says was solved elsewhere.
 - **Left for later.** Co-op hints (`HintService` needs an attempt), joining after the start,
-  carrying a race to another device, a rematch button, party history on profiles, SSE.
+  carrying a race to another device, in-app invites to friends, party history on profiles, SSE.
 
 ### Streak reminders
 Streaks are the reason to come back, but nothing reminds a player that today's is unsolved.

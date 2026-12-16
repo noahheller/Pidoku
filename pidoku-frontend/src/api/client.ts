@@ -406,6 +406,12 @@ export interface RecentPuzzle {
   autoNotesUsed: boolean;
   /** ISO timestamp. */
   lastPlayedAt: string;
+  /** Hint steps taken on the attempt shown. */
+  hintsUsed: number;
+  /** What those hint steps add (part of `penaltyMs`). */
+  hintPenaltyMs: number;
+  /** A solve that reached the server after it was made. */
+  late: boolean;
 }
 
 /**
@@ -493,7 +499,7 @@ export interface PracticeTechnique {
   /** The engine's name, e.g. NAKED_PAIR. */
   strategy: string;
   lessonDone: boolean;
-  /** There are drills of it to practise. */
+  /** There are drills of it to practice. */
   drillsAvailable: boolean;
   /** Drills finished (solved or given up on). */
   drillsTried: number;
@@ -1165,6 +1171,17 @@ export interface CoopBoard {
   /** Goes up with every digit placed. */
   version: number;
   completedAt: string | null;
+  /** The team's notes when the party shares them (bit d: digit d pencilled in); null otherwise. */
+  notes: number[] | null;
+  /** Goes up with every change to the shared notes. */
+  notesVersion: number;
+}
+
+/** A change to one cell's shared notes (pidoku-api's PartyController.NoteChange): digits added and removed, as bitmasks. */
+export interface NoteChange {
+  cell: number;
+  add: number;
+  remove: number;
 }
 
 /** A party as the player sees it (pidoku-api's PartyResponses.PartyState). */
@@ -1194,6 +1211,10 @@ export interface PartyState {
   board: CoopBoard | null;
   /** Co-op: the team's time with penalties, once every board is filled. */
   teamMs: number | null;
+  /** A finished party's rematch, while it's open or running. */
+  rematchCode: string | null;
+  /** Co-op: the team shares one set of notes. */
+  sharedNotes: boolean;
 }
 
 /** One of a race's puzzles, with the player's attempt at it (pidoku-api's PartyResponses.PartyPuzzle). */
@@ -1233,8 +1254,26 @@ export async function fetchPartyAllowance(signal?: AbortSignal): Promise<PartyAl
  *
  * @throws ApiError 403 without a Google sign-in, 429 (with `nextPartyAt`) once this week's are used
  */
-export async function createParty(mode: PartyMode, difficulties: Difficulty[]): Promise<PartyState> {
-  return request<PartyState>('/api/parties', { method: 'POST', body: { mode, difficulties }, token: await requireToken() }, BUSY);
+export async function createParty(mode: PartyMode, difficulties: Difficulty[], sharedNotes = false): Promise<PartyState> {
+  return request<PartyState>('/api/parties', { method: 'POST', body: { mode, difficulties, sharedNotes }, token: await requireToken() }, BUSY);
+}
+
+/**
+ * Changes a lobby's mode and puzzles (host only).
+ *
+ * @throws ApiError 409 once it has started or closed
+ */
+export async function updatePartySettings(code: string, mode: PartyMode, difficulties: Difficulty[], sharedNotes = false): Promise<PartyState> {
+  return request<PartyState>(`/api/parties/${encodeURIComponent(code)}/settings`, { method: 'PUT', body: { mode, difficulties, sharedNotes }, token: await requireToken() }, BUSY);
+}
+
+/**
+ * Opens a rematch of a finished party (host only), or answers with the one already open.
+ *
+ * @throws ApiError 429 (with `nextPartyAt`) once the host's parties for the week are used
+ */
+export async function startRematch(code: string): Promise<PartyState> {
+  return request<PartyState>(`/api/parties/${encodeURIComponent(code)}/rematch`, { method: 'POST', token: await requireToken() }, BUSY);
 }
 
 /** The party as the player sees it. */
@@ -1277,7 +1316,12 @@ export async function placeCoopDigit(code: string, position: number, cell: numbe
   return request<CoopMoveResult>(`/api/parties/${encodeURIComponent(code)}/boards/${position}/moves`, { method: 'POST', body: { cell, digit }, token: await requireToken() }, BUSY);
 }
 
-/** A party puzzle as the game plays it: kept in this browser under the party, not its share code. */
+/** Changes a co-op board's shared notes, answered with the board as it is now. */
+export async function updateCoopNotes(code: string, position: number, changes: NoteChange[]): Promise<CoopBoard> {
+  return request<CoopBoard>(`/api/parties/${encodeURIComponent(code)}/boards/${position}/notes`, { method: 'POST', body: { changes }, token: await requireToken() }, BUSY);
+}
+
+/** A party puzzle as the game plays it: kept in this browser under the party, not its share code (game/party.ts partyPuzzleId). */
 export function partyPuzzleDef(code: string, position: number, puzzle: RacePuzzle['puzzle']): PuzzleDef {
   return { ...toPuzzleDef({ ...puzzle, shareCode: '' }, `Puzzle ${position}`), id: `party-${code}-${position}`, shareCode: undefined };
 }

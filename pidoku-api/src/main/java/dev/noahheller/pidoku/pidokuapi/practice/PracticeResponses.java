@@ -46,7 +46,7 @@ public final class PracticeResponses {
      *
      * @param strategy        the engine's name for it, e.g. {@code NAKED_PAIR}
      * @param lessonDone      the player finished its lesson
-     * @param drillsAvailable there are drills of it to practise
+     * @param drillsAvailable there are drills of it to practice
      * @param drillsTried     drills of it the player finished (solved or gave up on)
      * @param drillsSolved    of those, the ones they got
      * @param firstTry        of those, the ones they got without a wrong answer or a hint

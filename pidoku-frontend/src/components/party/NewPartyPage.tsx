@@ -1,28 +1,24 @@
-import { Handshake, PartyPopper, Plus, Swords, Trash2 } from 'lucide-react';
+import { DoorOpen, PartyPopper } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ApiError, createParty, DIFFICULTIES, errorMessage, fetchPartyAllowance, type Difficulty, type PartyMode } from '../../api/client';
+import { ApiError, createParty, errorMessage, fetchPartyAllowance } from '../../api/client';
 import { useLoad } from '../../api/useLoad';
-import { MAX_PARTY_PUZZLES, partiesLeftText } from '../../game/party';
+import { normalizePartyCode, partiesLeftText } from '../../game/party';
 import { clearPlayerCaches } from '../../game/storage';
 import { reloadCosmetics } from '../cosmetics';
 import { GoogleButton } from '../GoogleButton';
 import { Card, LoadStatus, SubPage } from '../SubPage';
-
-const MODES: { mode: PartyMode; icon: typeof Swords; title: string; text: string }[] = [
-  { mode: 'race', icon: Swords, title: 'Race', text: 'Everyone gets the same puzzles at the same moment. Fastest to finish wins.' },
-  { mode: 'coop', icon: Handshake, title: 'Co-op', text: 'Everyone fills the same boards together, as a team.' },
-];
+import { PartySettingsFields, type PartySettings } from './PartySettingsFields';
 
 /**
- * `/party`: hosting a party. The host picks race or co-op and one to three puzzles' difficulties,
- * then gets a lobby with a link to send. Hosting needs Google; joining doesn't.
+ * `/party`: joining a party by its code, and hosting one. The host picks race or co-op and one to
+ * three puzzles' difficulties, then gets a lobby with a link and code to send. Hosting needs
+ * Google; joining doesn't.
  */
 export function NewPartyPage() {
   const { state, reload } = useLoad('party-allowance', (signal) => fetchPartyAllowance(signal));
   const allowance = state.status === 'loaded' ? state.value : null;
-  const [mode, setMode] = useState<PartyMode>('race');
-  const [difficulties, setDifficulties] = useState<Difficulty[]>(['easy']);
+  const [settings, setSettings] = useState<PartySettings>({ mode: 'race', difficulties: ['easy'], sharedNotes: false });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -31,7 +27,7 @@ export function NewPartyPage() {
     event.preventDefault();
     setBusy(true);
     setProblem(null);
-    createParty(mode, difficulties)
+    createParty(settings.mode, settings.difficulties, settings.sharedNotes)
       .then((party) => navigate(`/r/${party.code}`))
       .catch((e: unknown) => {
         setProblem(errorMessage(e));
@@ -39,13 +35,13 @@ export function NewPartyPage() {
         setBusy(false);
       });
   };
-  const setAt = (i: number, d: Difficulty) => setDifficulties((ds) => ds.map((x, j) => (j === i ? d : x)));
 
   const left = allowance ? partiesLeftText(allowance) : null;
   const none = allowance?.partiesLeft === 0;
 
   return (
     <SubPage back={{ to: '/', label: 'Puzzles' }} icon={PartyPopper} title="Host a party">
+      <JoinByCode />
       <LoadStatus state={state} onRetry={reload} />
       {allowance && !allowance.google && (
         <section className="card border border-base-300 bg-base-100 shadow-sm">
@@ -70,49 +66,7 @@ export function NewPartyPage() {
       )}
       {allowance?.google && (
         <form onSubmit={submit} className="grid gap-5">
-          <Card title="How you'll play">
-            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Mode">
-              {MODES.map(({ mode: m, icon: Icon, title, text }) => (
-                <label key={m} className={`flex cursor-pointer gap-3 rounded-box border p-3 ${mode === m ? 'border-primary bg-primary/10' : 'border-base-300'}`}>
-                  <input type="radio" name="mode" className="radio radio-primary radio-sm mt-0.5" checked={mode === m} onChange={() => setMode(m)} />
-                  <span className="grid gap-1">
-                    <span className="flex items-center gap-1.5 font-semibold">
-                      <Icon className="size-4" aria-hidden="true" /> {title}
-                    </span>
-                    <span className="text-sm text-base-content/70">{text}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </Card>
-          <Card title="Puzzles">
-            <ol className="grid gap-2">
-              {difficulties.map((d, i) => (
-                <li key={i} className="flex items-center gap-2">
-                  <label className="flex flex-1 items-center gap-3">
-                    <span className="w-20 text-sm text-base-content/70">Puzzle {i + 1}</span>
-                    <select className="select select-sm flex-1" aria-label={`Puzzle ${i + 1} difficulty`} value={d} onChange={(e) => setAt(i, e.target.value as Difficulty)}>
-                      {DIFFICULTIES.map((x) => (
-                        <option key={x} value={x}>
-                          {x[0].toUpperCase() + x.slice(1)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {difficulties.length > 1 && (
-                    <button type="button" className="btn btn-ghost btn-sm btn-square" aria-label={`Remove puzzle ${i + 1}`} onClick={() => setDifficulties((ds) => ds.filter((_, j) => j !== i))}>
-                      <Trash2 className="size-4" aria-hidden="true" />
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ol>
-            {difficulties.length < MAX_PARTY_PUZZLES && (
-              <button type="button" className="btn btn-plain btn-sm w-fit" onClick={() => setDifficulties((ds) => [...ds, ds.at(-1)!])}>
-                <Plus className="size-4" aria-hidden="true" /> Add a puzzle
-              </button>
-            )}
-          </Card>
+          <PartySettingsFields value={settings} onChange={setSettings} />
           {problem && (
             <div role="alert" className="alert alert-soft alert-warning">
               {problem}
@@ -136,5 +90,54 @@ export function NewPartyPage() {
         </form>
       )}
     </SubPage>
+  );
+}
+
+/** Joining a party by the code someone read out or sent, instead of its link. */
+function JoinByCode() {
+  const [input, setInput] = useState('');
+  const [invalid, setInvalid] = useState(false);
+  const navigate = useNavigate();
+  const join = (event: FormEvent) => {
+    event.preventDefault();
+    const code = normalizePartyCode(input);
+    setInvalid(code === null);
+    // Typing the code is the decision to join: the lobby joins them as it opens.
+    if (code) void navigate(`/r/${code}`, { state: { join: true } });
+  };
+  return (
+    <Card title="Join a party">
+      <form className="grid gap-2" onSubmit={join}>
+        <label htmlFor="party-code" className="text-sm text-base-content/70">
+          Got a code from the host? Type it here, or paste their link.
+        </label>
+        <div className="flex gap-2">
+          {/* text-base (16px) so iOS doesn't zoom in when the field is focused. */}
+          <input
+            id="party-code"
+            className="input min-w-0 flex-1 font-mono text-base uppercase placeholder:font-sans placeholder:normal-case"
+            value={input}
+            onChange={(e) => {
+              setInput(e.target.value);
+              setInvalid(false);
+            }}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            placeholder="e.g. 7KQ4M2XD"
+            aria-invalid={invalid}
+            aria-describedby={invalid ? 'party-code-error' : undefined}
+          />
+          <button type="submit" className="btn btn-plain" disabled={!input.trim()}>
+            <DoorOpen className="size-4" aria-hidden="true" /> Join
+          </button>
+        </div>
+        {invalid && (
+          <p id="party-code-error" className="text-sm text-error" role="alert">
+            That isn’t a party code: they’re 8 letters and digits, like 7KQ4M2XD.
+          </p>
+        )}
+      </form>
+    </Card>
   );
 }

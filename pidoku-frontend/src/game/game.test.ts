@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bundledPuzzles } from '../puzzles';
-import { gameReducer, newGame, toSaved, type GameAction, type GameState } from './game';
+import { gameReducer, newGame, noteChanges, toSaved, type GameAction, type GameState } from './game';
 import type { PuzzleDef } from './puzzleFile';
 import { candidateMask } from './rules';
 
@@ -262,5 +262,35 @@ describe('a co-op board shared from the server', () => {
     const start = newGame(easy);
     expect(play(start, { type: 'shared', values: easy.givens })).toBe(start);
     expect(play(start, { type: 'shared', values: easy.solution! }).completed).toBe(true);
+  });
+});
+
+describe('shared notes (co-op)', () => {
+  const second = easy.givens.indexOf(0, firstEmpty + 1);
+  const zeros = easy.givens.map(() => 0);
+  const withNote = (notes: number[], cell: number, mask: number) => notes.map((n, i) => (i === cell ? mask : n));
+
+  it('lists what changed per cell: the digits added and removed', () => {
+    expect(noteChanges(withNote(zeros, 3, 0b0110), withNote(zeros, 3, 0b1100))).toEqual([{ cell: 3, add: 0b1000, remove: 0b0010 }]);
+    expect(noteChanges(zeros, zeros)).toEqual([]);
+  });
+
+  it('takes in the team’s changes without losing the player’s own, still on its way', () => {
+    // The player pencils a 2 into one cell; the team's next version (without it yet) adds a 4 to another.
+    const mine = play(newGame(easy), { type: 'select', index: firstEmpty }, { type: 'input', digit: 2, asNote: true });
+    const merged = play(mine, { type: 'sharedNotes', from: zeros, to: withNote(zeros, second, 1 << 4) });
+    expect(merged.notes[firstEmpty]).toBe(1 << 2);
+    expect(merged.notes[second]).toBe(1 << 4);
+    // Undo takes back only the player's own note.
+    const undone = play(merged, { type: 'undo' });
+    expect(undone.notes[firstEmpty]).toBe(0);
+    expect(undone.notes[second]).toBe(1 << 4);
+  });
+
+  it('removes what the team removed, and changes nothing when nothing changed', () => {
+    const noted = play(newGame(easy), { type: 'select', index: firstEmpty }, { type: 'input', digit: 2, asNote: true }, { type: 'input', digit: 3, asNote: true });
+    const team = withNote(zeros, firstEmpty, (1 << 2) | (1 << 3));
+    expect(play(noted, { type: 'sharedNotes', from: team, to: withNote(zeros, firstEmpty, 1 << 3) }).notes[firstEmpty]).toBe(1 << 3);
+    expect(play(noted, { type: 'sharedNotes', from: team, to: team })).toBe(noted);
   });
 });

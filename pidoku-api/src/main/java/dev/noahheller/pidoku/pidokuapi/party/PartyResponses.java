@@ -61,10 +61,15 @@ public final class PartyResponses {
     /**
      * A co-op party's shared board, the one being played: everyone's correct digits on it so far.
      *
-     * @param values  the digits placed, givens included, flat and row-major; 0 for empty
-     * @param version goes up with every digit placed, so a poll can tell if anything changed
+     * @param values       the digits placed, givens included, flat and row-major; 0 for empty
+     * @param version      goes up with every digit placed, so a poll can tell if anything changed
+     * @param notes        the team's notes when the party shares them, one bitmask per cell (bit d:
+     *                     digit d pencilled in); null when each player keeps their own
+     * @param notesVersion goes up with every change to the shared notes, so an older answer can be
+     *                     told from a newer one
      */
-    public record CoopBoard(int position, int[] values, int version, Instant completedAt) {
+    public record CoopBoard(int position, int[] values, int version, Instant completedAt, int[] notes,
+                            int notesVersion) {
     }
 
     /**
@@ -82,11 +87,14 @@ public final class PartyResponses {
      * @param members        in the lobby by when they joined; once started, by standing
      * @param board          co-op: the board being played, for members; null otherwise
      * @param teamMs         co-op: the team's time once every board is filled, plus penalties
+     * @param rematchCode    a finished party's rematch, while it's open or running; null otherwise
+     * @param sharedNotes    co-op: the team shares one set of notes (see {@link CoopBoard#notes()})
      */
     public record PartyState(String code, PartyMode mode, PartyStatus status, boolean member, boolean host,
                              List<Difficulty> difficulties, List<String> shareCodes, Instant createdAt,
                              Instant lobbyExpiresAt, Instant startsAt, Instant finishedAt, Instant serverTime,
-                             Long pollAfterMs, int maxMembers, List<Member> members, CoopBoard board, Long teamMs) {
+                             Long pollAfterMs, int maxMembers, List<Member> members, CoopBoard board, Long teamMs,
+                             String rematchCode, boolean sharedNotes) {
     }
 
     /**

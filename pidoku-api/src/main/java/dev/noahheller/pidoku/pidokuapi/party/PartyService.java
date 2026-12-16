@@ -71,6 +71,10 @@ public class PartyService {
     public static final Duration TIME_LIMIT = Duration.ofHours(2);
     /** A racer who hasn't reported for this long shows as away. */
     static final Duration AWAY_AFTER = Duration.ofSeconds(15);
+    /** How long after a party finishes its results page keeps polling, to follow a rematch. */
+    static final Duration REMATCH_WINDOW = LOBBY_TTL;
+    /** How often it polls meanwhile. */
+    static final long REMATCH_POLL_MS = 4000L;
 
     private final JdbcClient jdbc;
     private final PuzzleService puzzleService;
@@ -86,7 +90,7 @@ public class PartyService {
 
     /** A party's row. */
     record Party(long id, String code, PartyMode mode, Long hostId, PartyStatus status, Instant createdAt,
-                 Instant startsAt, Instant finishedAt) {
+                 Instant startsAt, Instant finishedAt, Long rematchId, boolean sharedNotes) {
 
         boolean started(Instant now) {
             return startsAt != null && !now.isBefore(startsAt);
@@ -136,16 +140,32 @@ public class PartyService {
      * @throws PartyLimitException     if they've used this week's parties
      */
     @Transactional
-    public PartyState create(Player player, PartyMode mode, List<Difficulty> difficulties) {
-        if (!player.isGoogle()) {
-            throw new GoogleRequiredException();
-        }
+    public PartyState create(Player player, PartyMode mode, List<Difficulty> difficulties, boolean sharedNotes) {
+        validate(mode, difficulties);
+        return state(player, open(player, mode, difficulties, sharedNotes));
+    }
+
+    /** @throws InvalidPartyException for no mode, or no difficulties or too many */
+    private static void validate(PartyMode mode, List<Difficulty> difficulties) {
         if (mode == null) {
             throw new InvalidPartyException("Choose a mode: race or coop.");
         }
         if (difficulties == null || difficulties.isEmpty() || difficulties.size() > MAX_PUZZLES
                 || difficulties.contains(null)) {
             throw new InvalidPartyException("A party has 1 to " + MAX_PUZZLES + " puzzles.");
+        }
+    }
+
+    /**
+     * Opens a lobby with the player as host and only member, closing one they already had open.
+     *
+     * @return its code
+     * @throws GoogleRequiredException if the player hasn't signed in with Google
+     * @throws PartyLimitException     if they've used this week's parties
+     */
+    private String open(Player player, PartyMode mode, List<Difficulty> difficulties, boolean sharedNotes) {
+        if (!player.isGoogle()) {
+            throw new GoogleRequiredException();
         }
         // One at a time per host, for the open-lobby rule and the limit.
         jdbc.sql("SELECT id FROM players WHERE id = :id FOR UPDATE").param("id", player.getId()).query(Long.class).single();
@@ -159,14 +179,22 @@ public class PartyService {
                 .update();
         String code = codes.nextUnused("party code", c -> find(c).isPresent());
         long partyId = jdbc.sql("""
-                        INSERT INTO parties (code, mode, host_id, created_at)
-                        VALUES (:code, :mode, :host, :now) RETURNING id
+                        INSERT INTO parties (code, mode, host_id, created_at, shared_notes)
+                        VALUES (:code, :mode, :host, :now, :sharedNotes) RETURNING id
                         """)
                 .param("code", code)
                 .param("mode", mode.name())
+                .param("sharedNotes", mode == PartyMode.COOP && sharedNotes)
                 .param("host", player.getId())
                 .param("now", at(now))
                 .query(Long.class).single();
+        insertPuzzles(partyId, difficulties);
+        addMember(partyId, player.getId(), now);
+        return code;
+    }
+
+    /** The party's puzzles, by difficulty: picked when it starts. */
+    private void insertPuzzles(long partyId, List<Difficulty> difficulties) {
         for (int i = 0; i < difficulties.size(); i++) {
             jdbc.sql("INSERT INTO party_puzzles (party_id, position, difficulty) VALUES (:party, :position, :difficulty)")
                     .param("party", partyId)
@@ -174,8 +202,79 @@ public class PartyService {
                     .param("difficulty", difficulties.get(i).name())
                     .update();
         }
-        addMember(partyId, player.getId(), now);
-        return state(player, code);
+    }
+
+    /**
+     * Changes a lobby's mode, puzzles and whether co-op notes are shared (host only). Its puzzles
+     * aren't picked until it starts, so the new difficulties simply replace the old ones.
+     *
+     * @throws NotAllowedException    if the player isn't the host
+     * @throws PartyConflictException if it has started or closed
+     * @throws InvalidPartyException  for no mode, or no difficulties or too many
+     */
+    @Transactional
+    public PartyState settings(Player player, String code, PartyMode mode, List<Difficulty> difficulties,
+                               boolean sharedNotes) {
+        validate(mode, difficulties);
+        Party party = settle(lock(code));
+        if (!Objects.equals(party.hostId(), player.getId())) {
+            throw new NotAllowedException("Only the host can change the party.");
+        }
+        if (party.status() != PartyStatus.LOBBY) {
+            throw new PartyConflictException(party.status() == PartyStatus.CANCELLED
+                    ? "This party has closed." : "This party has already started.");
+        }
+        jdbc.sql("UPDATE parties SET mode = :mode, shared_notes = :sharedNotes WHERE id = :id")
+                .param("mode", mode.name())
+                .param("sharedNotes", mode == PartyMode.COOP && sharedNotes)
+                .param("id", party.id())
+                .update();
+        jdbc.sql("DELETE FROM party_puzzles WHERE party_id = :party").param("party", party.id()).update();
+        insertPuzzles(party.id(), difficulties);
+        return state(player, party.code());
+    }
+
+    /**
+     * Opens a rematch of a finished party (host only): a new lobby with the same mode and puzzles'
+     * difficulties, which the finished party then points at ({@link PartyState#rematchCode()}), so
+     * the others on its results page follow. Asking again while that lobby is open, or its party is
+     * running, answers with it. Counts toward the weekly limit when it starts, like any party.
+     *
+     * @throws NotAllowedException    if the player isn't the host
+     * @throws PartyConflictException if the party hasn't finished
+     * @throws PartyLimitException    if the host has used this week's parties
+     */
+    @Transactional
+    public PartyState rematch(Player player, String code) {
+        Party party = settle(lock(code));
+        if (!Objects.equals(party.hostId(), player.getId())) {
+            throw new NotAllowedException("Only the host can start a rematch.");
+        }
+        if (party.status() != PartyStatus.FINISHED) {
+            throw new PartyConflictException("A rematch can only follow a finished party.");
+        }
+        Optional<Party> current = rematchOf(party);
+        if (current.isPresent()) {
+            return state(player, current.get().code());
+        }
+        List<Difficulty> difficulties = puzzles(party.id()).stream().map(PartyPuzzleRow::difficulty).toList();
+        String rematch = open(player, party.mode(), difficulties, party.sharedNotes());
+        jdbc.sql("UPDATE parties SET rematch_id = (SELECT id FROM parties WHERE code = :rematch) WHERE id = :id")
+                .param("rematch", rematch).param("id", party.id()).update();
+        return state(player, rematch);
+    }
+
+    /** The party's rematch while it's still open or running; not once it has closed or finished. */
+    private Optional<Party> rematchOf(Party party) {
+        if (party.rematchId() == null) {
+            return Optional.empty();
+        }
+        return jdbc.sql("SELECT * FROM parties WHERE id = :id")
+                .param("id", party.rematchId())
+                .query(PartyService::party)
+                .optional()
+                .map(this::settle)
+                .filter(r -> r.status() == PartyStatus.LOBBY || r.status() == PartyStatus.RUNNING);
     }
 
     /**
@@ -325,14 +424,18 @@ public class PartyService {
         }
 
         List<CoopBoardRow> boards = party.mode() == PartyMode.COOP ? coopBoards(party.id()) : List.of();
-        CoopBoard board = member && party.started(now) ? openBoard(boards) : null;
+        CoopBoard board = member && party.started(now) ? openBoard(boards, party.sharedNotes()) : null;
         Long teamMs = party.mode() == PartyMode.COOP && party.status() == PartyStatus.FINISHED
                 ? teamMs(party, boards, members) : null;
 
+        String rematchCode = party.status() == PartyStatus.FINISHED ? rematchOf(party).map(Party::code).orElse(null) : null;
         Long pollAfterMs = switch (party.status()) {
             case LOBBY -> 3000L;
             case RUNNING -> party.mode() == PartyMode.COOP ? 1500L : 2500L;
-            case FINISHED, CANCELLED -> null;
+            // Its results page watches for a rematch for a while, so the others can follow the host.
+            case FINISHED -> party.rematchId() == null && party.finishedAt().plus(REMATCH_WINDOW).isAfter(now)
+                    ? REMATCH_POLL_MS : null;
+            case CANCELLED -> null;
         };
         List<String> shareCodes = party.status() == PartyStatus.FINISHED
                 ? puzzles.stream().map(PartyPuzzleRow::shareCode).toList() : List.of();
@@ -340,7 +443,8 @@ public class PartyService {
                 Objects.equals(party.hostId(), player.getId()),
                 puzzles.stream().map(PartyPuzzleRow::difficulty).toList(), shareCodes, party.createdAt(),
                 party.status() == PartyStatus.LOBBY ? party.createdAt().plus(LOBBY_TTL) : null,
-                party.startsAt(), party.finishedAt(), now, pollAfterMs, MAX_MEMBERS, members, board, teamMs);
+                party.startsAt(), party.finishedAt(), now, pollAfterMs, MAX_MEMBERS, members, board, teamMs,
+                rematchCode, party.sharedNotes());
     }
 
     /**
@@ -514,24 +618,39 @@ public class PartyService {
     }
 
     /** A shared board's row. */
-    record CoopBoardRow(int position, String board, int version, Instant completedAt) {
+    /** A co-op board; {@code notes} as stored (see {@link CoopNotes}), null until first changed. */
+    record CoopBoardRow(int position, String board, int version, Instant completedAt, String notes, int notesVersion) {
+
+        static CoopBoardRow of(ResultSet rs, int row) throws SQLException {
+            return new CoopBoardRow(rs.getInt("position"), rs.getString("board"), rs.getInt("version"),
+                    instant(rs, "completed_at"), rs.getString("notes"), rs.getInt("notes_version"));
+        }
+
+        /** As players see it: with the team's notes when the party shares them. */
+        CoopBoard response(boolean sharedNotes) {
+            int[] values = Grids.toCells(board);
+            return new CoopBoard(position, values, version, completedAt,
+                    sharedNotes ? CoopNotes.parse(notes, values.length) : null, notesVersion);
+        }
     }
 
     List<CoopBoardRow> coopBoards(long partyId) {
-        return jdbc.sql("SELECT position, board, version, completed_at FROM coop_boards WHERE party_id = :party ORDER BY position")
+        return jdbc.sql("""
+                        SELECT position, board, version, completed_at, notes, notes_version
+                        FROM coop_boards WHERE party_id = :party ORDER BY position
+                        """)
                 .param("party", partyId)
-                .query((rs, i) -> new CoopBoardRow(rs.getInt("position"), rs.getString("board"), rs.getInt("version"),
-                        instant(rs, "completed_at")))
+                .query(CoopBoardRow::of)
                 .list();
     }
 
     /** The board being played: the first one not filled yet, or the last once all are. */
-    private static CoopBoard openBoard(List<CoopBoardRow> boards) {
+    private static CoopBoard openBoard(List<CoopBoardRow> boards, boolean sharedNotes) {
         if (boards.isEmpty()) {
             return null;
         }
         CoopBoardRow open = boards.stream().filter(b -> b.completedAt() == null).findFirst().orElse(boards.getLast());
-        return new CoopBoard(open.position(), Grids.toCells(open.board()), open.version(), open.completedAt());
+        return open.response(sharedNotes);
     }
 
     /** Each member's correct digits placed and mistakes, by player. */
@@ -630,7 +749,8 @@ public class PartyService {
     private static Party party(ResultSet rs, int row) throws SQLException {
         return new Party(rs.getLong("id"), rs.getString("code"), PartyMode.valueOf(rs.getString("mode")),
                 (Long) rs.getObject("host_id", Long.class), PartyStatus.valueOf(rs.getString("status")),
-                instant(rs, "created_at"), instant(rs, "starts_at"), instant(rs, "finished_at"));
+                instant(rs, "created_at"), instant(rs, "starts_at"), instant(rs, "finished_at"),
+                (Long) rs.getObject("rematch_id", Long.class), rs.getBoolean("shared_notes"));
     }
 
     private void addMember(long partyId, long playerId, Instant now) {
