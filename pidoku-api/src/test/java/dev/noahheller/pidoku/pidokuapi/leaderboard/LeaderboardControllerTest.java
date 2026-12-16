@@ -100,13 +100,13 @@ class LeaderboardControllerTest extends IntegrationTest {
 
         assertThat(leaderboard("difficulty=hard")).hasStatusOk().bodyJson().isStrictlyEqualTo("""
                 {
-                  "date": "%s", "difficulty": "hard", "shareCode": "%s", "friendsOnly": false, "cleanOnly": false, "total": 3,
+                  "date": "%s", "difficulty": "hard", "shareCode": "%s", "friendsOnly": false, "cleanOnly": false, "autoNotesShown": false, "total": 3,
                   "entries": [
-                    {"rank": 1, "displayName": "Alice", "profileId": null, "elapsedMs": 200000, "penaltyMs": 12000, "mistakes": 1, "hintsUsed": 0, "late": false, "you": false,
+                    {"rank": 1, "displayName": "Alice", "profileId": null, "elapsedMs": 200000, "penaltyMs": 12000, "mistakes": 1, "hintsUsed": 0, "autoNotesUsed": false, "late": false, "you": false,
                      "fastestClean": false, "supporter": false, "playerId": null, "friend": false},
-                    {"rank": 2, "displayName": "Bob", "profileId": null, "elapsedMs": 300000, "penaltyMs": 12000, "mistakes": 1, "hintsUsed": 0, "late": false, "you": false,
+                    {"rank": 2, "displayName": "Bob", "profileId": null, "elapsedMs": 300000, "penaltyMs": 12000, "mistakes": 1, "hintsUsed": 0, "autoNotesUsed": false, "late": false, "you": false,
                      "fastestClean": false, "supporter": false, "playerId": null, "friend": false},
-                    {"rank": 3, "displayName": null, "profileId": null, "elapsedMs": 400000, "penaltyMs": 12000, "mistakes": 1, "hintsUsed": 0, "late": false, "you": false,
+                    {"rank": 3, "displayName": null, "profileId": null, "elapsedMs": 400000, "penaltyMs": 12000, "mistakes": 1, "hintsUsed": 0, "autoNotesUsed": false, "late": false, "you": false,
                      "fastestClean": false, "supporter": false, "playerId": null, "friend": false}
                   ],
                   "you": null,
@@ -255,6 +255,30 @@ class LeaderboardControllerTest extends IntegrationTest {
         solve("alice", hard, 200, 10, true);
 
         assertThat(leaderboard("difficulty=hard")).bodyJson().extractingPath("$.entries[0].late").isEqualTo(true);
+    }
+
+    @Test
+    void autoNotesSolvesAreHiddenUnlessAskedFor() {
+        solve("alice", 200);
+        solve("bob", 300);
+        solve("carol", 400);
+        jdbc.update("UPDATE attempts SET auto_notes_used = true WHERE player_id IN "
+                + "(SELECT id FROM players WHERE firebase_uid IN ('alice', 'carol'))");
+
+        // Hidden by default, except the viewer's own, which still shows (and ranks) with its marker.
+        var hidden = assertThat(leaderboardAs("carol", "difficulty=hard")).bodyJson();
+        hidden.extractingPath("$.autoNotesShown").isEqualTo(false);
+        hidden.extractingPath("$.total").isEqualTo(2);
+        hidden.extractingPath("$.entries[*].rank").isEqualTo(List.of(1, 2));
+        hidden.extractingPath("$.entries[*].you").isEqualTo(List.of(false, true));
+        hidden.extractingPath("$.entries[*].autoNotesUsed").isEqualTo(List.of(false, true));
+
+        var shown = assertThat(leaderboard("difficulty=hard&autoNotes=true")).bodyJson();
+        shown.extractingPath("$.autoNotesShown").isEqualTo(true);
+        shown.extractingPath("$.entries[*].autoNotesUsed").isEqualTo(List.of(true, false, true));
+
+        assertThat(mvc.get().uri("/api/puzzles/{code}/leaderboard", hard.getShareCode()).exchange())
+                .bodyJson().extractingPath("$.total").isEqualTo(1);
     }
 
     @Test

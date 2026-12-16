@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, CloudOff, Coffee, Lightbulb, Target, UserPlus } from 'lucide-react';
+import { ChevronDown, ChevronRight, CloudOff, Coffee, Lightbulb, Sparkles, Target, UserPlus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { fetchLeaderboard, fetchPuzzleLeaderboard, type Difficulty, type Leaderboard, type LeaderboardEntry } from '../api/client';
@@ -9,8 +9,10 @@ import { gapLine, photoFinishes, standing } from '../game/leaderboardStats';
 import {
   loadLeaderboardRanking,
   loadLeaderboardScope,
+  loadLeaderboardShowAutoNotes,
   saveLeaderboardRanking,
   saveLeaderboardScope,
+  saveLeaderboardShowAutoNotes,
   type LeaderboardRanking,
   type LeaderboardScope,
 } from '../game/storage';
@@ -25,17 +27,22 @@ type LeaderboardViewProps = LeaderboardSource & { title?: string };
 /**
  * One puzzle's leaderboard: a daily's, or any shared puzzle's (challenge links). Two switches, both remembered: whose times (everyone or friends), and
  * how they're ranked (fastest overall, with time added for mistakes and hints, or clean: only
- * solves with no mistakes and no hints).
+ * solves with no mistakes and no hints). On Expert and Fiendish a third, also remembered: whether
+ * other players' solves that used Auto notes are shown (hidden by default; the player's own always is).
  * Each player's first solve counts, timed by the game's clock (which pauses while they're away).
  */
 export function LeaderboardView({ title, ...source }: LeaderboardViewProps) {
   const [scope, setScope] = useState<LeaderboardScope>(loadLeaderboardScope);
   const [ranking, setRanking] = useState<LeaderboardRanking>(loadLeaderboardRanking);
-  const filter = { friendsOnly: scope === 'friends', cleanOnly: ranking === 'clean' };
+  const [showAutoNotes, setShowAutoNotes] = useState(loadLeaderboardShowAutoNotes);
+  const filter = { friendsOnly: scope === 'friends', cleanOnly: ranking === 'clean', autoNotes: showAutoNotes };
   const which = 'shareCode' in source ? source.shareCode : `${source.date}/${source.difficulty}`;
-  const { state, reload } = useLoad(`${which}/${scope}/${ranking}`, (signal) =>
+  const { state, reload } = useLoad(`${which}/${scope}/${ranking}/${showAutoNotes}`, (signal) =>
     'shareCode' in source ? fetchPuzzleLeaderboard(source.shareCode, filter, signal) : fetchLeaderboard(source.date, source.difficulty, filter, signal),
   );
+  // Auto notes only exist on Expert and Fiendish; a shared puzzle's difficulty comes with its board.
+  const difficulty = 'difficulty' in source ? source.difficulty : state.status === 'loaded' ? state.value.difficulty : null;
+  const autoNotesPossible = difficulty === 'expert' || difficulty === 'fiendish';
 
   return (
     <div className="grid gap-3">
@@ -65,6 +72,20 @@ export function LeaderboardView({ title, ...source }: LeaderboardViewProps) {
             saveLeaderboardRanking(r);
           }}
         />
+        {autoNotesPossible && (
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="toggle toggle-sm toggle-primary"
+              checked={showAutoNotes}
+              onChange={(e) => {
+                setShowAutoNotes(e.target.checked);
+                saveLeaderboardShowAutoNotes(e.target.checked);
+              }}
+            />
+            Show Auto notes solves
+          </label>
+        )}
       </div>
       <p className="text-xs text-base-content/60">
         {ranking === 'clean' ? 'Only solves with no mistakes and no hints, fastest first.' : 'Fastest time, plus penalties: 12 s for one mistake, 48 s for two, 1:48 for three…, and up to 90 s per hint.'}
@@ -92,7 +113,7 @@ export function Switch<T extends string>({ label, options, value, onChange }: { 
 
 function Board({ board }: { board: Leaderboard }) {
   if (board.total === 0) {
-    const what = board.cleanOnly ? ' without a mistake or a hint' : '';
+    const what = without(board);
     return board.friendsOnly ? (
       <p className="text-sm text-base-content/60">
         None of your friends has solved this one{what} yet.{' '}
@@ -140,7 +161,7 @@ function Board({ board }: { board: Leaderboard }) {
         </p>
       )}
       <p className="text-xs text-base-content/60">
-        {board.total} {board.total === 1 ? 'player has' : 'players have'} solved it{board.cleanOnly ? ' without a mistake or a hint' : ''}. Each player's first solve counts. Times are time spent on the puzzle: the clock pauses while a player is away.
+        {board.total} {board.total === 1 ? 'player has' : 'players have'} solved it{without(board)}. Each player's first solve counts. Times are time spent on the puzzle: the clock pauses while a player is away.
       </p>
       {board.friendsOnly && board.total === 1 && board.you && (
         <p className="text-sm text-base-content/60">
@@ -152,6 +173,17 @@ function Board({ board }: { board: Leaderboard }) {
       )}
     </div>
   );
+}
+
+/**
+ * What the board's solves were made without, for "solved it…": mistakes and hints on the clean
+ * ranking, and Auto notes while those are hidden (only Expert and Fiendish have them).
+ */
+function without(board: Leaderboard): string {
+  const autoNotesHidden = !board.autoNotesShown && (board.difficulty === 'expert' || board.difficulty === 'fiendish');
+  if (board.cleanOnly && autoNotesHidden) return ' without a mistake, a hint or Auto notes';
+  if (board.cleanOnly) return ' without a mistake or a hint';
+  return autoNotesHidden ? ' without Auto notes' : '';
 }
 
 /** The fastest clean solve: a line under the list, with what its badge means. */
@@ -263,6 +295,12 @@ function Row({ entry, photoFinish, showClean, withPenalty }: { entry: Leaderboar
         <span className="relative z-10 text-warning" title={`${entry.hintsUsed} hint step${entry.hintsUsed === 1 ? '' : 's'}`}>
           <Lightbulb className="size-4" aria-hidden="true" />
           <span className="sr-only">Used hints</span>
+        </span>
+      )}
+      {entry.autoNotesUsed && (
+        <span className="relative z-10 text-info" title="Used Auto notes (no penalty)">
+          <Sparkles className="size-4" aria-hidden="true" />
+          <span className="sr-only">Used Auto notes</span>
         </span>
       )}
       <span className={`w-14 text-right tabular-nums ${withPenalty ? 'text-base-content/70' : 'font-semibold'}`}>

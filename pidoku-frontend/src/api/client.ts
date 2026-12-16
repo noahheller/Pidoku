@@ -128,6 +128,8 @@ export interface LeaderboardEntry {
   mistakes: number;
   /** Hint steps revealed. */
   hintsUsed: number;
+  /** The player used Auto notes (Expert and Fiendish). A marker only: no penalty, and it still ranks as clean. */
+  autoNotesUsed: boolean;
   /** Sent late, so the time is partly what the player's device claimed. */
   late: boolean;
   /** The signed-in player's own solve. */
@@ -152,6 +154,8 @@ export interface Leaderboard {
   friendsOnly: boolean;
   /** Only solves with no mistakes and no hints are ranked. */
   cleanOnly: boolean;
+  /** Solves that used Auto notes are ranked; when false only the viewer's own such solve is. */
+  autoNotesShown: boolean;
   /** Everyone ranked, including those beyond `entries`. */
   total: number;
   /** The fastest, best first (at most 50). */
@@ -172,6 +176,8 @@ export interface LeaderboardFilter {
   friendsOnly: boolean;
   /** Rank only solves with no mistakes. */
   cleanOnly: boolean;
+  /** Also rank other players' solves that used Auto notes (hidden by default). Optional: false when left out. */
+  autoNotes?: boolean;
 }
 
 /** The player's run of consecutive dates with a solved daily (pidoku-api's Streak). */
@@ -987,8 +993,8 @@ export async function fetchPuzzleLeaderboard(shareCode: string, filter: Leaderbo
   return leaderboardAt(`/api/puzzles/${encodeURIComponent(shareCode)}/leaderboard`, [], filter, signal);
 }
 
-async function leaderboardAt(path: string, params: string[], { friendsOnly, cleanOnly }: LeaderboardFilter, signal?: AbortSignal): Promise<Leaderboard> {
-  const query = [...params, ...(friendsOnly ? ['friends=true'] : []), ...(cleanOnly ? ['clean=true'] : [])].join('&');
+async function leaderboardAt(path: string, params: string[], { friendsOnly, cleanOnly, autoNotes }: LeaderboardFilter, signal?: AbortSignal): Promise<Leaderboard> {
+  const query = [...params, ...(friendsOnly ? ['friends=true'] : []), ...(cleanOnly ? ['clean=true'] : []), ...(autoNotes ? ['autoNotes=true'] : [])].join('&');
   const url = query ? `${path}?${query}` : path;
   if (friendsOnly) return request<Leaderboard>(url, { token: await requireToken(), signal }, BUSY);
   return withOptionalToken<Leaderboard>(url, await idToken(), signal, BUSY);

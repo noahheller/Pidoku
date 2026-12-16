@@ -12,6 +12,8 @@ import java.util.List;
  * @param shareCode   the puzzle's share code, for its link
  * @param friendsOnly whether only the viewer and their friends are ranked
  * @param cleanOnly   whether only solves with no mistakes and no hints are ranked
+ * @param autoNotesShown whether solves that used Auto notes are ranked; when false only the
+ *                    viewer's own such solve is
  * @param total       how many players are ranked, including any beyond {@code entries}
  * @param entries     the fastest, best first, at most {@link LeaderboardService#TOP} of them
  * @param you          the viewer's own entry, also when it's beyond {@code entries}; null if they
@@ -22,7 +24,8 @@ import java.util.List;
  *                     their solve here: the game asks them to sign in to be ranked for everyone.
  *                     False when signed out.
  */
-public record Leaderboard(LocalDate date, Difficulty difficulty, String shareCode, boolean friendsOnly, boolean cleanOnly, int total,
+public record Leaderboard(LocalDate date, Difficulty difficulty, String shareCode, boolean friendsOnly, boolean cleanOnly,
+                          boolean autoNotesShown, int total,
                           List<Entry> entries, Entry you, Entry fastestClean, boolean signInToRank) {
 
     /**
@@ -36,6 +39,8 @@ public record Leaderboard(LocalDate date, Difficulty difficulty, String shareCod
      * @param elapsedMs   the solve time: the game's timer, or the server's for solves without one
      * @param penaltyMs   added to {@code elapsedMs} for mistakes and hints; the sum is what's ranked
      * @param hintsUsed   hint steps revealed
+     * @param autoNotesUsed the player used Auto notes (Expert and Fiendish). A marker only: no
+     *                    penalty, and it doesn't keep a solve off the clean ranking
      * @param late        the solve was sent late, so its time is partly the client's claim
      * @param you          this is the viewer's own solve
      * @param fastestClean the fastest solve with no mistakes and no hints on this board (ties all count)
@@ -47,7 +52,7 @@ public record Leaderboard(LocalDate date, Difficulty difficulty, String shareCod
      * @param friend       the player is one of the viewer's friends
      */
     public record Entry(int rank, String displayName, Long profileId, long elapsedMs, long penaltyMs, int mistakes,
-                        int hintsUsed, boolean late, boolean you, boolean fastestClean, boolean supporter,
+                        int hintsUsed, boolean autoNotesUsed, boolean late, boolean you, boolean fastestClean, boolean supporter,
                         Long playerId, boolean friend) {
     }
 }
