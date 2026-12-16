@@ -35,8 +35,10 @@ public record SolveLog(List<Placement> placements, List<Long> hints) {
 
     /**
      * The log, if it's one the puzzle could have: within the caps, times in order, cells in the
-     * board and not givens, Pidoku digits, and every cell it touches left with the solution's digit.
-     * Empty otherwise, never an exception: a bad log is dropped, never the solve it came with.
+     * board and not givens, Pidoku digits, and every cell it touches after its last
+     * {@link Placement#RESUMED} marker left with the solution's digit (before one, a digit from
+     * another device or a restart may have replaced it unlogged). Empty otherwise, never an
+     * exception: a bad log is dropped, never the solve it came with.
      *
      * @param placements {@code [t, cell, digit]} each, as sent; digit 0 for an erase, and
      *                   {@code [t, -1, 0]} where the clock resumed ({@link Placement#RESUMED})
@@ -62,6 +64,9 @@ public record SolveLog(List<Placement> placements, List<Long> hints) {
             if (cell == Placement.RESUMED && digit == PidokuRules.EMPTY) {
                 previous = t;
                 parsed.add(Placement.resumed(t));
+                // What's on the board now came partly from elsewhere (another device, a restart), so a
+                // cell last written before this may hold anything: only later writes are checked.
+                last.clear();
                 continue;
             }
             if (cell < 0 || cell >= (long) size * size || givens[(int) cell] != PidokuRules.EMPTY) return Optional.empty();

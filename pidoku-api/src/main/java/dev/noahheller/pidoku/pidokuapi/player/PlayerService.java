@@ -214,6 +214,17 @@ public class PlayerService {
                         """)
                 .param("from", from).param("to", to).update();
 
+        // Where both are in the same party the Google player's race is the one that stands, as their
+        // membership does below (one attempt per puzzle per party: attempts_party_puzzle_key, V28). The
+        // anonymous player's attempts there leave it: unfinished ones are deleted, their clock being
+        // the party's; solves stay on the puzzle's leaderboard and in history.
+        String inSharedParty = """
+                a.player_id = :from AND a.party_id IS NOT NULL
+                AND EXISTS (SELECT 1 FROM party_members t WHERE t.party_id = a.party_id AND t.player_id = :to)""";
+        jdbc.sql("DELETE FROM attempts a WHERE a.completed_at IS NULL AND " + inSharedParty)
+                .param("from", from).param("to", to).update();
+        jdbc.sql("UPDATE attempts a SET party_id = NULL WHERE " + inSharedParty)
+                .param("from", from).param("to", to).update();
         // At most one unfinished attempt per puzzle (attempts_open_key): keep the Google player's.
         jdbc.sql("""
                         DELETE FROM attempts a
@@ -274,6 +285,8 @@ public class PlayerService {
                         """)
                 .param("from", from).param("to", to).update();
         jdbc.sql("DELETE FROM friend_requests WHERE sender_id = :from OR recipient_id = :from").param("from", from).update();
+        // Their sends of the last day still count toward the daily limit (V29).
+        jdbc.sql("UPDATE friend_request_sends SET sender_id = :to WHERE sender_id = :from").param("from", from).param("to", to).update();
         jdbc.sql("""
                         DELETE FROM friend_requests r
                         WHERE (r.sender_id = :to OR r.recipient_id = :to)
@@ -305,7 +318,7 @@ public class PlayerService {
 
     /**
      * Deletes the player a token belongs to and everything kept about them: their attempts (so
-     * their times leave every leaderboard) with their solve logs, their analytics events, their practice drills and lessons, their friendships and friend requests in both directions, their party memberships and co-op moves, their
+     * their times leave every leaderboard) with their solve logs, their analytics events, their practice drills and lessons, their friendships and friend requests in both directions (and the log of requests they sent), their party memberships and co-op moves, their
      * supporter code and Ko-fi payment records, and the player itself. Does nothing if the player doesn't exist, so deleting twice is harmless. The Firebase
      * account is deleted by the app, which holds the sign-in.
      */
@@ -315,6 +328,7 @@ public class PlayerService {
             long id = player.getId();
             jdbc.sql("DELETE FROM friendships WHERE player_id = :id OR friend_id = :id").param("id", id).update();
             jdbc.sql("DELETE FROM friend_requests WHERE sender_id = :id OR recipient_id = :id").param("id", id).update();
+            jdbc.sql("DELETE FROM friend_request_sends WHERE sender_id = :id").param("id", id).update();
             jdbc.sql("DELETE FROM events WHERE player_id = :id").param("id", id).update();
             jdbc.sql("DELETE FROM drill_attempts WHERE player_id = :id").param("id", id).update();
             jdbc.sql("DELETE FROM lesson_completions WHERE player_id = :id").param("id", id).update();

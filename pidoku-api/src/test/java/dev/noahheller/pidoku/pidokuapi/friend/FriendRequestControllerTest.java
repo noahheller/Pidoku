@@ -159,6 +159,22 @@ class FriendRequestControllerTest extends IntegrationTest {
                     .hasStatus(HttpStatus.TOO_MANY_REQUESTS)
                     .bodyJson().extractingPath("$.limit").isEqualTo(FriendRequestService.DAILY_SENDS);
         }
+
+        @Test
+        void cancellingARequestDoesntGiveTheSendBack() {
+            join("alice", null);
+            join("bob", null);
+            for (int i = 0; i < FriendRequestService.DAILY_SENDS; i++) {
+                assertThat(sendTo("alice", "bob")).hasStatusOk();
+                assertThat(remove("alice", "bob")).hasStatus(HttpStatus.NO_CONTENT);
+            }
+
+            assertThat(sendTo("alice", "bob")).hasStatus(HttpStatus.TOO_MANY_REQUESTS);
+            // A day on, they count no more.
+            jdbc.update("UPDATE friend_request_sends SET sent_at = sent_at - interval '25 hours'");
+            assertThat(sendTo("alice", "bob")).hasStatusOk();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM friend_request_sends", Integer.class)).isOne();
+        }
     }
 
     @Nested

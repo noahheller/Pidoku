@@ -48,7 +48,8 @@ public class RecentService {
     /**
      * The {@link #LIMIT} puzzles the player last played, unfinished ones first, then by when they
      * were last played. For each puzzle the attempt shown is the unfinished one if there is one
-     * (a replay in progress), otherwise the latest solve.
+     * (a replay in progress), otherwise the latest solve. A party race's attempts only show once
+     * the race is over.
      */
     @Transactional(readOnly = true)
     public List<RecentPuzzle> recent(Player player) {
@@ -56,7 +57,7 @@ public class RecentService {
                         WITH played AS (
                             SELECT a.*, GREATEST(a.started_at, a.completed_at, a.progress_updated_at) AS last_played
                             FROM attempts a
-                            WHERE a.player_id = :player
+                            WHERE a.player_id = :player AND %s
                         ),
                         latest AS (
                             SELECT DISTINCT ON (puzzle_id)
@@ -71,7 +72,7 @@ public class RecentService {
                             ORDER BY puzzle_id, completed_at IS NULL DESC, last_played DESC, id DESC
                         )
                         SELECT * FROM latest ORDER BY last_played DESC, puzzle_id DESC LIMIT :limit
-                        """.formatted(AttemptSql.GAME_MS))
+                        """.formatted(AttemptSql.NOT_IN_RUNNING_RACE, AttemptSql.GAME_MS))
                 .param("player", player.getId())
                 .param("limit", LIMIT)
                 .query((rs, n) -> new Row(rs.getLong("puzzle_id"), rs.getBoolean("completed"),

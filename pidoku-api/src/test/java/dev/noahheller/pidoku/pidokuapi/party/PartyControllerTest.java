@@ -378,6 +378,53 @@ class PartyControllerTest extends IntegrationTest {
         }
 
         @Test
+        void askingAgainForASolvedPuzzleAnswersWithTheSolve() {
+            String code = started("race", "easy", "hard");
+            solve(player("bob"), code, 1, 0);
+            long solvedId = jdbc.queryForObject("SELECT id FROM attempts WHERE completed_at IS NOT NULL", Long.class);
+
+            MvcTestResult again = racePuzzle(player("bob"), code, 1);
+            assertThat(again).hasStatusOk().bodyJson().extractingPath("$.attempt.id").isEqualTo((int) solvedId);
+            assertThat(again).bodyJson().extractingPath("$.attempt.completedAt").isNotNull();
+            assertThat(count("SELECT count(*) FROM attempts")).isOne();
+            assertThat(racePuzzle(player("bob"), code, 2)).hasStatusOk();
+        }
+
+        @Test
+        void aRunningRacesPuzzlesStayOffRecentAndHistoryTillItsOver() {
+            String code = started("race", "easy", "hard");
+            solve(player("bob"), code, 1, 0);
+            racePuzzle(player("bob"), code, 2);
+            long bob = jdbc.queryForObject("SELECT id FROM players WHERE firebase_uid = 'bob'", Long.class);
+
+            assertThat(mvc.get().uri("/api/players/me/recent").with(player("bob"))).hasStatusOk()
+                    .bodyJson().extractingPath("$").asArray().isEmpty();
+            assertThat(mvc.get().uri("/api/players/{id}/history", bob).with(player("bob"))).hasStatusOk()
+                    .bodyJson().extractingPath("$.entries").asArray().isEmpty();
+
+            solve(player("bob"), code, 2, 0);
+            solve(google("host"), code, 1, 0);
+            solve(google("host"), code, 2, 0);
+            assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.status").isEqualTo("finished");
+            assertThat(mvc.get().uri("/api/players/me/recent").with(player("bob")))
+                    .bodyJson().extractingPath("$").asArray().hasSize(2);
+        }
+
+        @Test
+        void aSolveAfterTheTimeLimitDoesntCount() {
+            String code = started("race", "easy");
+            MvcTestResult puzzle = racePuzzle(player("bob"), code, 1);
+            long attemptId = ((Number) read(puzzle, "$.attempt.id")).longValue();
+            // No one has looked since the limit passed, so the race is still running in the database.
+            jdbc.update("UPDATE parties SET starts_at = now() - interval '3 hours', started_at = now() - interval '3 hours'");
+
+            assertThat(complete(player("bob"), attemptId, 0, "")).hasStatus(HttpStatus.CONFLICT);
+            assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.status").isEqualTo("finished");
+            assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.members[?(@.you == true)].totalMs")
+                    .isEqualTo(Arrays.asList((Object) null));
+        }
+
+        @Test
         void isTimedByTheServerAloneAndItsClockNeverRestarts() {
             String code = started("race", "easy");
             MvcTestResult puzzle = racePuzzle(player("bob"), code, 1);
@@ -618,13 +665,23 @@ class PartyControllerTest extends IntegrationTest {
         void aWrongDigitIsOnlyThatPlayersMistake() {
             String code = started("coop", "easy");
             int cell = firstEmpty();
-            int wrong = SOLUTION[cell] == 9 ? 2 : SOLUTION[cell] + 1;
+            int wrong = SOLUTION[cell] == 2 ? 3 : 2;
 
             MvcTestResult moved = move(player("bob"), code, 1, cell, wrong);
             assertThat(moved).hasStatusOk().bodyJson().extractingPath("$.correct").isEqualTo(false);
             assertThat(moved).bodyJson().extractingPath("$.mistakes").isEqualTo(1);
             assertThat(moved).bodyJson().extractingPath("$.board.version").isEqualTo(0);
             assertThat(state(google("host"), code)).bodyJson().extractingPath("$.board.values[" + cell + "]").isEqualTo(0);
+        }
+
+        @Test
+        void aDigitThatIsntInPiIsRefusedNotAMistake() {
+            String code = started("coop", "easy");
+            int cell = firstEmpty();
+            assertThat(move(player("bob"), code, 1, cell, 7)).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(move(player("bob"), code, 1, cell, 8)).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(move(player("bob"), code, 1, cell, 0)).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(count("SELECT count(*) FROM coop_moves")).isZero();
         }
 
         @Test
@@ -644,7 +701,7 @@ class PartyControllerTest extends IntegrationTest {
             String code = started("coop", "easy", "hard");
             assertThat(move(player("bob"), code, 2, firstEmpty(), 1)).hasStatus(HttpStatus.CONFLICT);
             int cell = firstEmpty();
-            move(player("bob"), code, 1, cell, SOLUTION[cell] == 9 ? 2 : SOLUTION[cell] + 1);
+            move(player("bob"), code, 1, cell, SOLUTION[cell] == 2 ? 3 : 2);
             fill(code, 1);
             assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.board.position").isEqualTo(2);
             fill(code, 2);
@@ -794,6 +851,8 @@ class PartyControllerTest extends IntegrationTest {
             String first = read(rematch(google("host"), code), "$.code");
             assertThat(leave(google("host"), first)).hasStatus(HttpStatus.NO_CONTENT);
             assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.rematchCode").isNull();
+            // The results page goes back to watching, so it sees the next one.
+            assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.pollAfterMs").isEqualTo((int) PartyService.REMATCH_POLL_MS);
 
             String second = read(rematch(google("host"), code), "$.code");
             assertThat(second).isNotEqualTo(first);

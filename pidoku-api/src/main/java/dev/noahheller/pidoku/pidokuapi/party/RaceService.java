@@ -71,8 +71,15 @@ public class RaceService {
                     .orElseThrow(() -> new PartyConflictException("Solve puzzle " + (position - 1) + " first."));
         }
         long puzzleId = rows.get(position - 1).puzzleId();
-        attempts.insertForParty(player.getId(), puzzleId, startedAt, party.id());
-        Attempt attempt = attempts.findInParty(player, puzzleId, party.id()).orElseThrow();
+        // Asking again (a reload, another tab) answers with the attempt they have, solved or not:
+        // inserting would start a second one beside a solved one (attempts_party_puzzle_key, V28).
+        Instant from = startedAt;
+        Attempt attempt = attempts.findInParty(player, puzzleId, party.id()).orElseGet(() -> {
+            attempts.insertForParty(player.getId(), puzzleId, from, party.id());
+            // Not inserted only when their unfinished attempt at the puzzle belongs to another party.
+            return attempts.findInParty(player, puzzleId, party.id())
+                    .orElseThrow(() -> new PartyConflictException("You're playing this puzzle in another party."));
+        });
         Puzzle puzzle = puzzles.findById(puzzleId).orElseThrow();
         PuzzleResponse full = PuzzleResponse.from(puzzle);
         // No share code while it runs: a faster racer could pass a later puzzle on.

@@ -87,7 +87,7 @@ public class CoopService {
      * (they got there first) changes nothing.
      *
      * @param cell  row-major index
-     * @param digit 1 to 9
+     * @param digit a Pidoku digit (1 to 6 or 9 on a 9x9 board)
      * @throws PartyConflictException if the board is already done, or a board before it isn't
      * @throws InvalidPartyException  for a cell or digit that isn't on the board
      */
@@ -97,7 +97,8 @@ public class CoopService {
         PartyPuzzleRow row = row(party, position);
         Puzzle puzzle = puzzles.findById(row.puzzleId()).orElseThrow();
         int[] solution = Grids.toCells(puzzle.getSolution());
-        if (cell < 0 || cell >= solution.length || digit < 1 || digit > puzzle.getSize()) {
+        // A Pidoku digit only: 7 and 8 are never on a 9x9 board, so they'd only ever count as mistakes.
+        if (cell < 0 || cell >= solution.length || digit < 1 || !new PidokuRules(puzzle.getSize()).isPlayableValue(digit)) {
             throw new InvalidPartyException("That isn't a cell and digit on this board.");
         }
         CoopBoardRow board = lockBoard(party, position);

@@ -1,16 +1,20 @@
 package dev.noahheller.pidoku.pidokuapi.attempt;
 
+import dev.noahheller.pidoku.pidokuapi.party.PartyService;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleNotFoundException;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleRepository;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleSource;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.Arrays;
 
 /**
@@ -24,11 +28,13 @@ public class AttemptService {
 
     private final AttemptRepository attempts;
     private final PuzzleRepository puzzles;
+    private final JdbcClient jdbc;
     private final Clock clock;
 
-    public AttemptService(AttemptRepository attempts, PuzzleRepository puzzles, Clock clock) {
+    public AttemptService(AttemptRepository attempts, PuzzleRepository puzzles, JdbcClient jdbc, Clock clock) {
         this.attempts = attempts;
         this.puzzles = puzzles;
+        this.jdbc = jdbc;
         this.clock = clock;
     }
 
@@ -81,6 +87,7 @@ public class AttemptService {
      * @param autoNotesUsed the player used Auto notes
      * @throws AttemptNotFoundException if the player has no attempt with the id
      * @throws WrongSolutionException   if the grid isn't the solution
+     * @throws RaceOverException        if it's a party race's and the race's time limit has passed
      */
     @Transactional
     public Attempt complete(Player player, long attemptId, int[] grid, int mistakes, Long activeMs, Long lateByMs,
@@ -95,9 +102,25 @@ public class AttemptService {
         }
         // A race is timed by the server alone: what everyone sees as it happens.
         boolean race = attempt.getPartyId() != null;
-        attempt.complete(clock.instant(), mistakes, race ? null : activeMs,
+        Instant now = clock.instant();
+        // Its time limit ended it, even if no one has looked since (PartyService.settle, which then
+        // deletes this attempt).
+        if (race && raceEnd(attempt.getPartyId()).isBefore(now)) {
+            throw new RaceOverException();
+        }
+        attempt.complete(now, mistakes, race ? null : activeMs,
                 race || lateByMs == null ? null : Duration.ofMillis(lateByMs), autoNotesUsed);
         return attempt;
+    }
+
+    /** When a party race's time runs out. */
+    private Instant raceEnd(long partyId) {
+        return jdbc.sql("SELECT starts_at FROM parties WHERE id = :id")
+                .param("id", partyId)
+                .query(OffsetDateTime.class)
+                .single()
+                .toInstant()
+                .plus(PartyService.TIME_LIMIT);
     }
 
     /**
