@@ -493,7 +493,7 @@ export interface PracticeTechnique {
   /** The engine's name, e.g. NAKED_PAIR. */
   strategy: string;
   lessonDone: boolean;
-  /** There are drills of it to practise. */
+  /** There are drills of it to practice. */
   drillsAvailable: boolean;
   /** Drills finished (solved or given up on). */
   drillsTried: number;
