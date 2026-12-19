@@ -699,6 +699,35 @@ export interface YourMove {
   placedBy: string | null;
   /** The eliminations credited to this digit (one technique each): found on the way to it, carried on to later digits. */
   found: string[];
+  /** For each of `found`, the candidates it removed: checked against the player's notes, as a lucky guess doesn't make it. */
+  removed: { cell: number; digit: number }[][];
+  /**
+   * For a correct digit new to the board, the hint steps taken since the last one (a hint stays up
+   * until it's used, so they go to the next right digit); else 0. Missing from an older API.
+   */
+  hintSteps?: number;
+  /** For a digit, what the board offered just before it, on the board as the player had it; null for an erase or a digit written again. Missing from an older API. */
+  before?: MoveContext | null;
+  /** A direct digit no costlier than the cheapest single open: the easiest move there was. */
+  cheapest?: boolean;
+}
+
+/** What the board offered just before one of the player's moves. */
+export interface MoveContext {
+  /** The easiest move's technique; null when none makes progress. */
+  easiest: string | null;
+  /** The cell it fills, or null for an elimination. */
+  cell: number | null;
+  digit: number | null;
+  /** How many cells a single could fill (0: the easiest move was an elimination). */
+  options: number;
+}
+
+/** A move that answers a tip when the player tries it: a digit in a cell, or candidates taken out. */
+export interface TipAnswer {
+  cell: number | null;
+  digit: number | null;
+  eliminations: { cell: number; digit: number }[] | null;
 }
 
 /** What to look for where the player spent longest: the easiest move open just before a long think. */
@@ -711,6 +740,15 @@ export interface BreakdownTip {
   easier: boolean;
   /** The move, on the board as the player had it then (`notes` the candidates as they could have been, when it needs them). */
   step: BreakdownStep;
+  /**
+   * The solver's moves after `step`, up to the first that places a digit (each with `then` empty).
+   * The server doesn't see the player's notes, so the first of these their notes don't show is tipped instead.
+   */
+  then: BreakdownTip[];
+  /** The digits on the board then, to try the move on (with `step.notes`, or the digits alone when that's null). Missing from an older API. */
+  board?: number[];
+  /** Every move that counts as finding it: any single for a digit, every move of its technique for an elimination. */
+  answers?: TipAnswer[];
 }
 
 /** The player's solve set against the solver's: their longest think for anyone, every move for a supporter. */
@@ -734,6 +772,8 @@ export interface YourSolveBreakdown {
 export interface SolveLogBody {
   placements: [number, number, number][];
   hints: number[];
+  /** The player's notes as they changed, `[t, cell, mask]`: sent for the breakdown only, never kept. */
+  notes?: [number, number, number][];
 }
 
 /**

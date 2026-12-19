@@ -1,6 +1,9 @@
 package dev.noahheller.pidoku.pidokuapi.breakdown;
 
 import dev.noahheller.pidoku.pidokuapi.attempt.AttemptRepository;
+import dev.noahheller.pidoku.pidokuapi.attempt.HintResponse.CandidateRef;
+import dev.noahheller.pidoku.pidokuapi.breakdown.PuzzleBreakdown.Answer;
+import dev.noahheller.pidoku.pidokuapi.breakdown.PuzzleBreakdown.Before;
 import dev.noahheller.pidoku.pidokuapi.breakdown.PuzzleBreakdown.Step;
 import dev.noahheller.pidoku.pidokuapi.breakdown.PuzzleBreakdown.Technique;
 import dev.noahheller.pidoku.pidokuapi.breakdown.PuzzleBreakdown.Think;
@@ -18,7 +21,10 @@ import dev.noahheller.pidoku.pidokuapi.web.ApiException;
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.explain.SolveComparison;
 import dev.noahheller.pidokuengine.explain.SolveComparison.Analysed;
+import dev.noahheller.pidokuengine.explain.SolveComparison.NoteEdit;
+import dev.noahheller.pidokuengine.strategy.Move;
 import dev.noahheller.pidokuengine.explain.SolveWalkthrough;
+import dev.noahheller.pidokuengine.strategy.Move.Candidate;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -26,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -68,11 +75,13 @@ public class BreakdownService {
      *                   each), or null. Without one (or with one that doesn't check out), a
      *                   supporter's kept log is used
      * @param hints      when they took hint steps; may be null
+     * @param notes      the player's notes as they changed ({@code [t, cell, mask]} each), with a log
+     *                   sent; may be null. Used for this answer only, and dropped if they don't check out
      * @throws dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleNotFoundException for an unknown share code
      * @throws NotSolvedException if the player hasn't solved the puzzle
      */
     @Transactional(readOnly = true)
-    public PuzzleBreakdown breakdown(Player player, String shareCode, List<List<Long>> placements, List<Long> hints) {
+    public PuzzleBreakdown breakdown(Player player, String shareCode, List<List<Long>> placements, List<Long> hints, List<List<Long>> notes) {
         Puzzle puzzle = puzzleService.byShareCode(shareCode);
         if (!attempts.existsCompleted(player, puzzle.getId())) throw new NotSolvedException();
 
@@ -90,12 +99,14 @@ public class BreakdownService {
                 : null;
         return new PuzzleBreakdown(puzzle.getShareCode(), puzzle.getDifficulty(), size, givens,
                 hardest(walk).map(StrategyEnum::name).orElse(null), walk.steps().size(), walk.bottlenecks(),
-                techniques, walk.hardestIndex(), supporter, steps, yours(player, puzzle, supporter, placements, hints));
+                techniques, walk.hardestIndex(), supporter, steps, yours(player, puzzle, supporter, placements, hints, notes));
     }
 
     /** The player's solve against the solver's, from the log sent or a supporter's kept one; null with neither. */
-    private Yours yours(Player player, Puzzle puzzle, boolean supporter, List<List<Long>> placements, List<Long> hints) {
+    private Yours yours(Player player, Puzzle puzzle, boolean supporter, List<List<Long>> placements, List<Long> hints, List<List<Long>> notes) {
         Optional<SolveLog> sent = placements == null ? Optional.empty() : SolveLog.parse(placements, hints, puzzle);
+        // The notes only go with the log they came with: a kept log has none.
+        List<NoteEdit> noteEdits = sent.isPresent() ? noteEdits(notes, puzzle.getSize()) : List.of();
         String source = sent.isPresent() ? "device" : "account";
         Optional<SolveLog> log = sent.isPresent() || !supporter ? sent : solveLogs.latest(player, puzzle);
         if (log.isEmpty()) return null;
@@ -103,13 +114,16 @@ public class BreakdownService {
         int size = puzzle.getSize();
         int[] givens = Grids.toCells(puzzle.getGivens());
         SolveComparison comparison = SolveComparison.of(new PidokuRules(size), Grids.toGrid(givens, size),
-                Grids.toGrid(Grids.toCells(puzzle.getSolution()), size), log.get().placements(), COMPARISON_BUDGET);
+                Grids.toGrid(Grids.toCells(puzzle.getSolution()), size), log.get().placements(), log.get().hints(), noteEdits,
+                COMPARISON_BUDGET);
 
         Set<Integer> covered = new HashSet<>();
         Analysed longest = null;
         for (Analysed move : comparison.moves()) {
             if (!move.correct()) continue;
             covered.add(move.placement().cell());
+            // A digit after a hint isn't a think of the player's own.
+            if (move.hintSteps() > 0) continue;
             if (longest == null || move.thinkMs() > longest.thinkMs()) longest = move;
         }
         long empty = Arrays.stream(givens).filter(v -> v == PidokuRules.EMPTY).count();
@@ -119,17 +133,63 @@ public class BreakdownService {
                 ? comparison.moves().stream()
                         .map(m -> new YourMove(m.placement().t(), m.placement().cell(), m.placement().digit(), m.correct(),
                                 name(m.technique()), m.direct(), m.thinkMs(), name(m.placedBy()),
-                                m.found().stream().map(StrategyEnum::name).toList()))
+                                m.found().stream().map(StrategyEnum::name).toList(),
+                                m.removed().stream().map(cs -> cs.stream().map(c -> candidate(c, size)).toList()).toList(),
+                                m.hintSteps(), before(m.before()), m.cheapest()))
                         .toList()
                 : null;
-        List<Tip> tips = supporter
-                ? comparison.tips().stream()
-                        .map(t -> new Tip(t.move(), t.sameCell(), t.easier(),
-                                Step.of(PracticeResponses.Step.from(t.explanation(), size), false, t.options(), t.notes())))
-                        .toList()
-                : null;
+        List<Tip> tips = supporter ? comparison.tips().stream().map(t -> tip(t, size)).toList() : null;
         return new Yours(source, covered.size() < empty, comparison.withinBudget(), think, moves,
                 supporter ? log.get().hints() : null, tips);
+    }
+
+    private static Tip tip(SolveComparison.Tip t, int size) {
+        return new Tip(t.move(), t.sameCell(), t.easier(),
+                Step.of(PracticeResponses.Step.from(t.explanation(), size), false, t.options(), t.notes()),
+                t.then().stream().map(next -> tip(next, size)).toList(), t.board(),
+                t.answers().stream().map(m -> answer(m, size)).toList());
+    }
+
+    private static Answer answer(Move move, int size) {
+        if (move.isPlacement()) {
+            return new Answer(move.getPosition().getRow() * size + move.getPosition().getCol(), move.getValue(), null);
+        }
+        return new Answer(null, null, move.getEliminations().stream().map(c -> candidate(c, size)).toList());
+    }
+
+    private static Before before(SolveComparison.Context context) {
+        if (context == null) return null;
+        return new Before(name(context.easiest()), context.cell() < 0 ? null : context.cell(),
+                context.cell() < 0 ? null : context.digit(), context.options());
+    }
+
+    /** The most note changes taken: the browser's log holds no more events than this. */
+    static final int MAX_NOTE_EDITS = 4_000;
+
+    /**
+     * The notes sent, checked: in time order, cells on the board, candidates among its digits, at
+     * most {@link #MAX_NOTE_EDITS}. Any that doesn't check out drops them all: the comparison then
+     * goes by the digits, as for a log without notes.
+     */
+    static List<NoteEdit> noteEdits(List<List<Long>> notes, int size) {
+        if (notes == null || notes.isEmpty() || notes.size() > MAX_NOTE_EDITS) return List.of();
+        PidokuRules rules = new PidokuRules(size);
+        int allowed = 0;
+        for (int d : rules.getUniqueDigits()) allowed |= 1 << d;
+        List<NoteEdit> edits = new ArrayList<>(notes.size());
+        long last = 0;
+        for (List<Long> n : notes) {
+            if (n == null || n.size() != 3 || n.get(0) == null || n.get(1) == null || n.get(2) == null) return List.of();
+            long t = n.get(0), cell = n.get(1), mask = n.get(2);
+            if (t < last || cell < 0 || cell >= (long) size * size || mask < 0 || (mask & ~allowed) != 0) return List.of();
+            last = t;
+            edits.add(new NoteEdit(t, (int) cell, (int) mask));
+        }
+        return edits;
+    }
+
+    private static CandidateRef candidate(Candidate c, int size) {
+        return new CandidateRef(c.position().getRow() * size + c.position().getCol(), c.value());
     }
 
     private static String name(StrategyEnum strategy) {

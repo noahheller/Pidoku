@@ -3,8 +3,9 @@ import { EMPTY } from './rules';
 /**
  * A solve as it happened, kept in this browser (see game/solveHistory.ts): every digit written or
  * erased, every change to the notes, and every hint step, on the game clock (so pauses don't
- * count). The breakdown's "Your solve" sets it against how the engine solves the puzzle. Only the
- * digits and hint times go to the server (`placementsOf`), which keeps them for supporters.
+ * count). The breakdown's "Your solve" sets it against how the engine solves the puzzle. The digits
+ * and hint times go to the server (`placementsOf`), which keeps them for supporters; the breakdown
+ * page sends the notes too (`logBody`), which are used for that answer and never kept.
  *
  * Events come from comparing one board with the next, so undo, redo, erase and auto notes need no
  * special handling: whatever changed is what's logged.

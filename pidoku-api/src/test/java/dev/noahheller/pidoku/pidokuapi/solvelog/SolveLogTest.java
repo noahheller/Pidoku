@@ -106,11 +106,19 @@ class SolveLogTest extends IntegrationTest {
     }
 
     private JsonNode breakdown(String uid, List<List<Long>> placements) throws Exception {
+        return breakdown(uid, placements, List.of());
+    }
+
+    private JsonNode breakdown(String uid, List<List<Long>> placements, List<Long> hints) throws Exception {
+        return breakdown(uid, placements, hints, List.of());
+    }
+
+    private JsonNode breakdown(String uid, List<List<Long>> placements, List<Long> hints, List<List<Long>> notes) throws Exception {
         MvcTestResult result = placements == null
                 ? mvc.get().uri("/api/puzzles/{code}/breakdown", puzzle.getShareCode()).with(player(uid)).exchange()
                 : mvc.post().uri("/api/puzzles/{code}/breakdown", puzzle.getShareCode()).with(player(uid))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(JSON.writeValueAsString(Map.of("placements", placements)))
+                        .content(JSON.writeValueAsString(Map.of("placements", placements, "hints", hints, "notes", notes)))
                         .exchange();
         assertThat(result).hasStatusOk();
         return JSON.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
@@ -160,6 +168,66 @@ class SolveLogTest extends IntegrationTest {
         assertThat(tip.get("sameCell").asBoolean()).isTrue();
         assertThat(tip.get("step").get("text").asString()).isNotBlank();
         assertThat(tip.get("step").get("cell").asLong()).isEqualTo(slow.get(4).get(1));
+        // The board to try it on, and every single that counts as finding it.
+        assertThat(tip.get("board").size()).isEqualTo(81);
+        assertThat(tip.get("board").get(slow.get(4).get(1).intValue()).asInt()).isZero();
+        boolean ownMove = false;
+        for (JsonNode answer : tip.get("answers")) {
+            assertThat(answer.get("eliminations").isNull()).isTrue();
+            ownMove |= answer.get("cell").asLong() == slow.get(4).get(1) && answer.get("digit").asLong() == slow.get(4).get(2);
+        }
+        assertThat(ownMove).isTrue();
+    }
+
+    @Test
+    void eachMoveSaysWhatTheBoardOfferedAndTheNotesSentCount() throws Exception {
+        start("alice");
+        makeSupporter("alice");
+        solve("alice", ROUTE);
+        // The solver's digits up to its first elimination, and the digit it opens up.
+        List<SolveWalkthrough.WalkStep> steps = SolveWalkthrough.of(new PidokuRules(9), Grids.toGrid(GIVENS, 9)).steps();
+        int digits = 0, opened = -1;
+        int[] candidates = null;
+        boolean eliminated = false;
+        for (SolveWalkthrough.WalkStep step : steps) {
+            if (!step.isPlacement()) {
+                eliminated = true;
+                continue;
+            }
+            if (eliminated) {
+                opened = digits;
+                candidates = step.notes();
+                break;
+            }
+            digits++;
+        }
+        assertThat(opened).isPositive();
+        long t = ROUTE.get(opened).get(0);
+
+        JsonNode moves = breakdown("alice", ROUTE).get("yours").get("moves");
+        for (JsonNode move : moves) {
+            assertThat(move.get("before").isNull()).isFalse();
+            assertThat(move.get("before").get("easiest").asString()).isNotBlank();
+        }
+        assertThat(moves.get(0).get("cheapest").asBoolean()).isTrue();
+        assertThat(moves.get(opened).get("direct").asBoolean()).as("on the digits alone it needs the elimination").isFalse();
+        assertThat(moves.get(opened).get("before").get("options").asInt()).isZero();
+
+        // Notes that show the elimination before that digit: on the board the player had, it's a single.
+        List<List<Long>> notes = new ArrayList<>();
+        for (int cell = 0; cell < 81; cell++) if (candidates[cell] != 0) notes.add(List.of(t - 1_000, (long) cell, (long) candidates[cell]));
+        JsonNode withNotes = breakdown("alice", ROUTE, List.of(), notes).get("yours").get("moves");
+        assertThat(withNotes.get(opened).get("direct").asBoolean()).isTrue();
+        assertThat(withNotes.get(opened).get("before").get("options").asInt()).isPositive();
+        // What it needed is still credited, for the browser to check against the notes.
+        assertThat(withNotes.get(opened).get("found")).isEqualTo(moves.get(opened).get("found"));
+
+        // Notes that don't check out (time going backwards) are dropped: the digits alone again.
+        List<List<Long>> backwards = new ArrayList<>(notes);
+        backwards.add(List.of(0L, 0L, 0L));
+        assertThat(breakdown("alice", ROUTE, List.of(), backwards).get("yours").get("moves").get(opened).get("direct").asBoolean()).isFalse();
+        // And they never go with the account's log: without a log sent, nothing to go with.
+        assertThat(breakdown("alice", null).get("yours").get("moves").get(opened).get("direct").asBoolean()).isFalse();
     }
 
     @Test
@@ -184,6 +252,30 @@ class SolveLogTest extends IntegrationTest {
         assertThat(think.get("thinkMs").asLong()).isEqualTo(125_000);
         assertThat(think.get("cell").asLong()).isEqualTo(third.get(1));
         assertThat(think.get("strategy").asString()).isNotBlank();
+    }
+
+    @Test
+    void aLongThinkThatEndedInAHintIsntThePlayersOwn() throws Exception {
+        start("alice");
+        makeSupporter("alice");
+        solve("alice", ROUTE);
+        // Two minutes before the third digit, with two hint steps near the end of them.
+        List<List<Long>> slow = new ArrayList<>(ROUTE);
+        for (int i = 2; i < slow.size(); i++) {
+            List<Long> p = slow.get(i);
+            slow.set(i, List.of(p.get(0) + 120_000, p.get(1), p.get(2)));
+        }
+        long third = slow.get(2).get(0);
+        JsonNode yours = breakdown("alice", slow, List.of(third - 20_000, third - 10_000)).get("yours");
+
+        JsonNode moves = yours.get("moves");
+        assertThat(moves.get(2).get("hintSteps").asInt()).isEqualTo(2);
+        assertThat(moves.get(1).get("hintSteps").asInt()).isZero();
+        assertThat(moves.get(3).get("hintSteps").asInt()).isZero();
+        // Neither the teaser nor a tip picks out the hinted digit.
+        assertThat(yours.get("longestThink").get("thinkMs").asLong()).isEqualTo(5_000);
+        assertThat(yours.get("tips").isEmpty()).isTrue();
+        assertThat(yours.get("hints").size()).isEqualTo(2);
     }
 
     @Test

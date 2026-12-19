@@ -1,6 +1,6 @@
-import { ArrowLeft, ArrowRight, Coffee, Flame, Footprints, Lock, Puzzle, Route, Trophy, UserRound } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router';
+import { ArrowLeft, ArrowRight, Coffee, Flame, Footprints, Lock, Puzzle, Route, Trophy, Undo2, UserRound } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, fetchBreakdown, type BreakdownStep, type PuzzleBreakdown } from '../api/client';
 import { useLoad } from '../api/useLoad';
 import { boardAt, logBody, nearestVisible, stepHighlight, summaryLine, teaserLine, techniqueLabel, visibleSteps } from '../game/breakdown';
@@ -23,13 +23,16 @@ const WITH_LESSON = new Set(LESSON_TECHNIQUES.map((t) => t.strategy));
  * and "Solver's route" (the engine's human solver's, a step at a time). Anyone else who solved it
  * sees the summary (as on the result screen), their longest think, and what supporters get. The
  * API only hands any of it out once the puzzle is solved.
+ *
+ * The tab, the replay's move and the solver's step are in the address (`?tab=solver&step=12`,
+ * `?move=30`, both counted from 1), so a link or a reload comes back to the same place.
  */
 export function BreakdownPage() {
   const { shareCode = '' } = useParams();
   // This browser's record of the solve goes along, for "Your solve"; a supporter without one gets theirs from their account.
   const { state, reload } = useLoad(shareCode, async (signal) => {
     const local = await loadFinishedSolve(shareCode);
-    return { breakdown: await fetchBreakdown(shareCode, signal, logBody(local)), local };
+    return { breakdown: await fetchBreakdown(shareCode, signal, logBody(local, true)), local };
   });
 
   return (
@@ -48,17 +51,54 @@ export function BreakdownPage() {
   );
 }
 
+/** A number from the address counted from 1, as an index from 0; null if it's missing or not a whole number in range. */
+function indexParam(value: string | null, length: number): number | null {
+  const n = Number(value);
+  return value !== null && Number.isInteger(n) && n >= 1 && n <= length ? n - 1 : null;
+}
+
 function Loaded({ breakdown, local }: { breakdown: PuzzleBreakdown; local: MoveLog | null }) {
   const { yours, steps } = breakdown;
   const moves = yours?.moves;
-  const [tab, setTab] = useState<'yours' | 'solver'>('yours');
+  const [params, setParams] = useSearchParams();
   const comparing = breakdown.supporter && yours !== null && moves !== null && moves !== undefined && moves.length > 0;
+  const tab = comparing && params.get('tab') !== 'solver' ? 'yours' : 'solver';
+  const step = indexParam(params.get('step'), steps?.length ?? 0);
+  const move = comparing ? indexParam(params.get('move'), moves.length) : null;
   // Worth keeping now: ask the browser not to clear the history when space runs low.
   useEffect(() => {
     if (comparing) requestPersistence();
   }, [comparing]);
 
-  const route = steps && steps.length > 0 ? <Walkthrough breakdown={breakdown} steps={steps} /> : (
+  /** Sets (or, with null, drops) address parameters, in place of the current entry. */
+  const update = useCallback(
+    (changes: Record<string, string | null>) =>
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          for (const [key, value] of Object.entries(changes)) {
+            if (value === null) next.delete(key);
+            else next.set(key, value);
+          }
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+  const onMove = useCallback((position: number) => update({ move: position > 0 ? String(position + 1) : null }), [update]);
+  const onStep = useCallback((index: number) => update({ step: String(index + 1) }), [update]);
+
+  const route =
+    steps && steps.length > 0 ? (
+      <Walkthrough
+        breakdown={breakdown}
+        steps={steps}
+        initialStep={step}
+        onStep={onStep}
+        onBack={comparing && move !== null ? () => update({ tab: null, step: null }) : undefined}
+      />
+    ) : (
     <Card>
       <BreakdownSummary breakdown={breakdown} />
     </Card>
@@ -78,14 +118,26 @@ function Loaded({ breakdown, local }: { breakdown: PuzzleBreakdown; local: MoveL
   return (
     <>
       <div role="tablist" aria-label="Whose solve" className="tabs tabs-box w-fit">
-        <button type="button" role="tab" aria-selected={tab === 'yours'} className={`tab gap-1.5 ${tab === 'yours' ? 'tab-active' : ''}`} onClick={() => setTab('yours')}>
+        <button type="button" role="tab" aria-selected={tab === 'yours'} className={`tab gap-1.5 ${tab === 'yours' ? 'tab-active' : ''}`} onClick={() => update({ tab: null, step: null })}>
           <UserRound className="size-4" aria-hidden="true" /> Your solve
         </button>
-        <button type="button" role="tab" aria-selected={tab === 'solver'} className={`tab gap-1.5 ${tab === 'solver' ? 'tab-active' : ''}`} onClick={() => setTab('solver')}>
+        <button type="button" role="tab" aria-selected={tab === 'solver'} className={`tab gap-1.5 ${tab === 'solver' ? 'tab-active' : ''}`} onClick={() => update({ tab: 'solver' })}>
           <Route className="size-4" aria-hidden="true" /> Solver's route
         </button>
       </div>
-      {tab === 'yours' ? <YourSolve breakdown={breakdown} yours={yours} moves={moves} local={local} /> : route}
+      {tab === 'yours' ? (
+        <YourSolve
+          breakdown={breakdown}
+          yours={yours}
+          moves={moves}
+          local={local}
+          initialMove={move ?? 0}
+          onMove={onMove}
+          onSolverStep={(index) => update({ tab: 'solver', step: String(index + 1) })}
+        />
+      ) : (
+        route
+      )}
     </>
   );
 }
@@ -171,12 +223,50 @@ function NotSolved({ shareCode }: { shareCode: string }) {
   );
 }
 
-/** Stepping through the solve: the key steps, or every one, with the board as it was before each. */
-function Walkthrough({ breakdown, steps }: { breakdown: PuzzleBreakdown; steps: BreakdownStep[] }) {
+/**
+ * Stepping through the solve: the key steps, or every one, with the board as it was before each.
+ *
+ * @param initialStep where to open (from the address); shown even when it isn't a key step
+ * @param onStep      told which step is shown, for the address
+ * @param onBack      when set, a "Back to your solve" button calls it (the player came from their replay)
+ */
+function Walkthrough({
+  breakdown,
+  steps,
+  initialStep = null,
+  onStep,
+  onBack,
+}: {
+  breakdown: PuzzleBreakdown;
+  steps: BreakdownStep[];
+  initialStep?: number | null;
+  onStep?: (index: number) => void;
+  onBack?: () => void;
+}) {
   const [all, setAll] = useState(loadBreakdownAllSteps);
-  const visible = useMemo(() => visibleSteps(steps, all), [steps, all]);
+  // The step opened at stays among the key steps, so it can be stepped back to.
+  const [pinned] = useState(initialStep);
+  const shownWith = useCallback(
+    (on: boolean) => {
+      const shown = visibleSteps(steps, on);
+      return pinned === null || shown.includes(pinned) ? shown : [...shown, pinned].sort((a, b) => a - b);
+    },
+    [steps, pinned],
+  );
+  const visible = useMemo(() => shownWith(all), [shownWith, all]);
   // A step's index, or steps.length for the solved board at the end.
-  const [index, setIndex] = useState(() => visible[0] ?? 0);
+  const [index, setIndex] = useState(() => initialStep ?? visible[0] ?? 0);
+  const onStepRef = useRef(onStep);
+  useEffect(() => {
+    onStepRef.current = onStep;
+  });
+  useEffect(() => {
+    if (index < steps.length) onStepRef.current?.(index);
+  }, [index, steps.length]);
+  // Opened at a step (from the player's replay, or a link): straight to it.
+  useEffect(() => {
+    if (pinned !== null) document.getElementById('breakdown-step')?.scrollIntoView({ block: 'start' });
+  }, [pinned]);
   const end = steps.length;
   const position = index === end ? visible.length : visible.indexOf(index);
   const previous = position > 0 ? visible[position - 1] : null;
@@ -203,7 +293,7 @@ function Walkthrough({ breakdown, steps }: { breakdown: PuzzleBreakdown; steps: 
   const showAll = (on: boolean) => {
     setAll(on);
     saveBreakdownAllSteps(on);
-    if (index !== end) setIndex(nearestVisible(visibleSteps(steps, on), index));
+    if (index !== end) setIndex(nearestVisible(shownWith(on), index));
   };
 
   return (
@@ -223,7 +313,7 @@ function Walkthrough({ breakdown, steps }: { breakdown: PuzzleBreakdown; steps: 
         </div>
       </Card>
 
-      <section className="grid gap-3" aria-live="polite" aria-labelledby="breakdown-step">
+      <section className="grid scroll-mt-4 gap-3" aria-live="polite" aria-labelledby="breakdown-step">
         <h2 id="breakdown-step" className="flex flex-wrap items-center gap-2 text-sm text-base-content/70">
           {step ? (
             <>
@@ -246,6 +336,11 @@ function Walkthrough({ breakdown, steps }: { breakdown: PuzzleBreakdown; steps: 
             <span className="flex items-center gap-1.5">
               <Trophy className="size-4 text-success" aria-hidden="true" /> Solved
             </span>
+          )}
+          {onBack && (
+            <button type="button" className="btn btn-plain btn-xs" onClick={onBack}>
+              <Undo2 className="size-3.5" aria-hidden="true" /> Back to your solve
+            </button>
           )}
         </h2>
         <PiSays mood={step ? 'talk' : 'happy'}>

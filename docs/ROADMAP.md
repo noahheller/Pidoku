@@ -1006,6 +1006,45 @@ and 15 s, 3 at most) and shows the easiest move open just before each, explained
 with what to look out for and a link to its lesson. One log per puzzle
 (the latest solve), on both sides. No engine bump: generation and scoring are unchanged.
 
+**Comparing with the solver, improved (2026-12-18).** Hint steps now count: the engine gives each
+right digit the hint steps taken since the last one (`hintSteps`), and a digit after a hint is never
+a tip, the free "longest think" line, or a technique of the player's own (it shows outlined in the
+technique bars, and its time apart). The "Your solve" tab opens on a headline (digits, time, wrong
+digits and hints; the hardest technique the player's digits needed beside the solver's; the share
+placed straight from the board), then the replay, which marks wrong digits red (the solution comes
+from the solver's steps), steps a move at a time (buttons and arrow keys) and marks the moments on
+its scrubber (tips, wrong digits, hints, long thinks) with buttons to go between them. Tips and the
+longest thinks are one list, "Where you spent longest"; wrong digits say whether they were a slip
+(naming the row, column or box that already had the digit) or a guess (against the player's own
+notes, when they show it) and how long they stayed. Technique counts and time are one card. Any of
+the player's digits links to the solver's step that placed it and back; the tab, the replay's move
+and the solver's step are in the address (`?tab=solver&step=N`, `?move=N`). No engine bump or
+migration: generation and scoring are unchanged, and the API only gained a field.
+
+**The deep dive (2026-12-19).** Each move is now judged on the board the player had, not just the
+digits: the breakdown page sends the notes with the log (`notes`, `[t, cell, mask]`, used for that
+answer and never kept; the result screen doesn't send them), and the engine reads them as
+eliminations the player made, ignoring a note that leaves out a cell's own digit. What a digit
+needed is still worked out on the digits and credited eliminations, so an elimination the notes show
+is still credited and the browser's notes check counts it as the player's. Each digit carries what
+the board offered just before it (`before`: the easiest move, its cell and digit, and how many
+singles were open) and whether it was the cheapest single (`cheapest`). Credit is sliced: the solver
+can make an elimination on its way to a cell that nothing the cell needed reads (seed 3 Hard makes a
+naked pair that leads nowhere), so only the eliminations a digit depended on are credited, found by
+leaving each out in turn and checking that singles still reach the cell. Tips carry their board and
+every move that counts as finding them (`board`, `answers`), so the player can try one where they
+got stuck, graded in the browser as lessons are. The budget stays 300 ms; a solve takes 0 to 6 ms.
+
+In the browser each move gets a verdict (easiest move, another single, found the way on, worked
+ahead, long way round, right after a wrong try, after a hint, slip, wrong guess), shown as the
+replay's badge and caption, with "Show the easier move" when there was one. The headline adds the
+share of digits that were the easiest move there was and the time lost (past the player's usual
+think before the easiest move, on digits taken while an easier move was open; on wrong digits and
+erases; before hinted digits). "Part by part" splits the solve where the solver met its
+eliminations (opening, middle, finish) with time a digit and verdicts for each, and the replay has a
+timeline: a bar per move as tall as its think (cut off at six times the usual), coloured by verdict,
+with the middle marked along the top. Trends across solves are for later.
+
 | Where | Cap |
 |---|---|
 | Browser, per log | 3,000 events; past that, notes stop (digits carry on, `notesTruncated`); 4,000 hard stop |

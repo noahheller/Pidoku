@@ -67,8 +67,8 @@ export function PrivacyPage() {
         </p>
         <p>
           This browser also records how you solve each of Pidoku's puzzles (every digit, note and hint, and when) for the puzzle's breakdown, which sets your solve against the
-          solver's. It keeps your latest solve of up to 100 puzzles, for up to a year, and forgets them all when you sign out. When the breakdown is worked out, the digits are sent
-          to the server and not kept there, unless you're a supporter (see above).
+          solver's. It keeps your latest solve of up to 100 puzzles, for up to a year, and forgets them all when you sign out. When the breakdown is worked out, the digits and
+          notes are sent to the server and not kept there. The digits are the exception if you're a supporter (see above); the notes are never kept.
         </p>
       </Section>
 

@@ -31,7 +31,7 @@ import java.util.Optional;
 public final class DrillExtractor {
 
     /**
-     * Boards with fewer empty cells aren't worth practising: the last few cells are singles
+     * Boards with fewer empty cells aren't worth practicing: the last few cells are singles
      * whatever the technique. The same cutoff as a solve's bottlenecks.
      */
     public static final int MIN_EMPTY = SolveTrace.BOTTLENECK_MIN_EMPTY;
