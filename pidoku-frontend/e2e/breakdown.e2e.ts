@@ -89,9 +89,10 @@ test("a supporter compares their solve with the solver's, on this device and fro
   await expect(page.getByText('Your solve as this device recorded it.')).toBeVisible();
   await expect(page.getByText(`${filled.length} digits in`)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Techniques: the solver and you' })).toBeVisible();
-  await expect(page.getByRole('columnheader', { name: 'Solver' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Where your time went' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Longest time spent thinking' })).toBeVisible();
+  const bars = page.getByRole('list', { name: 'How often you and the solver used each technique' });
+  await expect(bars.getByRole('img').first()).toHaveAccessibleName(/: you \d+.*; the solver \d+$/);
+  await expect(page.getByText(/a digit on average/).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where you spent longest' })).toBeVisible();
 
   // The replay: from the first move, or straight to a think, to the solved board.
   const replay = page.getByRole('heading', { level: 2, name: /^Move \d+ of \d+|^Solved/ });
@@ -109,6 +110,7 @@ test("a supporter compares their solve with the solver's, on this device and fro
   const other = await newPlayer(browser, { uid: player.uid });
   await other.page.goto(`/p/${easy.shareCode}/breakdown`);
   await expect(other.page.getByText('Your solve as your account kept it')).toBeVisible();
+  await expect(other.page.getByText('Your notes stay on the device you solved on')).toBeVisible();
   await expect(other.page.getByText(`${filled.length} digits in`)).toBeVisible();
 
   await other.context.close();
@@ -144,7 +146,7 @@ test('a supporter who thought long before some digits gets tips from those posit
   await expect(page.getByRole('heading', { name: 'Solved!' })).toBeVisible();
   await page.getByRole('link', { name: 'Compare with the solver' }).click();
 
-  const tips = page.getByRole('heading', { name: 'Tips for next time' }).locator('xpath=ancestor::*[.//ol][1]').getByRole('listitem');
+  const tips = page.getByRole('heading', { name: 'Where you spent longest' }).locator('xpath=ancestor::*[.//ol][1]').getByRole('listitem');
   await expect(tips).toHaveCount(3);
   await expect(tips.first()).toContainText(/^You spent 1:0\d before your \d in row \d, column \d\./);
   await expect(tips.first()).toContainText(/It was the easiest move on the board: |An easier move was open: |The board's easiest move then: /);
@@ -153,7 +155,87 @@ test('a supporter who thought long before some digits gets tips from those posit
   // Show: the replay goes to that moment, with the move that was open marked and explained.
   await tips.first().getByRole('button', { name: 'Show' }).click();
   await expect(page.getByText(/^Look out for this: /)).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: /^Move \d+ of \d+/ })).toContainText('Tip: ');
+  const replay = page.getByRole('heading', { level: 2, name: /^Move \d+ of \d+|^Solved/ });
+  await expect(replay).toContainText('Tip: ');
+
+  // Each move is judged on the board as it was: the solver's first digit is the easiest move there.
+  await page.getByLabel('Replay position').fill('0');
+  await expect(replay).toContainText('Move 1 of');
+  await expect(replay).toContainText('Easiest move');
+  await expect(page.getByText('That was the easiest move on the board.')).toBeVisible();
+  await expect(page.getByText('The easiest move there was')).toBeVisible();
+
+  // Try it: the board from that moment, graded here, with the move to learn from when given up on.
+  await tips.first().getByRole('button', { name: 'Try it' }).click();
+  await expect(tips.first().getByRole('grid')).toBeVisible();
+  await tips.first().getByRole('button', { name: 'Show me' }).click();
+  await expect(tips.first().getByText(/^Here's the /)).toBeVisible();
+  await tips.first().getByRole('button', { name: 'Close' }).click();
+  await expect(tips.first().getByRole('grid')).toHaveCount(0);
 
   await context.close();
 });
+
+test('a supporter sees why a digit was wrong, which digits a hint helped with, and how the solver got each digit', async ({ browser, request }) => {
+  const { easy } = await dailies(request);
+  const player = await newPlayer(browser);
+  await makeSupporter(request, player);
+  const { page, context } = player;
+
+  await openDaily(page, 'Daily Easy');
+  // A hint all the way to its answer, which the player writes in.
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Hint', exact: true }).click();
+  const hinted = await page.getByRole('gridcell').evaluateAll((cells) => cells.findIndex((c) => /fill this cell/.test(c.getAttribute('aria-label') ?? '')));
+  await enter(page, hinted, easy.solution[hinted]);
+  // A slip: a digit the cell's row already has (one of those pi has just once), then erased.
+  const slipCell = easy.givens.findIndex((v, i) => v === 0 && i !== hinted && rowDigit(easy.givens, i) !== null);
+  const slipDigit = rowDigit(easy.givens, slipCell)!;
+  await enter(page, slipCell, slipDigit);
+  await page.getByRole('button', { name: 'Erase', exact: true }).click();
+  await fill(page, easy);
+  await expect(page.getByRole('heading', { name: 'Solved!' })).toBeVisible();
+  await page.getByRole('link', { name: 'Compare with the solver' }).click();
+
+  const fixes = page.getByRole('heading', { name: 'Wrong digits and hints' }).locator('xpath=ancestor::*[.//ol][1]').getByRole('listitem');
+  await expect(fixes).toHaveCount(2);
+  await expect(fixes.first()).toContainText('after 3 hint steps');
+  await expect(fixes.nth(1)).toContainText(`Row ${Math.floor(slipCell / 9) + 1} already had its ${slipDigit}: a slip.`);
+
+  // The replay: Next moment from the start goes to the wrong digit, which shows red once it's in.
+  const replay = page.getByRole('heading', { level: 2, name: /^Move \d+ of \d+|^Solved/ });
+  await page.getByRole('button', { name: /^Next moment/ }).click();
+  await expect(replay).toContainText('Move 2 of');
+  await expect(replay).toContainText('Wrong digit');
+  await expect(page.getByRole('gridcell', { name: /incorrect/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Next move' }).click();
+  await expect(replay).toContainText('Move 3 of');
+  await expect(page.getByRole('gridcell', { name: /incorrect/ })).toHaveCount(1);
+  // Back to the list it came from, after a Show.
+  await fixes.nth(1).getByRole('button', { name: 'Show' }).click();
+  await expect(replay).toContainText('Move 2 of');
+  await page.getByRole('button', { name: 'Back to the list' }).click();
+  await expect(page.getByRole('button', { name: 'Back to the list' })).toHaveCount(0);
+
+  // From one of the player's digits to the solver's step that placed it, and back.
+  await page.getByLabel('Replay position').fill('3');
+  await expect(replay).toContainText('Move 4 of');
+  await page.getByRole('button', { name: 'How the solver got this' }).click();
+  await expect(page.getByRole('tab', { name: "Solver's route" })).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/tab=solver.*step=\d+|step=\d+.*tab=solver/);
+  await expect(page.getByRole('heading', { level: 2, name: /^Step \d+ of \d+/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to your solve' }).click();
+  await expect(page.getByRole('tab', { name: 'Your solve' })).toHaveAttribute('aria-selected', 'true');
+  await expect(replay).toContainText('Move 4 of');
+
+  // The address keeps the tab.
+  await page.goto(`/p/${easy.shareCode}/breakdown?tab=solver`);
+  await expect(page.getByRole('tab', { name: "Solver's route" })).toHaveAttribute('aria-selected', 'true');
+
+  await context.close();
+});
+
+/** A digit pi has once (2, 3, 4, 6 or 9) that's already given in the cell's row; null if none is. */
+function rowDigit(givens: readonly number[], cell: number): number | null {
+  const row = Math.floor(cell / 9);
+  return [2, 3, 4, 6, 9].find((d) => givens.slice(row * 9, row * 9 + 9).includes(d)) ?? null;
+}

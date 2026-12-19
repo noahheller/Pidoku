@@ -62,8 +62,36 @@ public record PuzzleBreakdown(
      * @param easier   the move is easier than what the player's digit needed
      * @param step     the move, as a walkthrough step, on the board as the player had it then
      *                 ({@code notes} are the candidates as they could have been, when the move needs them)
+     * @param then     the solver's moves after {@code step}, up to the first that places a digit
+     *                 (each with {@code then} empty). When the player's notes already show a move's
+     *                 eliminations, the browser tips the first of these they don't
+     * @param board    the digits on the board then, to try the move on (with {@code step.notes},
+     *                 or the digits alone when that's null)
+     * @param answers  every move that counts as finding it there: any single for a digit, every
+     *                 move of its technique for an elimination
      */
-    public record Tip(int move, boolean sameCell, boolean easier, Step step) {
+    public record Tip(int move, boolean sameCell, boolean easier, Step step, List<Tip> then, int[] board, List<Answer> answers) {
+    }
+
+    /**
+     * A move that answers a tip when the player tries it: a digit in a cell, or candidates taken out.
+     *
+     * @param cell         the cell filled, or null for an elimination
+     * @param digit        its digit, or null for an elimination
+     * @param eliminations the candidates taken out, or null for a digit
+     */
+    public record Answer(Integer cell, Integer digit, List<CandidateRef> eliminations) {
+    }
+
+    /**
+     * What the board offered just before one of the player's moves, on the board as they had it.
+     *
+     * @param easiest the easiest move's technique, e.g. {@code HIDDEN_SINGLE_BOX}; null if none makes progress
+     * @param cell    the cell it fills, or null for an elimination
+     * @param digit   its digit, or null for an elimination
+     * @param options how many cells a single could fill (0: the easiest move is an elimination)
+     */
+    public record Before(String easiest, Integer cell, Integer digit, int options) {
     }
 
     /**
@@ -85,9 +113,18 @@ public record PuzzleBreakdown(
      * @param found    the eliminations credited to this digit (one technique each), found on the way
      *                 to it and carried on to later digits; with {@code placedBy}, the player's
      *                 technique counts, comparable step for step with the solver's
+     * @param removed  for each of {@code found}, the candidates it removed. The browser checks them
+     *                 against the player's notes: only an elimination their notes show is theirs
+     *                 (a lucky guess gets past one without making it)
+     * @param hintSteps for a correct digit new to the board, the hint steps taken since the last one
+     *                  (a hint stays up until it's used, so they go to the next right digit); else 0
+     * @param before    for a digit, what the board offered just before it; null for an erase, a
+     *                  digit written again, or one the analysis didn't get to
+     * @param cheapest  a direct digit no costlier than the cheapest single open: the easiest move there was
      */
     public record YourMove(long t, int cell, int digit, boolean correct, String strategy, boolean direct, long thinkMs,
-                           String placedBy, List<String> found) {
+                           String placedBy, List<String> found, List<List<CandidateRef>> removed, int hintSteps,
+                           Before before, boolean cheapest) {
     }
 
     /**

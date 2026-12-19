@@ -10,6 +10,7 @@ import dev.noahheller.pidokuengine.searching.SolverSearchState;
 import dev.noahheller.pidokuengine.strategy.Move;
 import dev.noahheller.pidokuengine.strategy.Move.Candidate;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
+import dev.noahheller.pidokuengine.strategy.Unit;
 import dev.noahheller.pidokuengine.utils.ArrayUtils;
 
 import java.time.Duration;
@@ -20,23 +21,28 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * A player's solve set against the engine's: for each digit they wrote, what the board needed for
- * it at that moment, and tips from the positions where they spent longest.
+ * it at that moment, what was easiest on the board then, and tips from the positions where they
+ * spent longest.
  *
- * <p>The board is the player's correct digits at the time (a wrong digit still on the board rules
- * nothing out), plus the eliminations they must already have found. Players make eliminations in
- * their heads, so they're never on the board; instead, when a digit needed one, the solver's
- * eliminations on the way to it are credited to the player and carried on to later digits. That
- * way a naked pair that opens up three cells counts once, as it does for the solver, and the three
- * digits after it are the singles they are.
+ * <p>The board is the one the player had: their correct digits at the time (a wrong digit still on
+ * the board rules nothing out), their notes when the browser sent them, and the eliminations they
+ * must already have found. Players make eliminations in their heads, so notes don't show them all;
+ * when a digit needed one, the solver's eliminations on the way to it are credited to the player
+ * and carried on to later digits. Only those the digit depended on are credited: the solver also
+ * makes eliminations on its way that have nothing to do with the cell, and those wait for a digit
+ * that needs them. That way a naked pair that opens up three cells counts once, as it does for the
+ * solver, and the three digits after it are the singles they are.
  *
  * <ul>
  *     <li>A correct digit a single places straight away is that single ({@code direct}).</li>
  *     <li>Otherwise the solver works on from that board until it fills the cell. The digit is
  *     labelled with the hardest technique it took on the way, the single that filled the cell is
- *     {@code placedBy}, and its eliminations are {@code found}: credited here, carried on.</li>
+ *     {@code placedBy}, and the eliminations it depended on are {@code found}: credited here,
+ *     carried on.</li>
  *     <li>A wrong digit is labelled with the move the board needed then.</li>
  * </ul>
  *
@@ -82,28 +88,66 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
     }
 
     /**
+     * The player's notes in one cell from {@code t} on, as their browser recorded them.
+     *
+     * @param mask the candidates noted, bit {@code 1 << digit}; 0 for none
+     */
+    public record NoteEdit(long t, int cell, int mask) {
+    }
+
+    /**
+     * What the board offered just before one of the player's moves, on the board as they had it.
+     *
+     * @param easiest the easiest move's technique (the move the solver would make next); null when
+     *                no technique makes progress
+     * @param cell    the cell the easiest move fills (row-major), or -1 for an elimination
+     * @param digit   its digit, or 0 for an elimination
+     * @param options how many cells a single could fill (0: the easiest move is an elimination)
+     */
+    public record Context(StrategyEnum easiest, int cell, int digit, int options) {
+    }
+
+    /**
      * A placement and what the board needed for it.
      *
      * @param technique for a correct digit, the technique that placed it, or the hardest the solver
      *                  needed to reach it; for a wrong one, the move the board needed; null for an
      *                  erase, a digit written again, or once the budget ran out
-     * @param direct    a correct digit a single placed straight away, on the board as it was
+     * @param direct    a correct digit a single placed straight away, on the board the player had
+     *                  (with their notes: then it can also have needed eliminations, which their
+     *                  notes showed)
      * @param thinkMs   time since the previous placement or {@link Placement#RESUMED} marker (or since the start, for the first)
      * @param placedBy  for a correct digit new to the board, the single that filled its cell; null otherwise
      * @param found     the eliminations credited to this digit, one technique per elimination, in order
+     * @param removed   for each of {@code found}, the candidates it removed: what a player's notes
+     *                  would leave out if they had made it (a lucky guess doesn't)
+     * @param hintSteps for a correct digit new to the board, the hint steps taken since the last
+     *                  such digit: a hint stays up until it's used, so they go to the next digit
+     *                  that's right (0 for anything else). A digit after a hint isn't all the player's
+     * @param before    for a digit (right or wrong), what the board offered just before it; null for
+     *                  an erase, a digit written again, or past the budget
+     * @param cheapest  a direct digit no costlier than the cheapest single open: the easiest move there was
      */
     public record Analysed(Placement placement, boolean correct, StrategyEnum technique, boolean direct, long thinkMs,
-                           StrategyEnum placedBy, List<StrategyEnum> found) {
+                           StrategyEnum placedBy, List<StrategyEnum> found, List<List<Candidate>> removed, int hintSteps,
+                           Context before, boolean cheapest) {
 
         public Analysed {
             found = List.copyOf(found);
+            removed = removed.stream().map(List::copyOf).toList();
+            if (found.size() != removed.size()) throw new IllegalArgumentException("one list of candidates per elimination");
+        }
+
+        /** Nothing judged: an erase, a digit written again, or one past the budget. */
+        static Analysed unjudged(Placement p, boolean correct, boolean direct, long thinkMs, int hintSteps) {
+            return new Analysed(p, correct, null, direct, thinkMs, null, List.of(), List.of(), hintSteps, null, false);
         }
     }
 
     /**
      * Where the player spent longest, and what they could have looked for: the easiest move the
-     * board offered just before {@code move}, on the board as they had it (their digits and the
-     * eliminations credited so far).
+     * board offered just before {@code move}, on the board as they had it (their digits, their
+     * notes and the eliminations credited so far).
      *
      * @param move        index into {@code moves} of the digit the long think came before
      * @param strategy    the easiest move's technique
@@ -113,9 +157,22 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
      *                    them: an elimination, or eliminations already credited; else null
      * @param sameCell    the move fills the cell the player went on to fill (with its digit)
      * @param easier      the move is easier than what the player's digit needed
+     * @param then        the solver's moves after this one, each on the board with those before it
+     *                    made, up to and including the first that places a digit (at most
+     *                    {@link #MAX_TIP_MOVES} in all; each with {@code then} empty). When the
+     *                    player's notes already show this move's eliminations, the browser tips
+     *                    the first of these they don't
+     * @param board       the digits on the board then (row-major), to try the move on
+     * @param answers     every move that counts as finding it there: any single, for a digit; for an
+     *                    elimination, every one its technique makes
      */
     public record Tip(int move, StrategyEnum strategy, Explanation explanation, int options, int[] notes,
-                      boolean sameCell, boolean easier) {
+                      boolean sameCell, boolean easier, List<Tip> then, int[] board, List<Move> answers) {
+
+        public Tip {
+            then = List.copyOf(then);
+            answers = List.copyOf(answers);
+        }
     }
 
     /** Most steps the solver takes looking for one cell: enough to fill any board. */
@@ -126,23 +183,46 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
     static final int TIP_FACTOR = 2;
     /** ...and at least this long. */
     static final long TIP_MIN_MS = 15_000;
+    /** A tip's moves at most: its own and {@code then}, enough to get past a run of eliminations to a digit. */
+    static final int MAX_TIP_MOVES = 8;
 
     private static final Comparator<StrategyEnum> HARDER =
             Comparator.comparing(StrategyEnum::getTier).thenComparingDouble(StrategyEnum::getCost);
 
-    /** The board just before a move: the correct digits, and how many credited eliminations applied. */
-    private record Position(int[][] board, int facts) {
+    /** The board just before a move: the correct digits, how many credited eliminations applied, and the player's notes. */
+    private record Position(int[][] board, int facts, int[] notes) {
+    }
+
+    /** {@link #of(PidokuRules, int[][], int[][], List, List, List, Duration)} for a solve with no hint steps and no notes sent. */
+    public static SolveComparison of(PidokuRules rules, int[][] givens, int[][] solution, List<Placement> placements, Duration budget) {
+        return of(rules, givens, solution, placements, List.of(), List.of(), budget);
+    }
+
+    /** {@link #of(PidokuRules, int[][], int[][], List, List, List, Duration)} without the player's notes. */
+    public static SolveComparison of(PidokuRules rules, int[][] givens, int[][] solution, List<Placement> placements, List<Long> hints,
+                                     Duration budget) {
+        return of(rules, givens, solution, placements, hints, List.of(), budget);
     }
 
     /**
-     * @param givens    the puzzle
-     * @param solution  its solution
+     * @param givens     the puzzle
+     * @param solution   its solution
      * @param placements what the player did, in order (validated by the caller); {@link Placement#RESUMED}
      *                   markers only reset the think clock and aren't in {@code moves}
-     * @param budget    time allowed for the solver runs, all together
+     * @param hints      when the player took hint steps, on the same clock (one time per step)
+     * @param notes      the player's notes as they changed, in order; empty when there are none to go
+     *                   by (a log from the account, or one whose notes stopped being recorded). A
+     *                   note that leaves out a cell's digit is a mistake of theirs and is ignored
+     * @param budget     time allowed for the solver runs, all together
      */
-    public static SolveComparison of(PidokuRules rules, int[][] givens, int[][] solution, List<Placement> placements, Duration budget) {
+    public static SolveComparison of(PidokuRules rules, int[][] givens, int[][] solution, List<Placement> placements, List<Long> hints,
+                                     List<NoteEdit> notes, Duration budget) {
         int size = rules.getSize();
+        long[] hintTimes = hints.stream().mapToLong(Long::longValue).sorted().toArray();
+        int nextHint = 0;
+        List<NoteEdit> edits = notes.stream().sorted(Comparator.comparingLong(NoteEdit::t)).toList();
+        int nextEdit = 0;
+        int[] noted = notes.isEmpty() ? null : new int[size * size];
         long deadline = System.nanoTime() + budget.toNanos();
         // The player's correct digits so far, and the eliminations credited to them (always true:
         // the strategies only rule out digits that aren't the solution's).
@@ -157,126 +237,285 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
                 previous = Math.max(previous, p.t());
                 continue;
             }
+            // The notes as they were just before the move.
+            while (noted != null && nextEdit < edits.size() && edits.get(nextEdit).t() < p.t()) {
+                NoteEdit e = edits.get(nextEdit++);
+                noted[e.cell()] = e.mask();
+            }
+            int[] notesNow = noted == null ? null : noted.clone();
             int row = p.cell() / size, col = p.cell() % size;
             long thinkMs = Math.max(0, p.t() - previous);
             previous = p.t();
-            positions.add(new Position(ArrayUtils.copy(board), facts.size()));
+            positions.add(new Position(ArrayUtils.copy(board), facts.size(), notesNow));
             if (p.isErase()) {
                 // Erasing a correct digit takes it off the board; erasing a wrong one changes nothing judged.
                 if (givens[row][col] == PidokuRules.EMPTY) board[row][col] = PidokuRules.EMPTY;
-                moves.add(new Analysed(p, false, null, false, thinkMs, null, List.of()));
+                moves.add(Analysed.unjudged(p, false, false, thinkMs, 0));
                 continue;
             }
             boolean correct = solution[row][col] == p.digit();
             if (!correct) {
-                StrategyEnum needed = HumanPidokuSolver.nextMove(state(rules, board, facts, facts.size()))
-                        .map(NextMove::strategy).orElse(null);
-                moves.add(new Analysed(p, false, needed, false, thinkMs, null, List.of()));
+                Context before = null;
+                if (System.nanoTime() < deadline) {
+                    SolverSearchState now = state(rules, board, facts, facts.size(), notesNow, solution);
+                    before = context(now, singles(now, -1, -1, PidokuRules.EMPTY));
+                }
+                moves.add(new Analysed(p, false, before == null ? null : before.easiest(), false, thinkMs, null, List.of(), List.of(), 0,
+                        before, false));
                 // Written over a correct digit, it takes that digit off the board, as an erase does.
                 if (givens[row][col] == PidokuRules.EMPTY) board[row][col] = PidokuRules.EMPTY;
                 continue;
             }
             if (board[row][col] == p.digit()) {
                 // Written again (after an undo, say): nothing new to judge.
-                moves.add(new Analysed(p, true, null, true, thinkMs, null, List.of()));
+                moves.add(Analysed.unjudged(p, true, true, thinkMs, 0));
                 continue;
             }
-            SolverSearchState now = state(rules, board, facts, facts.size());
-            Optional<StrategyEnum> single = directSingle(now, row, col, p.digit());
-            if (single.isPresent()) {
-                moves.add(new Analysed(p, true, single.get(), true, thinkMs, single.get(), List.of()));
+            // The hint steps taken since the last correct new digit go to this one.
+            int hinted = 0;
+            while (nextHint < hintTimes.length && hintTimes[nextHint] <= p.t()) {
+                hinted++;
+                nextHint++;
+            }
+            int[][] at = ArrayUtils.copy(board);
+            int factCount = facts.size();
+            // What the digit needed is worked out on the digits and the credited eliminations, so
+            // an elimination the player's notes show is still credited (the browser checks it
+            // against them). Whether it was straight off the board goes by the board they had.
+            Supplier<SolverSearchState> fresh = () -> state(rules, at, facts, factCount, null, solution);
+            SolverSearchState plain = fresh.get();
+            Singles onPlain = singles(plain, row, col, p.digit());
+            SolverSearchState theirs = notesNow == null ? plain : state(rules, at, facts, factCount, notesNow, solution);
+            Singles open = notesNow == null ? onPlain : singles(theirs, row, col, p.digit());
+            Context before = context(theirs, open);
+            boolean direct = open.own() != null;
+            boolean cheapest = direct && open.ownCost() <= open.minCost() + 1e-9;
+            if (onPlain.own() != null) {
+                moves.add(new Analysed(p, true, onPlain.own(), true, thinkMs, onPlain.own(), List.of(), List.of(), hinted, before, cheapest));
             } else if (System.nanoTime() < deadline) {
-                Route route = routeTo(now, row, col, deadline);
+                Route route = routeTo(fresh, row, col, deadline);
                 if (route == null) {
                     // Stuck, or the budget ran out on the way.
                     if (System.nanoTime() >= deadline) withinBudget = false;
-                    moves.add(new Analysed(p, true, null, false, thinkMs, null, List.of()));
+                    moves.add(new Analysed(p, true, direct ? open.own() : null, direct, thinkMs, direct ? open.own() : null, List.of(),
+                            List.of(), hinted, before, cheapest));
                 } else {
                     facts.addAll(route.eliminated());
-                    moves.add(new Analysed(p, true, route.hardest(), false, thinkMs, route.placedBy(), route.found()));
+                    moves.add(new Analysed(p, true, route.hardest(), direct, thinkMs, route.placedBy(), route.found(), route.removed(),
+                            hinted, before, cheapest));
                 }
             } else {
                 withinBudget = false;
-                moves.add(new Analysed(p, true, null, false, thinkMs, null, List.of()));
+                moves.add(Analysed.unjudged(p, true, false, thinkMs, hinted));
             }
             board[row][col] = p.digit();
         }
-        return new SolveComparison(moves, withinBudget, tips(rules, moves, positions, facts));
+        return new SolveComparison(moves, withinBudget, tips(rules, solution, moves, positions, facts));
     }
 
-    /** The board as the player had it: their digits, less the first {@code count} credited eliminations. */
-    private static SolverSearchState state(PidokuRules rules, int[][] board, List<Candidate> facts, int count) {
+    /**
+     * The board as the player had it: their digits, less the first {@code count} credited
+     * eliminations, and less what their notes leave out (when there are notes, and only in cells
+     * whose notes still have the cell's digit: leaving that out is a slip of theirs, not a deduction).
+     */
+    private static SolverSearchState state(PidokuRules rules, int[][] board, List<Candidate> facts, int count, int[] notes, int[][] solution) {
         SolverSearchState state = SolverSearchState.from(rules, board);
         for (int i = 0; i < count; i++) {
             Candidate c = facts.get(i);
             state.eliminate(c.position().getRow(), c.position().getCol(), c.value());
         }
+        if (notes != null) {
+            int size = rules.getSize();
+            for (int cell = 0; cell < notes.length; cell++) {
+                int row = cell / size, col = cell % size;
+                if (notes[cell] == 0 || board[row][col] != PidokuRules.EMPTY || (notes[cell] & (1 << solution[row][col])) == 0) continue;
+                int left = state.candidateMask(row, col) & ~notes[cell];
+                for (int d = 1; d < 32; d++) if ((left & (1 << d)) != 0) state.eliminate(row, col, d);
+            }
+        }
         return state;
     }
 
-    /** The cheapest single that puts {@code digit} in the cell on this board, if one does. */
-    private static Optional<StrategyEnum> directSingle(SolverSearchState state, int row, int col, int digit) {
+    /**
+     * The singles open on a board: the cheapest, how many cells they could fill, and the cheapest
+     * that puts {@code digit} in the cell ({@code own}, null if none does).
+     */
+    private record Singles(StrategyEnum cheapest, Move cheapestMove, double minCost, int options, StrategyEnum own, double ownCost) {
+    }
+
+    private static Singles singles(SolverSearchState state, int row, int col, int digit) {
         PidokuRules rules = state.getRules();
-        BoardPosition cell = new BoardPosition(row, col);
-        StrategyEnum best = null;
-        double bestCost = Double.MAX_VALUE;
+        StrategyEnum cheapest = null, own = null;
+        Move cheapestMove = null;
+        double minCost = Double.MAX_VALUE, ownCost = Double.MAX_VALUE;
+        Set<BoardPosition> cells = new HashSet<>();
         for (StrategyEnum strategy : StrategyEnum.values()) {
             if (!strategy.placesDigits()) continue;
             for (Move move : strategy.getStrategy().findAll(state)) {
-                if (!move.getPosition().equals(cell) || move.getValue() != digit) continue;
+                cells.add(move.getPosition());
                 double cost = DifficultyScorer.moveCost(strategy, move, rules);
-                if (cost < bestCost) {
-                    best = strategy;
-                    bestCost = cost;
+                if (cost < minCost) {
+                    cheapest = strategy;
+                    cheapestMove = move;
+                    minCost = cost;
+                }
+                BoardPosition at = move.getPosition();
+                if (at.getRow() == row && at.getCol() == col && move.getValue() == digit && cost < ownCost) {
+                    own = strategy;
+                    ownCost = cost;
                 }
             }
         }
-        return Optional.ofNullable(best);
+        return new Singles(cheapest, cheapestMove, minCost, cells.size(), own, ownCost);
+    }
+
+    /** What the board offers: its cheapest single, or with none, the solver's next elimination. */
+    private static Context context(SolverSearchState state, Singles open) {
+        int size = state.getRules().getSize();
+        if (open.cheapest() != null) {
+            BoardPosition at = open.cheapestMove().getPosition();
+            return new Context(open.cheapest(), at.getRow() * size + at.getCol(), open.cheapestMove().getValue(), open.options());
+        }
+        return new Context(HumanPidokuSolver.nextMove(state).map(NextMove::strategy).orElse(null), -1, PidokuRules.EMPTY, 0);
     }
 
     /**
      * The solver's way to a cell: the hardest technique on it, the single that filled the cell, and
-     * the eliminations it made (each one's technique, and every candidate removed).
+     * the eliminations the cell depended on (each one's technique and the candidates it removed, and
+     * all of them together).
      */
-    private record Route(StrategyEnum hardest, StrategyEnum placedBy, List<StrategyEnum> found, List<Candidate> eliminated) {
+    private record Route(StrategyEnum hardest, StrategyEnum placedBy, List<StrategyEnum> found, List<List<Candidate>> removed,
+                         List<Candidate> eliminated) {
     }
 
     /**
-     * Solves on from the board (changing it) until the cell is filled. Null if the solver gets
-     * stuck, runs too long or passes the deadline.
+     * An elimination on the solver's way to a cell, and the cells it reads: its pattern and every
+     * cell of the units it reasons about (an intersection removal needs a digit gone from the rest
+     * of its box, not just to be in its pattern).
      */
-    private static Route routeTo(SolverSearchState state, int row, int col, long deadline) {
-        StrategyEnum hardest = null;
-        StrategyEnum placedBy = null;
-        List<StrategyEnum> found = new ArrayList<>();
-        List<Candidate> eliminated = new ArrayList<>();
+    private record Elimination(StrategyEnum strategy, List<Candidate> removed, Set<BoardPosition> reads) {
+    }
+
+    /**
+     * Solves on from the board (a fresh copy each time {@code fresh} is called) until the cell is
+     * filled, then keeps only the eliminations the cell depended on. Null if the solver gets stuck,
+     * runs too long or passes the deadline.
+     */
+    private static Route routeTo(Supplier<SolverSearchState> fresh, int row, int col, long deadline) {
+        SolverSearchState state = fresh.get();
+        List<Elimination> made = new ArrayList<>();
         for (int step = 0; step < MAX_STEPS_PER_CELL && state.isEmpty(row, col) && !SearchUtils.isSolved(state); step++) {
             if (System.nanoTime() >= deadline) return null;
             Optional<NextMove> next = HumanPidokuSolver.nextMove(state);
             if (next.isEmpty()) return null;
-            StrategyEnum strategy = next.get().strategy();
             Move move = next.get().move();
-            if (hardest == null || HARDER.compare(strategy, hardest) > 0) hardest = strategy;
-            if (move.isPlacement()) {
-                if (move.getPosition().getRow() == row && move.getPosition().getCol() == col) placedBy = strategy;
-            } else {
-                found.add(strategy);
-                eliminated.addAll(move.getEliminations());
+            if (!move.isPlacement()) {
+                Set<BoardPosition> reads = new HashSet<>();
+                if (move.getReason() != null) {
+                    reads.addAll(move.getReason().cells());
+                    for (Unit unit : move.getReason().units()) reads.addAll(unit.cells(state.getRules()));
+                }
+                made.add(new Elimination(next.get().strategy(), move.getEliminations(), reads));
             }
             move.applyTo(state);
         }
-        return state.isEmpty(row, col) ? null : new Route(hardest, placedBy, found, eliminated);
+        if (state.isEmpty(row, col)) return null;
+
+        // Which eliminations did the cell need? Leave each out in turn, latest first, and keep it
+        // out if singles still reach the cell without it, unless a kept one reads cells it cleared.
+        boolean[] keep = new boolean[made.size()];
+        Arrays.fill(keep, true);
+        for (int i = made.size() - 1; i >= 0 && System.nanoTime() < deadline; i--) {
+            if (feedsKept(made, keep, i)) continue;
+            keep[i] = false;
+            if (singlesTo(fresh, made, keep, row, col) == null) keep[i] = true;
+        }
+        Reached reached = singlesTo(fresh, made, keep, row, col);
+        if (reached == null) return null;
+        StrategyEnum hardest = reached.hardest();
+        List<StrategyEnum> found = new ArrayList<>();
+        List<List<Candidate>> removed = new ArrayList<>();
+        List<Candidate> eliminated = new ArrayList<>();
+        for (int i = 0; i < made.size(); i++) {
+            if (!keep[i]) continue;
+            Elimination e = made.get(i);
+            if (HARDER.compare(e.strategy(), hardest) > 0) hardest = e.strategy();
+            found.add(e.strategy());
+            removed.add(e.removed());
+            eliminated.addAll(e.removed());
+        }
+        return new Route(hardest, reached.placedBy(), found, removed, eliminated);
+    }
+
+    /** A kept elimination after {@code i} reads a cell that {@code i} cleared: finding it needed {@code i}. */
+    private static boolean feedsKept(List<Elimination> made, boolean[] keep, int i) {
+        for (int j = i + 1; j < made.size(); j++) {
+            if (!keep[j]) continue;
+            for (Candidate c : made.get(i).removed()) if (made.get(j).reads().contains(c.position())) return true;
+        }
+        return false;
+    }
+
+    /** Singles reached the cell: the single that filled it, and the hardest single on the way. */
+    private record Reached(StrategyEnum placedBy, StrategyEnum hardest) {
+    }
+
+    /**
+     * Whether singles alone fill the cell on the board with the kept eliminations made: each time,
+     * the cell's cheapest single if it has one, else the board's cheapest. Null if they don't.
+     */
+    private static Reached singlesTo(Supplier<SolverSearchState> fresh, List<Elimination> made, boolean[] keep, int row, int col) {
+        SolverSearchState state = fresh.get();
+        for (int i = 0; i < made.size(); i++) {
+            if (!keep[i]) continue;
+            for (Candidate c : made.get(i).removed()) state.eliminate(c.position().getRow(), c.position().getCol(), c.value());
+        }
+        PidokuRules rules = state.getRules();
+        StrategyEnum hardest = null;
+        while (state.isEmpty(row, col)) {
+            StrategyEnum best = null, forTarget = null;
+            Move bestMove = null, targetMove = null;
+            double bestCost = Double.MAX_VALUE, targetCost = Double.MAX_VALUE;
+            for (StrategyEnum strategy : StrategyEnum.values()) {
+                if (!strategy.placesDigits()) continue;
+                for (Move move : strategy.getStrategy().findAll(state)) {
+                    double cost = DifficultyScorer.moveCost(strategy, move, rules);
+                    BoardPosition at = move.getPosition();
+                    if (at.getRow() == row && at.getCol() == col && cost < targetCost) {
+                        forTarget = strategy;
+                        targetMove = move;
+                        targetCost = cost;
+                    }
+                    if (cost < bestCost) {
+                        best = strategy;
+                        bestMove = move;
+                        bestCost = cost;
+                    }
+                }
+            }
+            if (forTarget != null) {
+                if (hardest == null || HARDER.compare(forTarget, hardest) > 0) hardest = forTarget;
+                targetMove.applyTo(state);
+                return new Reached(forTarget, hardest);
+            }
+            if (best == null) return null;
+            if (hardest == null || HARDER.compare(best, hardest) > 0) hardest = best;
+            bestMove.applyTo(state);
+        }
+        return null;
     }
 
     /**
      * The easiest move open before each of the player's longest thinks: at most {@link #MAX_TIPS},
      * each at least {@link #TIP_FACTOR} times their median think and {@link #TIP_MIN_MS}, longest first.
+     * Digits after a hint are neither tipped nor in the median.
      */
-    private static List<Tip> tips(PidokuRules rules, List<Analysed> moves, List<Position> positions, List<Candidate> facts) {
+    private static List<Tip> tips(PidokuRules rules, int[][] solution, List<Analysed> moves, List<Position> positions, List<Candidate> facts) {
         List<Integer> digits = new ArrayList<>();
         for (int i = 0; i < moves.size(); i++) {
             Analysed m = moves.get(i);
-            if (m.correct() && m.placedBy() != null) digits.add(i);
+            // A digit after a hint isn't a think of the player's own.
+            if (m.correct() && m.placedBy() != null && m.hintSteps() == 0) digits.add(i);
         }
         if (digits.isEmpty()) return List.of();
         long[] thinks = digits.stream().mapToLong(i -> moves.get(i).thinkMs()).sorted().toArray();
@@ -286,26 +525,50 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
                 .sorted(Comparator.comparingLong((Integer i) -> moves.get(i).thinkMs()).reversed())
                 .toList();
 
-        int size = rules.getSize();
         List<Tip> tips = new ArrayList<>();
         Set<Move> given = new HashSet<>();
         for (int i : longest) {
             if (tips.size() == MAX_TIPS) break;
             Position at = positions.get(i);
-            SolverSearchState before = state(rules, at.board(), facts, at.facts());
+            SolverSearchState before = state(rules, at.board(), facts, at.facts(), at.notes(), solution);
             Optional<NextMove> easiest = HumanPidokuSolver.nextMove(before);
             // The same move twice (two long thinks with nothing found between) is one tip.
             if (easiest.isEmpty() || !given.add(easiest.get().move())) continue;
-            NextMove next = easiest.get();
-            Analysed move = moves.get(i);
-            Placement p = move.placement();
-            boolean sameCell = next.move().isPlacement() && next.move().getValue() == p.digit()
-                    && next.move().getPosition().getRow() * size + next.move().getPosition().getCol() == p.cell();
-            boolean easier = !sameCell && move.technique() != null && HARDER.compare(next.strategy(), move.technique()) < 0;
-            int[] notes = SolveWalkthrough.notesOf(before);
-            boolean needsNotes = !next.move().isPlacement() || !Arrays.equals(notes, SolveWalkthrough.notesOf(SolverSearchState.from(rules, before.toArray())));
-            tips.add(new Tip(i, next.strategy(), next.explain(before), next.options(), needsNotes ? notes : null, sameCell, easier));
+            // The easiest move, then the solver's moves after it up to a digit.
+            List<Tip> route = new ArrayList<>();
+            Optional<NextMove> next = easiest;
+            while (next.isPresent() && route.size() < MAX_TIP_MOVES) {
+                route.add(tipAt(rules, i, moves.get(i), next.get(), before));
+                if (next.get().move().isPlacement()) break;
+                next.get().move().applyTo(before);
+                next = HumanPidokuSolver.nextMove(before);
+            }
+            Tip first = route.getFirst();
+            tips.add(new Tip(i, first.strategy(), first.explanation(), first.options(), first.notes(), first.sameCell(), first.easier(),
+                    route.subList(1, route.size()), first.board(), first.answers()));
         }
         return tips;
+    }
+
+    /** One move of a tip before the player's digit {@code move} (index {@code i}), on the board as it stands. */
+    private static Tip tipAt(PidokuRules rules, int i, Analysed move, NextMove next, SolverSearchState state) {
+        int size = rules.getSize();
+        Placement p = move.placement();
+        boolean sameCell = next.move().isPlacement() && next.move().getValue() == p.digit()
+                && next.move().getPosition().getRow() * size + next.move().getPosition().getCol() == p.cell();
+        boolean easier = !sameCell && move.technique() != null && HARDER.compare(next.strategy(), move.technique()) < 0;
+        int[] notes = SolveWalkthrough.notesOf(state);
+        boolean needsNotes = !next.move().isPlacement() || !Arrays.equals(notes, SolveWalkthrough.notesOf(SolverSearchState.from(rules, state.toArray())));
+        // Any single finds a digit; an elimination is found by any move its technique makes.
+        List<Move> answers = new ArrayList<>();
+        for (StrategyEnum strategy : StrategyEnum.values()) {
+            if (next.move().isPlacement() ? strategy.placesDigits() : strategy == next.strategy()) answers.addAll(strategy.getStrategy().findAll(state));
+        }
+        return new Tip(i, next.strategy(), next.explain(state), next.options(), needsNotes ? notes : null, sameCell, easier, List.of(),
+                flat(state.toArray()), answers);
+    }
+
+    private static int[] flat(int[][] grid) {
+        return Arrays.stream(grid).flatMapToInt(Arrays::stream).toArray();
     }
 }

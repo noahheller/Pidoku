@@ -5,7 +5,7 @@ import dev.noahheller.pidokuengine.searching.SolverSearchState;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 
 /**
- * A "find the move" board for practising one technique: a puzzle part-way through its solve, with
+ * A "find the move" board for practicing one technique: a puzzle part-way through its solve, with
  * the notes the solver had by then, where the easiest move left needs {@code strategy}. Made by
  * {@link DrillExtractor}.
  *

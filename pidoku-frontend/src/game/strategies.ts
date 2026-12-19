@@ -18,6 +18,7 @@ export interface StrategyInfo {
   explanation: string;
 }
 
+/** In StrategyEnum's order, cheapest first: `techniqueRank` goes by it (strategies.test.ts checks). */
 const TECHNIQUES: Record<string, StrategyInfo> = {
   HIDDEN_SINGLE_BOX: {
     name: 'Hidden single (box)',
@@ -128,5 +129,14 @@ export function strategyName(strategy: string | null | undefined): string | null
   return strategyInfo(strategy)?.name ?? null;
 }
 
-/** The engine constants this file describes, for tests. */
+/** The engine constants this file describes, in StrategyEnum's order (cheapest first). */
 export const DESCRIBED_STRATEGIES = Object.keys(TECHNIQUES);
+
+/**
+ * How hard a technique is next to the others: its place in StrategyEnum's order, cheapest first.
+ * One this file doesn't know yet counts as harder than any it does.
+ */
+export function techniqueRank(strategy: string): number {
+  const i = DESCRIBED_STRATEGIES.indexOf(strategy);
+  return i < 0 ? DESCRIBED_STRATEGIES.length : i;
+}
