@@ -3,22 +3,22 @@ import { useEffect, useMemo, useState } from 'react';
 import type { PuzzleBreakdown, YourMove } from '../api/client';
 import {
   adjacentMoment,
-  easierCell,
   moveCaption,
+  MOVE_KINDS,
   replayBoard,
   solverStepFor,
   stepHighlight,
   tipText,
-  verdictText,
-  VERDICTS,
+  wayOnCell,
+  wayOnText,
   type MistakeDiagnosis,
   type Moment,
   type MomentKind,
-  type MoveVerdict,
+  type MoveKind,
   type NotesCheck,
   type Phase,
   type ShownTip,
-  type VerdictGroup,
+  type StuckMoment,
 } from '../game/breakdown';
 import { formatTime } from '../game/format';
 import type { LogEvent } from '../game/moveLog';
@@ -31,19 +31,19 @@ const PLAY_EVERY_MS = 700;
 
 /** A moment's marker colour and what it's called. */
 const MOMENT_STYLE: Record<MomentKind, { dot: string; name: string }> = {
-  tip: { dot: 'bg-primary', name: 'a tip' },
+  stuck: { dot: 'bg-warning', name: 'a stuck moment' },
   mistake: { dot: 'bg-error', name: 'a wrong digit' },
-  hint: { dot: 'bg-warning', name: 'a hint' },
-  think: { dot: 'bg-base-content/50', name: 'a long think' },
+  hint: { dot: 'bg-info', name: 'a hint' },
 };
 
-/** A verdict group's badge, its bar in the timeline, and what the legend calls it. */
-const GROUP_STYLE: Record<VerdictGroup, { badge: string; bar: string; name: string }> = {
-  good: { badge: 'badge-success', bar: 'fill-success', name: 'Easiest, or found the way on' },
-  fine: { badge: 'badge-neutral', bar: 'fill-base-content/45', name: 'Another single' },
-  detour: { badge: 'badge-warning', bar: 'fill-warning', name: 'Long way round, or a hint' },
-  wrong: { badge: 'badge-error', bar: 'fill-error', name: 'Wrong digit' },
-  other: { badge: 'badge-ghost', bar: 'fill-base-content/20', name: 'Erase, or not judged' },
+/** A move kind's badge, its bar in the timeline, and what the legend calls it. */
+const KIND_STYLE: Record<MoveKind, { badge: string; bar: string; name: string }> = {
+  smooth: { badge: 'badge-success', bar: 'fill-success', name: 'Kept moving' },
+  stuck: { badge: 'badge-warning', bar: 'fill-warning', name: 'Stuck' },
+  hint: { badge: 'badge-info', bar: 'fill-info', name: 'After a hint' },
+  mistake: { badge: 'badge-error', bar: 'fill-error', name: 'Wrong digit' },
+  erase: { badge: 'badge-ghost', bar: 'fill-base-content/20', name: 'Erase, or written again' },
+  again: { badge: 'badge-ghost', bar: 'fill-base-content/20', name: 'Erase, or written again' },
 };
 
 /** Where the replay is: before move `position` (moves.length is the solved board), with a tip shown there or not. */
@@ -58,9 +58,10 @@ export interface ReplayAt {
  * owner holds where it is, so lists elsewhere can take it to a moment.
  *
  * @param moments   marked on the scrubber, and stepped through with the moment buttons
- * @param tips      the tips as shown, so a tip's moment shows its tip
+ * @param stuck     where the player got stuck, so a stuck moment shows its tip or a way on
+ * @param notesMsAt time spent filling in notes across the board before a move, by move
  * @param mistakes  the diagnosis of each wrong digit, by move
- * @param verdicts  how each move went (see {@link verdictOf}), for its badge, caption and bar
+ * @param kinds     how each move went (see {@link moveKindOf}), for its badge and bar
  * @param phases    the solve's opening, middle and finish, to shade the middle in the timeline
  * @param onBack    when set, a "Back to the list" button calls it (after a list's "Show")
  * @param onSolverStep  takes the player to the solver's step that placed a digit
@@ -73,9 +74,10 @@ export function SolveReplay({
   checks,
   withNotes,
   moments,
-  tips,
+  stuck,
+  notesMsAt,
   mistakes,
-  verdicts,
+  kinds,
   phases,
   at,
   onAt,
@@ -91,9 +93,10 @@ export function SolveReplay({
   checks: readonly NotesCheck[];
   withNotes: boolean;
   moments: readonly Moment[];
-  tips: readonly ShownTip[];
+  stuck: readonly StuckMoment[];
+  notesMsAt: ReadonlyMap<number, number>;
   mistakes: ReadonlyMap<number, MistakeDiagnosis>;
-  verdicts: readonly MoveVerdict[];
+  kinds: readonly MoveKind[];
   phases: readonly Phase[] | null;
   at: ReplayAt;
   onAt: (at: ReplayAt) => void;
@@ -111,9 +114,10 @@ export function SolveReplay({
     // The candidates as they could have been, when the tip's move needs them.
     return tip?.step.notes ? { ...before, notes: [...tip.step.notes] } : before;
   }, [breakdown, moves, events, position, tip]);
-  const verdict = move ? verdicts[position] : null;
-  const easier = move && verdict && !tip ? easierCell(move, verdict) : null;
-  // Pointing at the easier move, for this move only.
+  const kind = move ? kinds[position] : null;
+  const stuckHere = move ? (stuck.find((s) => s.position === position) ?? null) : null;
+  const easier = move && stuckHere && !tip ? wayOnCell(move) : null;
+  // Pointing at a way on, for this move only.
   const [pointedAt, setPointedAt] = useState<number | null>(null);
   const pointing = pointedAt === position && easier !== null;
   const highlight: BoardHighlight | null = tip
@@ -127,8 +131,8 @@ export function SolveReplay({
   const goToMoment = (m: Moment | null) => {
     if (!m) return;
     onPlaying(false);
-    // A tip's moment shows the tip, as its "Show" does.
-    onAt({ position: m.position, tip: m.kind === 'tip' ? (tips.find((t) => t.move === m.position) ?? null) : null });
+    // A stuck moment with a tip shows the tip, as its "Show" does.
+    onAt({ position: m.position, tip: stuck.find((s) => s.position === m.position)?.tip ?? null });
   };
   const previousMoment = adjacentMoment(moments, position, -1);
   const nextMoment = adjacentMoment(moments, position, 1);
@@ -159,7 +163,7 @@ export function SolveReplay({
 
   const shownTip = tip ? tipText(breakdown.size, tip, moves[tip.move]) : null;
   const solverStep = move && move.correct && move.digit !== 0 && !tip ? solverStepFor(breakdown.steps, move.cell, move.digit) : null;
-  const kinds = new Set(moments.map((m) => m.kind));
+  const momentKinds = new Set(moments.map((m) => m.kind));
 
   return (
     <section id="your-replay" className="grid scroll-mt-4 gap-3" aria-labelledby="your-replay-title">
@@ -175,15 +179,12 @@ export function SolveReplay({
                 <Lightbulb className="size-3" aria-hidden="true" /> Tip: {strategyName(tip.step.strategy) ?? tip.step.strategy}
               </span>
             ) : (
-              verdict && (
+              kind && (
                 <>
-                  <span className={`badge badge-sm ${GROUP_STYLE[VERDICTS[verdict].group].badge}`}>{!move.correct && move.digit !== 0 ? `Wrong digit: ${VERDICTS[verdict].label.toLowerCase()}` : VERDICTS[verdict].label}</span>
-                  {move.correct && move.strategy && verdict !== 'guessed' && verdict !== 'again' && (
-                    <span className="badge badge-sm badge-outline">
-                      {checks[position]?.unshown ? 'Guess or ' : ''}
-                      {strategyName(move.strategy) ?? move.strategy}
-                    </span>
-                  )}
+                  <span className={`badge badge-sm ${KIND_STYLE[kind].badge}`}>
+                    {kind === 'mistake' ? `Wrong digit: ${mistakes.get(position)?.clash ? 'slip' : 'guess or misread'}` : kind === 'stuck' && stuckHere?.unstuck === 'found' ? MOVE_KINDS.stuck.label : MOVE_KINDS[kind].label}
+                  </span>
+                  {move.correct && move.strategy && kind !== 'again' && <span className="badge badge-sm badge-outline">Needed: {strategyName(move.strategy) ?? move.strategy}</span>}
                 </>
               )
             )}
@@ -204,12 +205,12 @@ export function SolveReplay({
           {shownTip
             ? `${shownTip.lead} ${shownTip.move}`
             : move
-              ? [moveCaption(breakdown.size, move, checks[position] ?? null, mistakes.get(position) ?? null), verdict && verdictText(breakdown.size, move, verdict)].filter(Boolean).join(' ')
+              ? [moveCaption(breakdown.size, move, checks[position] ?? null, mistakes.get(position) ?? null, notesMsAt.get(position) ?? 0), stuckHere && wayOnText(breakdown.size, move)].filter(Boolean).join(' ')
               : 'And that was your solve.'}
         </p>
         {easier !== null && (
           <button type="button" className="btn btn-plain btn-xs mt-1 -ml-2" aria-pressed={pointing} onClick={() => setPointedAt(pointing ? null : position)}>
-            <Crosshair className="size-3.5" aria-hidden="true" /> {pointing ? 'Back to your move' : 'Show the easier move'}
+            <Crosshair className="size-3.5" aria-hidden="true" /> {pointing ? 'Back to your move' : 'Show a way on'}
           </button>
         )}
         {shownTip?.lookFor && <p className="mt-1 text-sm">Look out for this: {shownTip.lookFor}</p>}
@@ -228,7 +229,7 @@ export function SolveReplay({
         <Board state={board} onSelect={() => {}} highlight={highlight} />
       </div>
       <div className="grid gap-1.5">
-        <Timeline moves={moves} verdicts={verdicts} phases={phases} position={position} onPick={(p) => { onPlaying(false); goTo(p); }} />
+        <Timeline moves={moves} kinds={kinds} phases={phases} position={position} onPick={(p) => { onPlaying(false); goTo(p); }} />
         <div className="flex items-center gap-2">
           <button type="button" className="btn btn-plain btn-sm btn-square" aria-label="Previous move" disabled={position === 0} onClick={() => { onPlaying(false); goTo(position - 1); }}>
             <ChevronLeft className="size-4" aria-hidden="true" />
@@ -287,7 +288,7 @@ export function SolveReplay({
             </button>
             <ul className="flex flex-wrap justify-center gap-x-3 text-xs text-base-content/60" aria-hidden="true">
               {(Object.keys(MOMENT_STYLE) as MomentKind[])
-                .filter((k) => kinds.has(k))
+                .filter((k) => momentKinds.has(k))
                 .map((k) => (
                   <li key={k} className="flex items-center gap-1">
                     <span className={`size-1.5 rounded-full ${MOMENT_STYLE[k].dot}`} /> {MOMENT_STYLE[k].name.replace(/^an? /, '')}
@@ -321,13 +322,13 @@ const BAR_CAP = 6;
  */
 function Timeline({
   moves,
-  verdicts,
+  kinds,
   phases,
   position,
   onPick,
 }: {
   moves: readonly YourMove[];
-  verdicts: readonly MoveVerdict[];
+  kinds: readonly MoveKind[];
   phases: readonly Phase[] | null;
   position: number;
   onPick: (position: number) => void;
@@ -340,7 +341,8 @@ function Timeline({
   const H = 40;
   const W = 4;
   const middle = phases?.[1];
-  const groups = new Set(verdicts.map((v) => VERDICTS[v].group));
+  // The legend, once per name (an erase and a digit written again share one).
+  const legend = [...new Map(kinds.map((k) => [KIND_STYLE[k].name, KIND_STYLE[k]])).values()];
   return (
     <div className="grid gap-1">
       <svg className="h-10 w-full" viewBox={`0 0 ${n * W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
@@ -349,12 +351,12 @@ function Timeline({
         {moves.map((m, i) => {
           const cut = m.thinkMs > top;
           const h = Math.max(2, (Math.min(m.thinkMs, top) / top) * (H - 6));
-          const v = verdicts[i];
+          const style = KIND_STYLE[kinds[i]];
           return (
             <g key={i} className="cursor-pointer" onClick={() => onPick(i)}>
-              <title>{`Move ${i + 1}: ${formatTime(m.thinkMs)} before it. ${VERDICTS[v].label}.`}</title>
+              <title>{`Move ${i + 1}: ${formatTime(m.thinkMs)} before it. ${MOVE_KINDS[kinds[i]].label}.`}</title>
               <rect x={i * W} y={0} width={W} height={H} className="fill-transparent" />
-              <rect x={i * W + 0.5} y={H - h} width={W - 1} height={h} className={`${GROUP_STYLE[VERDICTS[v].group].bar} ${i === position ? '' : 'opacity-80'}`} />
+              <rect x={i * W + 0.5} y={H - h} width={W - 1} height={h} className={`${style.bar} ${i === position ? '' : 'opacity-80'}`} />
               {cut && <rect x={i * W + 0.5} y={H - h} width={W - 1} height={1.5} className="fill-base-100" />}
             </g>
           );
@@ -362,16 +364,14 @@ function Timeline({
         {position < n && <rect x={position * W} y={0} width={W} height={H} className="fill-none stroke-base-content" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />}
       </svg>
       <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-base-content/60" aria-hidden="true">
-        {(Object.keys(GROUP_STYLE) as VerdictGroup[])
-          .filter((g) => groups.has(g))
-          .map((g) => (
-            <li key={g} className="flex items-center gap-1">
-              <svg className="size-2" viewBox="0 0 2 2">
-                <rect width={2} height={2} rx={0.4} className={GROUP_STYLE[g].bar} />
-              </svg>
-              {GROUP_STYLE[g].name}
-            </li>
-          ))}
+        {legend.map((style) => (
+          <li key={style.name} className="flex items-center gap-1">
+            <svg className="size-2" viewBox="0 0 2 2">
+              <rect width={2} height={2} rx={0.4} className={style.bar} />
+            </svg>
+            {style.name}
+          </li>
+        ))}
         {middle && middle.to > middle.from && (
           <li className="flex items-center gap-1">
             <span className="h-[3px] w-3 bg-base-content/70" /> Where the solver needed eliminations

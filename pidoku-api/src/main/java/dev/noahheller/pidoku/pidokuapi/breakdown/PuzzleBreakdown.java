@@ -46,12 +46,53 @@ public record PuzzleBreakdown(
      * @param partial      the log doesn't cover every empty cell (part of the solve was on another device)
      * @param complete     every digit was analysed in the time allowed; if not, the hardest are unlabelled
      * @param longestThink the correct digit the player took longest over; null if there's none
+     * @param stuck        where they got stuck (see {@link Stuck})
      * @param moves        every digit and erase, in order; null without a supporter badge
      * @param hints        when hint steps were taken, on the game clock; null without a supporter badge
-     * @param tips         what to look for where the player spent longest (see {@link Tip}); null without a supporter badge
+     * @param tips         a way on from where the player was stuck longest (see {@link Tip}); null without a supporter badge
+     * @param notesPasses  where they filled in notes across the board, left out of their thinks (see
+     *                     {@link NotesPass}); found only in notes sent; null without a supporter badge
      */
-    public record Yours(String source, boolean partial, boolean complete, Think longestThink, List<YourMove> moves,
-                        List<Long> hints, List<Tip> tips) {
+    public record Yours(String source, boolean partial, boolean complete, Think longestThink, Stuck stuck, List<YourMove> moves,
+                        List<Long> hints, List<Tip> tips, List<NotesPass> notesPasses) {
+    }
+
+    /**
+     * A stretch with no digits in which the player put notes into at least half the empty cells: a
+     * way of working, not being stuck.
+     *
+     * @param move index into {@code moves} of the move it came before
+     * @param from the game clock at its first note
+     * @param to   and at its last
+     */
+    public record NotesPass(int move, long from, long to) {
+    }
+
+    /**
+     * Where the player got stuck: a long think before a digit of their own, a digit after a hint,
+     * or a long think that ended in a wrong guess ({@code SolveComparison.Stuck}). How often and the
+     * longest for anyone; every time for a supporter.
+     *
+     * @param count        how many times
+     * @param eliminations how many of those were where the singles had run out and the board needed an elimination
+     * @param longest      the longest; null when they never got stuck
+     * @param moments      every one, longest first; null without a supporter badge
+     * @param thresholdMs  a find this slow, a digit, counts as being stuck: twice the player's usual and 15 s at least
+     */
+    public record Stuck(int count, int eliminations, StuckMoment longest, List<StuckMoment> moments, long thresholdMs) {
+    }
+
+    /**
+     * @param move        index into {@code moves}: the digit, or for a guess the wrong digit
+     * @param t           the game clock when that move went in
+     * @param thinkMs     the think before it
+     * @param unstuck     how they got going again: {@code found}, {@code hint} or {@code guess}
+     * @param wayOn       the easiest move on the board then (by their digits and the eliminations
+     *                    credited so far, not their notes), e.g. {@code NAKED_PAIR}; null if none
+     * @param elimination no single was open then: the board needed an elimination
+     * @param digits      digits found together, written in a quick run (1 but for such a find)
+     */
+    public record StuckMoment(int move, long t, int cell, long thinkMs, String unstuck, String wayOn, boolean elimination, int digits) {
     }
 
     /**

@@ -18,6 +18,7 @@ const LEADERBOARD_AUTO_NOTES_KEY = 'pidoku:leaderboard-auto-notes';
 const STATS_SOURCE_KEY = 'pidoku:stats-source';
 const STATS_ASSISTED_KEY = 'pidoku:stats-assisted';
 const BREAKDOWN_ALL_STEPS_KEY = 'pidoku:breakdown-all-steps';
+const NOT_STUCK_PREFIX = 'pidoku:not-stuck:';
 const HAS_ACCOUNT_KEY = 'pidoku:has-account';
 const TUTORIAL_SEEN_KEY = 'pidoku:tutorial-seen';
 const PRACTICE_INTRO_SEEN_KEY = 'pidoku:practice-intro-seen';
@@ -263,6 +264,20 @@ export function loadBreakdownAllSteps(): boolean {
 
 export function saveBreakdownAllSteps(all: boolean): void {
   write(BREAKDOWN_ALL_STEPS_KEY, all);
+}
+
+/**
+ * The moves of a puzzle's solve the player said they weren't stuck before, by their time on the
+ * game clock (they match nothing in a later solve of it). Sent with the breakdown, never kept.
+ */
+export function loadNotStuck(shareCode: string): number[] {
+  const times = read<unknown>(NOT_STUCK_PREFIX + shareCode.toUpperCase());
+  return Array.isArray(times) ? times.filter((t): t is number => typeof t === 'number') : [];
+}
+
+export function saveNotStuck(shareCode: string, times: readonly number[]): void {
+  if (times.length === 0) remove(NOT_STUCK_PREFIX + shareCode.toUpperCase());
+  else write(NOT_STUCK_PREFIX + shareCode.toUpperCase(), times);
 }
 
 /** The player's theme, ink, digit style and celebration, as saved (see game/cosmetics.ts). */

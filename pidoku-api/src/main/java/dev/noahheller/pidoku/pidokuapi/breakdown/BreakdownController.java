@@ -33,7 +33,7 @@ public class BreakdownController {
      */
     @GetMapping("/api/puzzles/{shareCode}/breakdown")
     public ResponseEntity<PuzzleBreakdown> breakdown(@AuthenticationPrincipal Jwt token, @PathVariable String shareCode) {
-        return answer(breakdownService.breakdown(playerService.forToken(token), shareCode, null, null, null));
+        return answer(breakdownService.breakdown(playerService.forToken(token), shareCode, null, null, null, null));
     }
 
     /**
@@ -42,8 +42,10 @@ public class BreakdownController {
      * @param hints      when they took hint steps; may be left out
      * @param notes      the player's notes as they changed, {@code [t, cell, mask]} each (mask bit
      *                   {@code 1 << digit}); may be left out. Used for this answer only, never kept
+     * @param notStuck   the times of moves the player said they weren't stuck before; may be left
+     *                   out. Used for this answer only, never kept
      */
-    public record CompareRequest(List<List<Long>> placements, List<Long> hints, List<List<Long>> notes) {
+    public record CompareRequest(List<List<Long>> placements, List<Long> hints, List<List<Long>> notes, List<Long> notStuck) {
     }
 
     /**
@@ -54,7 +56,7 @@ public class BreakdownController {
     public ResponseEntity<PuzzleBreakdown> compare(@AuthenticationPrincipal Jwt token, @PathVariable String shareCode,
                                                    @RequestBody CompareRequest request) {
         return answer(breakdownService.breakdown(playerService.forToken(token), shareCode, request.placements(), request.hints(),
-                request.notes()));
+                request.notes(), request.notStuck()));
     }
 
     private static ResponseEntity<PuzzleBreakdown> answer(PuzzleBreakdown breakdown) {

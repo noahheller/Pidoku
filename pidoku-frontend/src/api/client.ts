@@ -760,12 +760,55 @@ export interface YourSolveBreakdown {
   /** Every digit was analysed in the time allowed. */
   complete: boolean;
   longestThink: { t: number; thinkMs: number; cell: number; strategy: string | null; direct: boolean } | null;
+  /** Where the player got stuck: how often and the longest for anyone, every time for a supporter. Missing from an older API. */
+  stuck?: StuckSummary;
   /** Null without a supporter badge. */
   moves: YourMove[] | null;
   /** When hint steps were taken; null without a supporter badge. */
   hints: number[] | null;
   /** Null without a supporter badge. */
   tips: BreakdownTip[] | null;
+  /** Where the player filled in notes across the board, found in the notes sent; null without a supporter badge, missing from an older API. */
+  notesPasses?: NotesPass[] | null;
+}
+
+/** Where the player got stuck, as the engine judges it (on their digits, never their notes). */
+export interface StuckSummary {
+  count: number;
+  /** How many were where the singles had run out and the board needed an elimination. */
+  eliminations: number;
+  /** Null when they never got stuck. */
+  longest: StuckMomentDto | null;
+  /** Every one, longest first; null without a supporter badge. */
+  moments: StuckMomentDto[] | null;
+  /** A find this slow, a digit, counts as stuck: twice the player's usual and 15 s at least. Missing from an older API. */
+  thresholdMs?: number;
+}
+
+/** A place the player got stuck. */
+export interface StuckMomentDto {
+  /** Index into `moves`: the digit, or for a guess the wrong digit. */
+  move: number;
+  t: number;
+  cell: number;
+  /** The think before it. */
+  thinkMs: number;
+  unstuck: 'found' | 'hint' | 'guess';
+  /** The easiest move on the board then (by the digits and the eliminations credited so far); null if none. */
+  wayOn: string | null;
+  /** No single was open then: the board needed an elimination. */
+  elimination: boolean;
+  /** Digits found together, written in a quick run (1 but for such a find). Missing from an older API. */
+  digits?: number;
+}
+
+/** A stretch with no digits in which the player put notes into at least half the empty cells: left out of their thinks. */
+export interface NotesPass {
+  /** Index into `moves` of the move it came before. */
+  move: number;
+  /** The game clock at its first note, and its last. */
+  from: number;
+  to: number;
 }
 
 /** What's sent of the player's own solve: as completions carry it. */
@@ -777,12 +820,19 @@ export interface SolveLogBody {
 }
 
 /**
+ * What the breakdown is sent: this browser's log of the solve, if it has one (else a supporter's
+ * kept one is used), and the times of moves the player said they weren't stuck before (for that
+ * answer only, never kept).
+ */
+export type CompareBody = Partial<SolveLogBody> & { notStuck?: number[] };
+
+/**
  * How a puzzle breaks down: a summary for anyone who solved it, with every step for a supporter.
  * With `log` (this browser's record of the solve), `yours` sets it against the solver's; without
  * one, a supporter's comes from their account. An ApiError with status 403 until the player has
  * solved it.
  */
-export async function fetchBreakdown(shareCode: string, signal?: AbortSignal, log?: SolveLogBody | null): Promise<PuzzleBreakdown> {
+export async function fetchBreakdown(shareCode: string, signal?: AbortSignal, log?: CompareBody | null): Promise<PuzzleBreakdown> {
   const path = `/api/puzzles/${encodeURIComponent(shareCode)}/breakdown`;
   const token = await requireToken();
   return log

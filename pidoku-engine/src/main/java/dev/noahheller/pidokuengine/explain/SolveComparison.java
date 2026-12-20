@@ -17,8 +17,10 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -54,9 +56,55 @@ import java.util.function.Supplier;
  *
  * @param moves        the player's digits and erases, in order
  * @param withinBudget every digit was analysed before the budget ran out
- * @param tips         the easiest move open at the player's longest thinks, longest first (see {@link Tip})
+ * @param tips         a way on from where the player was stuck longest, longest first (see {@link Tip})
+ * @param stuck        where the player got stuck, longest first (see {@link Stuck})
+ * @param notesPasses  where the player filled in notes across the board (see {@link NotesPass})
+ * @param stuckAtMs    a find this slow, a digit, counts as being stuck (see {@link Stuck})
  */
-public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<Tip> tips) {
+public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<Tip> tips, List<Stuck> stuck, List<NotesPass> notesPasses,
+                              long stuckAtMs) {
+
+    /**
+     * A stretch with no digits in which the player put notes into at least half the empty cells
+     * (and {@link #NOTES_PASS_MIN_CELLS}): filling in the board's candidates, a way of working (often
+     * before a hard puzzle), not being stuck. Its time, from the first note to the last, is left
+     * out of the think before {@code move} when judging whether the player was stuck. Found only in
+     * notes the browser sends.
+     */
+    public record NotesPass(int move, long from, long to) {
+
+        public long ms() {
+            return to - from;
+        }
+    }
+
+    /** How the player got going again after being stuck. */
+    public enum Unstuck {
+        /** They found the way on themselves. */
+        FOUND,
+        /** A hint did it. */
+        HINT,
+        /** They guessed: a wrong digit the board still allowed. */
+        GUESS
+    }
+
+    /**
+     * A place the player got stuck. Their own digits written within {@link #BURST_MS} of each other
+     * are one find, and the think before a find is shared among its digits: a find counts as stuck
+     * when that's at least {@link #TIP_FACTOR} times their usual and {@link #TIP_MIN_MS}. Also every
+     * digit after a hint, and a think as long that ended in a wrong digit the board still allowed (a
+     * guess or a misread). A notes pass isn't thinking, so its time is left out, and a moment the
+     * player said they weren't stuck at isn't one.
+     *
+     * @param move        index into {@code moves}: the first digit of the find, or the wrong digit
+     * @param thinkMs     the think before it, less any notes pass
+     * @param wayOn       the easiest move on the board then, going by the player's digits and the
+     *                    eliminations credited so far (not their notes); null if none makes progress
+     * @param elimination no single was open then: the singles had run out and the board needed an elimination
+     * @param digits      the digits found together (1 but for a find of several)
+     */
+    public record Stuck(int move, long thinkMs, Unstuck unstuck, StrategyEnum wayOn, boolean elimination, int digits) {
+    }
 
     /**
      * One thing the player did, or a {@link #RESUMED} marker.
@@ -185,6 +233,10 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
     static final long TIP_MIN_MS = 15_000;
     /** A tip's moves at most: its own and {@code then}, enough to get past a run of eliminations to a digit. */
     static final int MAX_TIP_MOVES = 8;
+    /** The player's own digits written within this of the one before were found together: about the time it takes to write a digit already found, so a run of quick finds (a cascade once the hard part is past) stays apart. */
+    static final long BURST_MS = 1_500;
+    /** A notes pass puts notes into at least this many cells (and half the empty ones). */
+    static final int NOTES_PASS_MIN_CELLS = 4;
 
     private static final Comparator<StrategyEnum> HARDER =
             Comparator.comparing(StrategyEnum::getTier).thenComparingDouble(StrategyEnum::getCost);
@@ -193,15 +245,21 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
     private record Position(int[][] board, int facts, int[] notes) {
     }
 
-    /** {@link #of(PidokuRules, int[][], int[][], List, List, List, Duration)} for a solve with no hint steps and no notes sent. */
+    /** {@link #of(PidokuRules, int[][], int[][], List, List, List, List, Duration)} for a solve with no hint steps and no notes sent. */
     public static SolveComparison of(PidokuRules rules, int[][] givens, int[][] solution, List<Placement> placements, Duration budget) {
-        return of(rules, givens, solution, placements, List.of(), List.of(), budget);
+        return of(rules, givens, solution, placements, List.of(), List.of(), List.of(), budget);
     }
 
-    /** {@link #of(PidokuRules, int[][], int[][], List, List, List, Duration)} without the player's notes. */
+    /** {@link #of(PidokuRules, int[][], int[][], List, List, List, List, Duration)} without the player's notes. */
     public static SolveComparison of(PidokuRules rules, int[][] givens, int[][] solution, List<Placement> placements, List<Long> hints,
                                      Duration budget) {
-        return of(rules, givens, solution, placements, hints, List.of(), budget);
+        return of(rules, givens, solution, placements, hints, List.of(), List.of(), budget);
+    }
+
+    /** {@link #of(PidokuRules, int[][], int[][], List, List, List, List, Duration)} with nothing the player said they weren't stuck at. */
+    public static SolveComparison of(PidokuRules rules, int[][] givens, int[][] solution, List<Placement> placements, List<Long> hints,
+                                     List<NoteEdit> notes, Duration budget) {
+        return of(rules, givens, solution, placements, hints, notes, List.of(), budget);
     }
 
     /**
@@ -213,10 +271,11 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
      * @param notes      the player's notes as they changed, in order; empty when there are none to go
      *                   by (a log from the account, or one whose notes stopped being recorded). A
      *                   note that leaves out a cell's digit is a mistake of theirs and is ignored
+     * @param notStuck   the times of moves the player said they weren't stuck before (their word wins)
      * @param budget     time allowed for the solver runs, all together
      */
     public static SolveComparison of(PidokuRules rules, int[][] givens, int[][] solution, List<Placement> placements, List<Long> hints,
-                                     List<NoteEdit> notes, Duration budget) {
+                                     List<NoteEdit> notes, List<Long> notStuck, Duration budget) {
         int size = rules.getSize();
         long[] hintTimes = hints.stream().mapToLong(Long::longValue).sorted().toArray();
         int nextHint = 0;
@@ -230,6 +289,7 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
         List<Candidate> facts = new ArrayList<>();
         List<Analysed> moves = new ArrayList<>(placements.size());
         List<Position> positions = new ArrayList<>(placements.size());
+        List<NotesPass> notesPasses = new ArrayList<>();
         boolean withinBudget = true;
         long previous = 0;
         for (Placement p : placements) {
@@ -237,10 +297,22 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
                 previous = Math.max(previous, p.t());
                 continue;
             }
-            // The notes as they were just before the move.
+            // The notes as they were just before the move, and whether the player filled them in
+            // across the board meanwhile (only notes since the think began count).
+            Set<Integer> gained = new HashSet<>();
+            long firstNote = -1, lastNote = -1;
             while (noted != null && nextEdit < edits.size() && edits.get(nextEdit).t() < p.t()) {
                 NoteEdit e = edits.get(nextEdit++);
+                if (e.t() >= previous) {
+                    if ((e.mask() & ~noted[e.cell()]) != 0 && board[e.cell() / size][e.cell() % size] == PidokuRules.EMPTY) gained.add(e.cell());
+                    if (firstNote < 0) firstNote = e.t();
+                    lastNote = e.t();
+                }
                 noted[e.cell()] = e.mask();
+            }
+            if (!gained.isEmpty() && lastNote > firstNote) {
+                long empty = Arrays.stream(board).flatMapToInt(Arrays::stream).filter(v -> v == PidokuRules.EMPTY).count();
+                if (gained.size() >= Math.max(NOTES_PASS_MIN_CELLS, (empty + 1) / 2)) notesPasses.add(new NotesPass(moves.size(), firstNote, lastNote));
             }
             int[] notesNow = noted == null ? null : noted.clone();
             int row = p.cell() / size, col = p.cell() % size;
@@ -310,7 +382,90 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
             }
             board[row][col] = p.digit();
         }
-        return new SolveComparison(moves, withinBudget, tips(rules, solution, moves, positions, facts));
+        long[] thinks = new long[moves.size()];
+        for (int i = 0; i < thinks.length; i++) thinks[i] = moves.get(i).thinkMs();
+        for (NotesPass pass : notesPasses) thinks[pass.move()] = Math.max(0, thinks[pass.move()] - pass.ms());
+        long[] usual = new long[1];
+        List<Stuck> stuck = stuck(rules, givens, solution, moves, thinks, positions, facts, Set.copyOf(notStuck), usual);
+        List<Integer> found = stuck.stream().filter(st -> st.unstuck() == Unstuck.FOUND).map(Stuck::move).toList();
+        return new SolveComparison(moves, withinBudget, tips(rules, solution, moves, found, positions, facts), stuck, List.copyOf(notesPasses), usual[0]);
+    }
+
+    /** A correct digit new to the board that the player found on their own: no hint, not written again. */
+    private static boolean ownDigit(Analysed m) {
+        boolean rewrite = m.technique() == null && m.direct();
+        return m.correct() && !m.placement().isErase() && !rewrite && m.hintSteps() == 0;
+    }
+
+    /**
+     * Where the player got stuck, longest first (see {@link Stuck}).
+     *
+     * @param thinks    each move's think, less any notes pass before it
+     * @param notStuck  the times of moves the player said they weren't stuck before
+     * @param threshold set to the time a digit that counts as stuck
+     */
+    private static List<Stuck> stuck(PidokuRules rules, int[][] givens, int[][] solution, List<Analysed> moves, long[] thinks,
+                                     List<Position> positions, List<Candidate> facts, Set<Long> notStuck, long[] threshold) {
+        // The player's own digits in finds: one written within BURST_MS of the one before (also their own) was found with it.
+        List<int[]> finds = new ArrayList<>();
+        int[] find = null;
+        for (int i = 0; i < moves.size(); i++) {
+            if (!ownDigit(moves.get(i))) {
+                find = null;
+                continue;
+            }
+            if (find != null && find[0] + find[1] == i && thinks[i] < BURST_MS) find[1]++;
+            else finds.add(find = new int[]{i, 1});
+        }
+        long[] paces = finds.stream().mapToLong(f -> thinks[f[0]] / f[1]).sorted().toArray();
+        threshold[0] = Math.max(TIP_MIN_MS, paces.length == 0 ? 0 : TIP_FACTOR * paces[paces.length / 2]);
+
+        int size = rules.getSize();
+        List<Stuck> stuck = new ArrayList<>();
+        Map<Integer, Integer> findAt = new HashMap<>();
+        for (int[] f : finds) if (thinks[f[0]] / f[1] >= threshold[0]) findAt.put(f[0], f[1]);
+        // Everything the player had written, wrong digits too: what a slip clashes with.
+        int[][] written = ArrayUtils.copy(givens);
+        for (int i = 0; i < moves.size(); i++) {
+            Analysed m = moves.get(i);
+            Placement p = m.placement();
+            int row = p.cell() / size, col = p.cell() % size;
+            Unstuck unstuck = null;
+            int digits = 1;
+            if (m.correct() && !p.isErase() && m.hintSteps() > 0) unstuck = Unstuck.HINT;
+            else if (findAt.containsKey(i)) {
+                unstuck = Unstuck.FOUND;
+                digits = findAt.get(i);
+            } else if (!m.correct() && !p.isErase() && thinks[i] >= threshold[0] && !clashes(rules, written, row, col, p.digit())) {
+                unstuck = Unstuck.GUESS;
+            }
+            if (unstuck != null && !notStuck.contains(p.t())) {
+                Position at = positions.get(i);
+                SolverSearchState plain = state(rules, at.board(), facts, at.facts(), null, solution);
+                Context then = context(plain, singles(plain, -1, -1, PidokuRules.EMPTY));
+                stuck.add(new Stuck(i, thinks[i], unstuck, then.easiest(), then.options() == 0, digits));
+            }
+            written[row][col] = p.digit();
+        }
+        stuck.sort(Comparator.comparingLong(Stuck::thinkMs).reversed().thenComparingInt(Stuck::move));
+        return List.copyOf(stuck);
+    }
+
+    /** The cell's row, column or box already holds every copy of {@code digit} it allows (the cell itself left out): writing it is a slip. */
+    private static boolean clashes(PidokuRules rules, int[][] board, int row, int col, int digit) {
+        int size = rules.getSize();
+        int box = rules.boxIndex(row, col);
+        int inRow = 0, inCol = 0, inBox = 0;
+        for (int r = 0; r < size; r++) {
+            for (int c = 0; c < size; c++) {
+                if ((r == row && c == col) || board[r][c] != digit) continue;
+                if (r == row) inRow++;
+                if (c == col) inCol++;
+                if (rules.boxIndex(r, c) == box) inBox++;
+            }
+        }
+        int allowed = rules.getDigitFrequency(digit);
+        return inRow >= allowed || inCol >= allowed || inBox >= allowed;
     }
 
     /**
@@ -506,25 +661,12 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
     }
 
     /**
-     * The easiest move open before each of the player's longest thinks: at most {@link #MAX_TIPS},
-     * each at least {@link #TIP_FACTOR} times their median think and {@link #TIP_MIN_MS}, longest first.
-     * Digits after a hint are neither tipped nor in the median.
+     * The easiest move open where the player was stuck before a digit they then found (their stuck
+     * moments' {@code FOUND} ones, longest first): at most {@link #MAX_TIPS}. A hint already showed
+     * the way, and a guess has no digit of theirs to tip before.
      */
-    private static List<Tip> tips(PidokuRules rules, int[][] solution, List<Analysed> moves, List<Position> positions, List<Candidate> facts) {
-        List<Integer> digits = new ArrayList<>();
-        for (int i = 0; i < moves.size(); i++) {
-            Analysed m = moves.get(i);
-            // A digit after a hint isn't a think of the player's own.
-            if (m.correct() && m.placedBy() != null && m.hintSteps() == 0) digits.add(i);
-        }
-        if (digits.isEmpty()) return List.of();
-        long[] thinks = digits.stream().mapToLong(i -> moves.get(i).thinkMs()).sorted().toArray();
-        long threshold = Math.max(TIP_MIN_MS, TIP_FACTOR * thinks[thinks.length / 2]);
-        List<Integer> longest = digits.stream()
-                .filter(i -> moves.get(i).thinkMs() >= threshold)
-                .sorted(Comparator.comparingLong((Integer i) -> moves.get(i).thinkMs()).reversed())
-                .toList();
-
+    private static List<Tip> tips(PidokuRules rules, int[][] solution, List<Analysed> moves, List<Integer> longest, List<Position> positions,
+                                  List<Candidate> facts) {
         List<Tip> tips = new ArrayList<>();
         Set<Move> given = new HashSet<>();
         for (int i : longest) {
