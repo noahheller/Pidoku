@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BreakdownStep, PuzzleBreakdown, YourMove } from '../api/client';
-import { adjacentMoment, aTechnique, boardAt, checkNotes, compareTechniques, diagnoseMistake, digitsPlaced, directShare, hardestNeeded, isRewrite, longThinkItems, mistakeText, momentsOf, solutionOf, solverStepFor, tipsForNotes, tipText, tookNotes, totalThinkMs, yourTechniqueCounts, logBody, longestThinks, mistakesOf, moveCaption, nearestVisible, replayBoard, stepHighlight, summaryLine, teaserLine, techniqueLabel, thinkByTechnique, valuesAt, visibleSteps, verdictOf, verdictText, easierCell, timeLost, timeLostText, phasesOf, tipDrill, type ShownTip } from './breakdown';
+import { adjacentMoment, aTechnique, boardAt, checkNotes, compareBody, diagnoseMistake, digitsPlaced, doubledSlips, fixesText, hardSteps, isRewrite, mistakeText, momentsOf, moveKindOf, solutionOf, solverStepFor, stuckLead, stuckMoments, stuckTeaser, stuckThreshold, tipsForNotes, tipText, tookNotes, totalThinkMs, logBody, mistakesOf, moveCaption, nearestVisible, replayBoard, stepHighlight, summaryLine, teaserLine, techniqueLabel, timeOnFixes, valuesAt, visibleSteps, wayOnCell, wayOnText, phasesOf, tipDrill, type MistakeDiagnosis, type ShownTip } from './breakdown';
 import { DIGIT, NOTES, type LogEvent } from './moveLog';
 
 function placement(cell: number, digit: number, key = false): BreakdownStep {
@@ -148,46 +148,23 @@ describe('your solve', () => {
     expect(teaserLine({ t: 5_000, thinkMs: 5_000, cell: 1, strategy: null, direct: true })).toBe('Longest time spent thinking: 0:05.');
   });
 
-  it('adds up the time by what each correct digit needed, and the rest so it all adds up', () => {
-    const split = thinkByTechnique(moves);
-    expect(split.techniques).toEqual([
-      { strategy: 'X_WING', count: 1, thinkMs: 120_000 },
-      { strategy: 'HIDDEN_SINGLE_BOX', count: 2, thinkMs: 15_000 },
-    ]);
-    // The wrong digit and the erase.
-    expect(split.fixing).toEqual({ count: 2, thinkMs: 65_000 });
+  it('adds up all the time, and the time spent putting things right', () => {
     expect(totalThinkMs(moves)).toBe(200_000);
-
-    const more = [...moves, mv(230_000, 4, 6, 'NAKED_SINGLE', 30_000, { hintSteps: 2 }), mv(240_000, 5, 2, null, 10_000, { direct: false }), mv(241_000, 5, 2, null, 1_000)];
-    const all = thinkByTechnique(more);
-    expect(all.hinted).toEqual({ count: 1, thinkMs: 30_000 });
-    expect(all.unknown).toEqual({ count: 1, thinkMs: 10_000 });
-    // The digit written again is a fix.
-    expect(all.fixing).toEqual({ count: 3, thinkMs: 66_000 });
-    const sum = all.techniques.reduce((n, t) => n + t.thinkMs, 0) + all.hinted.thinkMs + all.unknown.thinkMs + all.fixing.thinkMs;
-    expect(sum).toBe(totalThinkMs(more));
+    // The wrong digit and the erase.
+    expect(timeOnFixes(moves)).toEqual({ fixingMs: 65_000, hintedMs: 0 });
+    const hinted = [...moves, mv(230_000, 4, 6, 'NAKED_SINGLE', 30_000, { hintSteps: 2 })];
+    expect(timeOnFixes(hinted)).toEqual({ fixingMs: 65_000, hintedMs: 30_000 });
+    expect(fixesText(timeOnFixes(hinted))).toBe('About 1:05 on wrong digits and erasing them and 0:30 before digits that came with a hint.');
+    expect(fixesText({ fixingMs: 4_000, hintedMs: 0 })).toBeNull();
   });
 
-  it("counts each cell once, and leaves digits written again or after a hint out of the longest thinks", () => {
+  it('counts each cell once, and knows a digit written again', () => {
     const rewrite = mv(300_000, 3, 5, null, 90_000);
     const hinted = mv(400_000, 6, 2, 'HIDDEN_SINGLE_BOX', 100_000, { hintSteps: 1 });
     expect(isRewrite(rewrite)).toBe(true);
     expect(isRewrite(moves[0])).toBe(false);
     expect(isRewrite(moves[2])).toBe(false);
     expect(digitsPlaced([...moves, rewrite, hinted])).toBe(4);
-    expect(longestThinks([...moves, rewrite, hinted], 2).map((m) => m.cell)).toEqual([2, 3]);
-  });
-
-  it("sets the hardest technique the player's own digits needed, and how many were straight from the board", () => {
-    expect(hardestNeeded(moves)).toBe('X_WING');
-    // A hinted digit isn't the player's own.
-    expect(hardestNeeded([moves[0], mv(10_000, 2, 4, 'X_WING', 5_000, { direct: false, hintSteps: 1 })])).toBe('HIDDEN_SINGLE_BOX');
-    expect(directShare(moves)).toBeCloseTo(2 / 3);
-    expect(directShare([])).toBeNull();
-  });
-
-  it('picks the longest thinks over correct digits and the wrong digits', () => {
-    expect(longestThinks(moves, 2).map((m) => m.cell)).toEqual([2, 3]);
     expect(mistakesOf(moves)).toEqual([moves[1]]);
   });
 
@@ -199,13 +176,15 @@ describe('your solve', () => {
       'You wrote a 6 in row 1, column 5 after 0:30, with 2 hint steps. It needed a naked single.',
     );
     expect(moveCaption(9, moves[1], null, { clash: null, againstNotes: false, stayedMs: 5_000, digitsWhile: 0 })).toBe(
-      "You wrote a 9 in row 1, column 3 after 1:00: not this cell's digit. A guess: the digits on the board still allowed a 9 here. You fixed it 0:05 later, before writing another digit. What the board needed then was a naked pair.",
+      "You wrote a 9 in row 1, column 3 after 1:00: not this cell's digit. The digits on the board still allowed a 9 here: a guess, or a misread. You fixed it 0:05 later, before writing another digit. What the board needed then was a naked pair.",
     );
+    // A notes pass in the think says so.
+    expect(moveCaption(9, moves[3], null, null, 90_000)).toBe('You wrote a 4 in row 1, column 3 after 2:00 (1:30 of it filling in notes). It needed an X-Wing first.');
     expect(moveCaption(9, moves[3], { unshown: 'X_WING', tried: null })).toBe(
       "You wrote a 4 in row 1, column 3 after 2:00. It needed an X-Wing first. Your notes didn't show it yet: a good guess, or worked out in your head.",
     );
     expect(moveCaption(9, moves[3], { unshown: 'X_WING', tried: 9 })).toBe(
-      'You wrote a 4 in row 1, column 3 after 2:00. It needed an X-Wing first. You tried a 9 here first, so this looks like a guess.',
+      'You wrote a 4 in row 1, column 3 after 2:00. It needed an X-Wing first. You tried a 9 here first, so it may have been a guess.',
     );
   });
 
@@ -257,35 +236,90 @@ describe('your solve', () => {
     expect(d(guess, 0)).toEqual({ clash: null, againstNotes: false, stayedMs: null, digitsWhile: 0 });
     const noted = d(guess, 0, byTime([[1_000, 40, NOTES, (1 << 2) | (1 << 4)], ...digitsOf(guess)]));
     expect(noted.againstNotes).toBe(true);
-    expect(mistakeText(9, 9, noted)).toBe('A guess, against your own notes: they had ruled a 9 out here.');
+    expect(mistakeText(9, 9, noted)).toBe('Your own notes had ruled a 9 out here: a guess, or a misread.');
   });
 
   it('marks the moments of a solve, one per move, and steps between them', () => {
-    const thinks = longestThinks(moves, 2);
     const hinted = [...moves, mv(230_000, 4, 6, 'NAKED_SINGLE', 30_000, { hintSteps: 1 })];
-    const moments = momentsOf(hinted, [{ move: 3 }], thinks);
-    // The tip wins over the long think at move 3.
+    const moments = momentsOf(hinted, [{ position: 3, unstuck: 'found' }, { position: 5, unstuck: 'hint' }, { position: 1, unstuck: 'guess' }]);
+    // Stuck wins over the wrong digit at move 1.
     expect(moments).toEqual([
-      { position: 1, kind: 'mistake' },
-      { position: 3, kind: 'tip' },
-      { position: 4, kind: 'think' },
+      { position: 1, kind: 'stuck' },
+      { position: 3, kind: 'stuck' },
       { position: 5, kind: 'hint' },
     ]);
-    expect(adjacentMoment(moments, 0, 1)).toEqual({ position: 1, kind: 'mistake' });
-    expect(adjacentMoment(moments, 3, 1)).toEqual({ position: 4, kind: 'think' });
-    expect(adjacentMoment(moments, 3, -1)).toEqual({ position: 1, kind: 'mistake' });
+    expect(momentsOf(hinted, [])).toEqual([{ position: 1, kind: 'mistake' }]);
+    expect(adjacentMoment(moments, 0, 1)).toEqual({ position: 1, kind: 'stuck' });
+    expect(adjacentMoment(moments, 3, 1)).toEqual({ position: 5, kind: 'hint' });
+    expect(adjacentMoment(moments, 3, -1)).toEqual({ position: 1, kind: 'stuck' });
     expect(adjacentMoment(moments, 1, -1)).toBeNull();
     expect(adjacentMoment(moments, 5, 1)).toBeNull();
   });
 
-  it('puts the tips with the longest thinks, longest first', () => {
-    const tip: ShownTip = { move: 4, sameCell: true, easier: false, step: placement(3, 5), then: [], skipped: 0 };
-    const items = longThinkItems(moves, [tip], 1);
-    expect(items).toEqual([
-      { position: 3, tip: null },
-      { position: 4, tip },
+  it('finds where the player got stuck: long thinks, hints, and long thinks that ended in a guess', () => {
+    const solve = [
+      mv(10_000, 1, 1, 'HIDDEN_SINGLE_BOX', 10_000),
+      mv(20_000, 2, 4, 'HIDDEN_SINGLE_BOX', 10_000),
+      mv(30_000, 3, 5, 'HIDDEN_SINGLE_BOX', 10_000),
+      // Twice the usual 0:10 is under 15 s: not stuck.
+      mv(44_000, 4, 6, 'HIDDEN_SINGLE_BOX', 14_000),
+      mv(104_000, 5, 2, 'X_WING', 60_000, { direct: false }),
+      mv(110_000, 6, 9, 'HIDDEN_SINGLE_BOX', 6_000, { hintSteps: 2 }),
+      mv(150_000, 7, 3, 'NAKED_PAIR', 40_000, { correct: false }),
+      mv(170_000, 8, 4, 'NAKED_PAIR', 20_000, { correct: false }),
+      // A slip after a long think is a wrong digit, not a guess.
+      mv(200_000, 9, 1, 'NAKED_PAIR', 30_000, { correct: false }),
+    ];
+    expect(stuckThreshold(solve)).toBe(20_000);
+    const tip: ShownTip = { move: 0, sameCell: true, easier: false, step: placement(1, 1), then: [], skipped: 0 };
+    const guess: Pick<MistakeDiagnosis, 'clash'> = { clash: null };
+    const stuck = stuckMoments(solve, [tip], new Map([[6, guess], [7, guess], [8, { clash: { type: 'row', index: 1 } }]]));
+    expect(stuck.map((s) => [s.position, s.unstuck, s.stuckMs])).toEqual([
+      [4, 'found', 60_000],
+      [6, 'guess', 40_000],
+      [7, 'guess', 20_000],
+      // A tipped think always counts, and a hint whatever its think.
+      [0, 'found', 10_000],
+      [5, 'hint', 6_000],
     ]);
-    expect(longThinkItems(moves, [tip], 3, 1)).toEqual([{ position: 3, tip: null }]);
+    expect(stuck.find((s) => s.position === 0)?.tip).toBe(tip);
+    expect(stuckLead(9, stuck[0], solve[4])).toBe('Stuck 1:00 before your 2 in row 1, column 6, then you found it.');
+    expect(stuckLead(9, { stuckMs: 6_000, unstuck: 'hint' }, solve[5])).toBe('Stuck 0:06 before your 9 in row 1, column 7: 2 hint steps got you going.');
+    expect(stuckLead(9, stuck[1], solve[6])).toBe('Stuck 0:40 before a 3 in row 1, column 8: not its digit, though the board still allowed it (a guess, or a misread).');
+    expect(stuckLead(9, { ...stuck[0], digits: 3 }, solve[4])).toBe('Stuck 1:00 before your 2 in row 1, column 6, then you found it and 2 more digits.');
+    // The server's moments, when sent, are the ones that count; a tip still goes with its own.
+    const judged = stuckMoments(solve, [tip], new Map(), [
+      { move: 0, t: 10_000, cell: 1, thinkMs: 10_000, unstuck: 'found', wayOn: 'NAKED_PAIR', elimination: true, digits: 2 },
+      { move: 5, t: 110_000, cell: 6, thinkMs: 6_000, unstuck: 'hint', wayOn: 'HIDDEN_SINGLE_BOX', elimination: false },
+      { move: 99, t: 0, cell: 0, thinkMs: 1, unstuck: 'found', wayOn: null, elimination: false },
+    ]);
+    expect(judged).toEqual([
+      { position: 0, stuckMs: 10_000, unstuck: 'found', tip, elimination: true, digits: 2 },
+      // An older API doesn't say how many digits were found together.
+      { position: 5, stuckMs: 6_000, unstuck: 'hint', tip: null, elimination: false, digits: 1 },
+    ]);
+  });
+
+  it('sums up where the player got stuck for the result screen', () => {
+    const longest = { move: 4, t: 104_000, cell: 5, thinkMs: 130_000, unstuck: 'hint' as const, wayOn: 'NAKED_PAIR', elimination: true };
+    expect(stuckTeaser({ count: 3, eliminations: 2, longest })).toBe(
+      'Stuck 3 times, 2 of them where the singles had run out and the board needed an elimination. The longest was 2:10, until a hint; the way on was a naked pair.',
+    );
+    expect(stuckTeaser({ count: 2, eliminations: 2, longest: { ...longest, unstuck: 'guess' } })).toMatch(/^Stuck 2 times, all of them where .*, ending in a wrong digit; /);
+    expect(stuckTeaser({ count: 1, eliminations: 0, longest: { ...longest, unstuck: 'found', wayOn: 'HIDDEN_SINGLE_BOX', elimination: false } })).toBe(
+      'Stuck once. It was 2:10; the way on was a hidden single (box).',
+    );
+    expect(stuckTeaser({ count: 0, eliminations: 0, longest: null })).toBe('You never got stuck: no long thinks, hints or guesses.');
+  });
+
+  it('sorts each move into kept moving, stuck, after a hint, wrong, or nothing to judge', () => {
+    const stuckAt = new Set([3]);
+    expect(moveKindOf(moves[0], 0, stuckAt)).toBe('smooth');
+    expect(moveKindOf(moves[1], 1, stuckAt)).toBe('mistake');
+    expect(moveKindOf(moves[2], 2, stuckAt)).toBe('erase');
+    expect(moveKindOf(moves[3], 3, stuckAt)).toBe('stuck');
+    expect(moveKindOf(mv(1, 1, 1, 'NAKED_SINGLE', 1, { hintSteps: 1 }), 4, stuckAt)).toBe('hint');
+    expect(moveKindOf(mv(1, 1, 1, null, 1), 5, stuckAt)).toBe('again');
   });
 
   // The X-Wing clears 4s from row 3 (cells 20 and 21), the naked pair a 6 from cell 30.
@@ -300,60 +334,49 @@ describe('your solve', () => {
   const digitsOf = (ms: YourMove[]): LogEvent[] => ms.map((m) => [m.t, m.cell, DIGIT, m.digit]);
   const byTime = (events: LogEvent[]): LogEvent[] => events.sort((a, b) => a[0] - b[0]);
 
-  it("counts your techniques as the solver counts its steps: each digit's single and each elimination your notes show", () => {
+  it("credits an elimination once the player's notes show it, and carries it on until they do", () => {
     const events = byTime([
       // No 4 in cell 20's notes (cell 21 has none to go by); cell 30 still has its 6.
       [1_000, 20, NOTES, 0b1110],
       [1_000, 30, NOTES, (1 << 6) | (1 << 2)],
       ...digitsOf(yours),
     ]);
-    const checks = checkNotes(breakdown, yours, events);
-    expect(checks[1]).toEqual({ credited: ['X_WING'], unshown: null, tried: null });
-    expect(Object.fromEntries(yourTechniqueCounts(yours, checks))).toEqual({ HIDDEN_SINGLE_BOX: 2, NAKED_SINGLE: 1, X_WING: 1 });
-    // The naked pair the notes don't show is a maybe: in their head, or not needed after all.
-    expect(compareTechniques(breakdown.techniques, yours, checks)).toEqual([
-      { strategy: 'HIDDEN_SINGLE_BOX', solver: 4, you: 2, maybe: 0, hinted: 0 },
-      { strategy: 'X_WING', solver: 1, you: 1, maybe: 0, hinted: 0 },
-      { strategy: 'NAKED_SINGLE', solver: 0, you: 1, maybe: 0, hinted: 0 },
-      { strategy: 'NAKED_PAIR', solver: 0, you: 0, maybe: 1, hinted: 0 },
-    ]);
-
+    expect(checkNotes(breakdown, yours, events)[1]).toEqual({ credited: ['X_WING'], unshown: null, tried: null });
     // The naked pair turns up in the notes later: it counts at the first digit after.
     const later = byTime([...events, [65_000, 30, NOTES, 1 << 2]]);
-    const laterChecks = checkNotes(breakdown, yours, later);
-    expect(laterChecks[3]).toEqual({ credited: ['NAKED_PAIR'], unshown: null, tried: null });
-    expect(yourTechniqueCounts(yours, laterChecks).get('NAKED_PAIR')).toBe(1);
+    expect(checkNotes(breakdown, yours, later)[3]).toEqual({ credited: ['NAKED_PAIR'], unshown: null, tried: null });
   });
 
-  it("counts what went into a digit after a hint as the hint's, not the player's", () => {
+  it("leaves what went into a digit after a hint to the hint", () => {
     const helped = yours.map((m, i) => (i === 1 ? { ...m, hintSteps: 3 } : m));
-    const checks = checkNotes(breakdown, helped, null);
-    // Nothing of the hint's waits to be found in the notes.
-    expect(checks[1]).toEqual({ credited: [], unshown: null, tried: null });
-    expect(Object.fromEntries(yourTechniqueCounts(helped, checks))).toEqual({ HIDDEN_SINGLE_BOX: 2 });
-    expect(compareTechniques(breakdown.techniques, helped, checks)).toEqual([
-      { strategy: 'HIDDEN_SINGLE_BOX', solver: 4, you: 2, maybe: 0, hinted: 0 },
-      { strategy: 'X_WING', solver: 1, you: 0, maybe: 0, hinted: 1 },
-      { strategy: 'NAKED_SINGLE', solver: 0, you: 0, maybe: 0, hinted: 1 },
-      { strategy: 'NAKED_PAIR', solver: 0, you: 0, maybe: 0, hinted: 1 },
-    ]);
+    expect(checkNotes(breakdown, helped, null)[1]).toEqual({ credited: [], unshown: null, tried: null });
   });
 
-  it("doesn't count an elimination a lucky guess got past", () => {
+  it("doesn't credit an elimination a lucky guess got past", () => {
     // No notes at all, then notes that still hold the X-Wing's 4.
     for (const events of [null, [[1_000, 20, NOTES, 1 << 4] as LogEvent, ...digitsOf(yours)]]) {
-      const checks = checkNotes(breakdown, yours, events);
-      expect(checks[1]).toEqual({ credited: [], unshown: 'X_WING', tried: null });
-      // Nor the single that filled the cell: the guess filled it.
-      expect(Object.fromEntries(yourTechniqueCounts(yours, checks))).toEqual({ HIDDEN_SINGLE_BOX: 2 });
-      // Each counts as a maybe instead: a guess, or done in their head.
-      expect(compareTechniques(breakdown.techniques, yours, checks)).toEqual([
-        { strategy: 'HIDDEN_SINGLE_BOX', solver: 4, you: 2, maybe: 0, hinted: 0 },
-        { strategy: 'X_WING', solver: 1, you: 0, maybe: 1, hinted: 0 },
-        { strategy: 'NAKED_SINGLE', solver: 0, you: 0, maybe: 1, hinted: 0 },
-        { strategy: 'NAKED_PAIR', solver: 0, you: 0, maybe: 1, hinted: 0 },
-      ]);
+      expect(checkNotes(breakdown, yours, events)[1]).toEqual({ credited: [], unshown: 'X_WING', tried: null });
     }
+  });
+
+  it('says how the player got past each technique the puzzle needed', () => {
+    const checks = yours.map(() => ({ tried: null }));
+    // The solver's X-Wing (found by the player's digit 1), and the naked pair only their route needed.
+    expect(hardSteps(breakdown.techniques, yours, checks)).toEqual([
+      { strategy: 'X_WING', solver: 1, outcome: 'own', position: 1 },
+      { strategy: 'NAKED_PAIR', solver: 0, outcome: 'own', position: 1 },
+    ]);
+    const helped = yours.map((m, i) => (i === 1 ? { ...m, hintSteps: 1 } : m));
+    expect(hardSteps(breakdown.techniques, helped, checks)[0]).toMatchObject({ outcome: 'hint', position: 1 });
+    expect(hardSteps(breakdown.techniques, yours, yours.map((_, i) => ({ tried: i === 1 ? 9 : null })))[0]).toMatchObject({ outcome: 'guess', position: 1 });
+    // Singles only on the player's side: they went another way.
+    expect(hardSteps(breakdown.techniques, [yours[0]], [{ tried: null }])).toEqual([{ strategy: 'X_WING', solver: 1, outcome: 'notNeeded', position: null }]);
+  });
+
+  it('counts the slips with a 1 or 5 where both were in', () => {
+    const solve = [mv(1, 0, 5, null, 1, { correct: false }), mv(2, 1, 4, null, 1, { correct: false }), mv(3, 2, 1, null, 1, { correct: false })];
+    const row = { type: 'row' as const, index: 0 };
+    expect(doubledSlips(9, solve, new Map([[0, { clash: row }], [1, { clash: row }], [2, { clash: null }]]))).toBe(1);
   });
 
   it("doesn't take a candidate the digits already rule out for an elimination in the notes", () => {
@@ -391,6 +414,7 @@ describe('your solve', () => {
     const [next] = tipsForNotes(breakdown, [tip], yours, byTime([[1_000, 20, NOTES, 0b110], ...digitsOf(yours)]));
     expect(next).toMatchObject({ move: 1, skipped: 1, sameCell: true, step: digit });
     expect(tipText(9, next, yours[1]).move).toBe('With what your notes already showed, it was the next move: Now the 4 goes here.');
+    expect(tipText(9, { ...next, sameCell: false }, yours[1]).move).toBe('With what your notes already showed, a way on was: Now the 4 goes here.');
     // Without notes to go by, it stays as the server gave it; two thinks at the same move are one tip.
     expect(tipsForNotes(breakdown, [tip, { ...tip, move: 3 }], yours, null)).toEqual([{ ...tip, then: [], skipped: 0 }]);
   });
@@ -400,7 +424,8 @@ describe('your solve', () => {
     const move = moves[3];
     const easier = tipText(9, { move: 3, sameCell: false, easier: true, step, then: [] }, move);
     expect(easier.lead).toBe('You spent 2:00 before your 4 in row 1, column 3.');
-    expect(easier.move).toBe('An easier move was open: Box 5 has one place left for a 7.');
+    // Never "an easier move was open": that judges the order the player looks in.
+    expect(easier.move).toBe('A way on then: Box 5 has one place left for a 7.');
     expect(easier.lookFor).toBeTruthy();
     expect(tipText(9, { move: 3, sameCell: true, easier: false, step, then: [] }, move).move).toMatch(/^It was the easiest move on the board: /);
   });
@@ -409,6 +434,14 @@ describe('your solve', () => {
     expect(logBody(null)).toBeNull();
     expect(logBody({ events: [[1, 2, NOTES, 4]] })).toBeNull();
     expect(logBody({ events: [[1, 2, DIGIT, 4]] })).toEqual({ placements: [[1, 2, 4]], hints: [] });
+  });
+
+  it("sends what the player said they weren't stuck at, with the log or without one", () => {
+    const body = { placements: [[1, 2, 4]] as [number, number, number][], hints: [] };
+    expect(compareBody(body, [])).toBe(body);
+    expect(compareBody(body, [1])).toEqual({ ...body, notStuck: [1] });
+    expect(compareBody(null, [])).toBeNull();
+    expect(compareBody(null, [5, 9])).toEqual({ notStuck: [5, 9] });
   });
 
   it('sends the notes along when asked, and only when the log has them all', () => {
@@ -424,49 +457,19 @@ describe('the deep dive', () => {
   const before = (easiest: string | null, cell: number | null, digit: number | null, options: number) => ({ easiest, cell, digit, options });
   const own = (strategy: string, extra: Partial<YourMove>) => ({ ...mv(10_000, 5, 4, strategy, 10_000), ...extra });
 
-  it('judges each move on the board the player had', () => {
-    expect(verdictOf(own('HIDDEN_SINGLE_BOX', { before: before('HIDDEN_SINGLE_BOX', 5, 4, 3), cheapest: true }))).toBe('easiest');
-    expect(verdictOf(own('HIDDEN_SINGLE_LINE', { before: before('HIDDEN_SINGLE_BOX', 7, 1, 3), cheapest: false }))).toBe('single');
-    expect(verdictOf(own('NAKED_PAIR', { direct: false, placedBy: 'NAKED_SINGLE', before: before('NAKED_PAIR', null, null, 0) }))).toBe('found');
-    expect(verdictOf(own('NAKED_PAIR', { direct: false, placedBy: 'NAKED_SINGLE', before: before('HIDDEN_SINGLE_BOX', 7, 1, 2) }))).toBe('longWay');
-    expect(verdictOf(own('HIDDEN_SINGLE_BOX', { direct: false, placedBy: 'HIDDEN_SINGLE_BOX', before: before('HIDDEN_SINGLE_BOX', 7, 1, 2) }))).toBe('ahead');
-    expect(verdictOf(own('HIDDEN_SINGLE_BOX', { before: null }))).toBe('unknown');
-    expect(verdictOf(own('HIDDEN_SINGLE_BOX', { hintSteps: 1, before: before('HIDDEN_SINGLE_BOX', 5, 4, 3), cheapest: true }))).toBe('hinted');
-    expect(verdictOf(own('HIDDEN_SINGLE_BOX', { before: before('HIDDEN_SINGLE_BOX', 5, 4, 3), cheapest: true }), { tried: 2 })).toBe('guessed');
-    // An older API without the context: nothing to judge by.
-    expect(verdictOf(mv(1, 1, 1, 'HIDDEN_SINGLE_BOX', 1))).toBe('unknown');
-    expect(verdictOf(moves[1], null, { clash: { type: 'row', index: 0 } })).toBe('slip');
-    expect(verdictOf(moves[1], null, { clash: null })).toBe('wrongGuess');
-    expect(verdictOf(moves[2])).toBe('erase');
-    expect(verdictOf(mv(1, 1, 1, null, 1))).toBe('again');
-  });
-
-  it('says what was easier, and points at it', () => {
-    const single = own('HIDDEN_SINGLE_LINE', { before: before('HIDDEN_SINGLE_BOX', 7, 1, 3), cheapest: false });
-    expect(verdictText(9, single, 'single')).toBe('Easier still was a hidden single (box): a 1 in row 1, column 8.');
-    expect(easierCell(single, 'single')).toBe(7);
-    const longWay = own('NAKED_PAIR', { direct: false, before: before('HIDDEN_SINGLE_BOX', 7, 1, 2) });
-    expect(verdictText(9, longWay, 'longWay')).toBe('2 cells could still take a single then, a 1 in row 1, column 8 the easiest.');
-    expect(easierCell(own('HIDDEN_SINGLE_BOX', { before: before('HIDDEN_SINGLE_BOX', 5, 4, 3) }), 'easiest')).toBeNull();
-    // The easiest move was this very digit, by another single: nothing else to point at.
-    expect(easierCell(own('HIDDEN_SINGLE_LINE', { before: before('HIDDEN_SINGLE_BOX', 5, 4, 3) }), 'single')).toBeNull();
-  });
-
-  it('adds up the time lost past the usual think', () => {
-    const solve = [
-      own('HIDDEN_SINGLE_BOX', { thinkMs: 10_000 }),
-      own('HIDDEN_SINGLE_BOX', { thinkMs: 12_000 }),
-      own('HIDDEN_SINGLE_BOX', { thinkMs: 8_000 }),
-      own('HIDDEN_SINGLE_LINE', { thinkMs: 70_000 }),
-      own('NAKED_PAIR', { thinkMs: 5_000 }),
-      { ...moves[1], thinkMs: 20_000 },
-      own('HIDDEN_SINGLE_BOX', { thinkMs: 30_000, hintSteps: 1 }),
-    ];
-    const lost = timeLost(solve, ['easiest', 'easiest', 'easiest', 'single', 'longWay', 'slip', 'hinted']);
-    // The usual think before the easiest move is 0:10; the long way round under it lost nothing.
-    expect(lost).toEqual({ usualMs: 10_000, detourMs: 60_000, detours: 1, fixingMs: 20_000, hintedMs: 30_000 });
-    expect(timeLostText(lost)).toBe('About 1:00 on longer looks while an easier move was open, 0:20 on wrong digits and erasing them and 0:30 before digits that came with a hint.');
-    expect(timeLostText({ usualMs: 1, detourMs: 4_000, detours: 1, fixingMs: 0, hintedMs: 0 })).toBeNull();
+  it('gives a way on from the board just before a move, and points at it', () => {
+    const elsewhere = own('X_WING', { direct: false, before: before('HIDDEN_SINGLE_BOX', 7, 1, 3) });
+    expect(wayOnText(9, elsewhere)).toBe('A way on then was a hidden single (box): a 1 in row 1, column 8.');
+    expect(wayOnCell(elsewhere)).toBe(7);
+    const elimination = own('X_WING', { direct: false, before: before('NAKED_PAIR', null, null, 0) });
+    expect(wayOnText(9, elimination)).toBe('A way on then was a naked pair.');
+    expect(wayOnCell(elimination)).toBeNull();
+    // The way on was this very digit: nothing else to point at.
+    const same = own('HIDDEN_SINGLE_BOX', { before: before('HIDDEN_SINGLE_BOX', 5, 4, 3) });
+    expect(wayOnText(9, same)).toBe('The way on was this very digit: a hidden single (box).');
+    expect(wayOnCell(same)).toBeNull();
+    // An older API without the context.
+    expect(wayOnText(9, mv(1, 1, 1, 'HIDDEN_SINGLE_BOX', 1))).toBeNull();
   });
 
   it('splits the solve where the solver met its eliminations', () => {

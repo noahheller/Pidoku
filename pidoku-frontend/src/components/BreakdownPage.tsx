@@ -3,11 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, fetchBreakdown, type BreakdownStep, type PuzzleBreakdown } from '../api/client';
 import { useLoad } from '../api/useLoad';
-import { boardAt, logBody, nearestVisible, stepHighlight, summaryLine, teaserLine, techniqueLabel, visibleSteps } from '../game/breakdown';
+import { boardAt, compareBody, logBody, nearestVisible, stepHighlight, stuckTeaser, summaryLine, teaserLine, techniqueLabel, visibleSteps } from '../game/breakdown';
 import type { MoveLog } from '../game/moveLog';
 import { loadFinishedSolve, requestPersistence } from '../game/solveHistory';
 import { LESSON_TECHNIQUES } from '../game/practice';
-import { loadBreakdownAllSteps, saveBreakdownAllSteps } from '../game/storage';
+import { loadBreakdownAllSteps, loadNotStuck, saveBreakdownAllSteps } from '../game/storage';
 import { strategyName } from '../game/strategies';
 import { KOFI_URL } from '../support';
 import { Board } from './Board';
@@ -32,7 +32,8 @@ export function BreakdownPage() {
   // This browser's record of the solve goes along, for "Your solve"; a supporter without one gets theirs from their account.
   const { state, reload } = useLoad(shareCode, async (signal) => {
     const local = await loadFinishedSolve(shareCode);
-    return { breakdown: await fetchBreakdown(shareCode, signal, logBody(local, true)), local };
+    // With the moments the player said they weren't stuck at, so the server leaves them out.
+    return { breakdown: await fetchBreakdown(shareCode, signal, compareBody(logBody(local, true), loadNotStuck(shareCode))), local };
   });
 
   return (
@@ -46,7 +47,7 @@ export function BreakdownPage() {
         ) : (
           <Failed message={state.message} onRetry={reload} />
         ))}
-      {state.status === 'loaded' && <Loaded breakdown={state.value.breakdown} local={state.value.local} />}
+      {state.status === 'loaded' && <Loaded breakdown={state.value.breakdown} local={state.value.local} onReload={reload} />}
     </SubPage>
   );
 }
@@ -57,7 +58,7 @@ function indexParam(value: string | null, length: number): number | null {
   return value !== null && Number.isInteger(n) && n >= 1 && n <= length ? n - 1 : null;
 }
 
-function Loaded({ breakdown, local }: { breakdown: PuzzleBreakdown; local: MoveLog | null }) {
+function Loaded({ breakdown, local, onReload }: { breakdown: PuzzleBreakdown; local: MoveLog | null; onReload: () => void }) {
   const { yours, steps } = breakdown;
   const moves = yours?.moves;
   const [params, setParams] = useSearchParams();
@@ -108,7 +109,7 @@ function Loaded({ breakdown, local }: { breakdown: PuzzleBreakdown; local: MoveL
       <>
         <Card>
           <BreakdownSummary breakdown={breakdown} />
-          {yours?.longestThink && <p className="text-sm">{teaserLine(yours.longestThink)}</p>}
+          {yours?.stuck ? <p className="text-sm">{stuckTeaser(yours.stuck)}</p> : yours?.longestThink && <p className="text-sm">{teaserLine(yours.longestThink)}</p>}
         </Card>
         <SupportersOnly />
       </>
@@ -134,6 +135,7 @@ function Loaded({ breakdown, local }: { breakdown: PuzzleBreakdown; local: MoveL
           initialMove={move ?? 0}
           onMove={onMove}
           onSolverStep={(index) => update({ tab: 'solver', step: String(index + 1) })}
+          onReload={onReload}
         />
       ) : (
         route

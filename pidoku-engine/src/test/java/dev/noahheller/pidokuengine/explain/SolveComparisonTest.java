@@ -5,7 +5,11 @@ import dev.noahheller.pidokuengine.PidokuBuilder;
 import dev.noahheller.pidokuengine.PidokuPuzzle;
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.explain.SolveComparison.Analysed;
+import dev.noahheller.pidokuengine.explain.SolveComparison.NoteEdit;
+import dev.noahheller.pidokuengine.explain.SolveComparison.NotesPass;
 import dev.noahheller.pidokuengine.explain.SolveComparison.Placement;
+import dev.noahheller.pidokuengine.explain.SolveComparison.Stuck;
+import dev.noahheller.pidokuengine.explain.SolveComparison.Unstuck;
 import dev.noahheller.pidokuengine.explain.SolveComparison.Tip;
 import dev.noahheller.pidokuengine.explain.SolveWalkthrough.WalkStep;
 import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
@@ -327,6 +331,8 @@ class SolveComparisonTest {
         assertFalse(tip.sameCell());
         assertTrue(tip.easier());
         assertNotNull(tip.explanation().text());
+        // Stuck there, though a single was open: not an elimination's fault.
+        assertEquals(List.of(new Stuck(0, 60_000, Unstuck.FOUND, first.strategy(), false, 1)), comparison.stuck());
     }
 
     @Test
@@ -363,6 +369,8 @@ class SolveComparisonTest {
             assertTrue(next.then().isEmpty());
             assertNotNull(next.notes(), "on the board after an elimination, every move needs the candidates");
         }
+        // Stuck where the singles had run out: the way on was the solver's elimination.
+        assertEquals(List.of(new Stuck(stuckAt, 60_000, Unstuck.FOUND, steps.get(firstElimination).strategy(), true, 1)), comparison.stuck());
     }
 
     @Test
@@ -404,6 +412,110 @@ class SolveComparisonTest {
         assertTrue(comparison.tips().isEmpty());
         // Without the hints, the same minute is tipped.
         assertEquals(2, SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, BUDGET).tips().getFirst().move());
+        // Both hinted digits are places the player got stuck, the minute first; the quick wrong digit isn't.
+        assertEquals(List.of(2, 5), comparison.stuck().stream().map(Stuck::move).toList());
+        assertTrue(comparison.stuck().stream().allMatch(st -> st.unstuck() == Unstuck.HINT));
+    }
+
+    @Test
+    void aLongThinkThatEndsInAGuessIsStuckButASlipIsJustWrong() {
+        int[][] givens = hard.getPuzzle();
+        int cell = firstEmpty(givens);
+        int row = cell / 9, col = cell % 9;
+        int right = hard.getSolution()[row][col];
+        int allowed = SolverSearchState.from(RULES, givens).candidateMask(row, col);
+        int guess = -1, slip = -1;
+        for (int d : RULES.getUniqueDigits()) {
+            if (d == right) continue;
+            if ((allowed & (1 << d)) != 0) guess = d;
+            else slip = d;
+        }
+        assertTrue(guess > 0 && slip > 0, "the first empty cell has another candidate and a digit its units rule out");
+        for (int wrong : new int[]{guess, slip}) {
+            // A minute's think, then the wrong digit, put right 12 seconds later.
+            SolveComparison comparison = SolveComparison.of(RULES, givens, hard.getSolution(),
+                    List.of(new Placement(60_000, cell, wrong), new Placement(72_000, cell, right)), BUDGET);
+            if (wrong == guess) {
+                Stuck stuck = comparison.stuck().getFirst();
+                assertEquals(0, stuck.move());
+                assertEquals(Unstuck.GUESS, stuck.unstuck());
+                assertFalse(stuck.elimination(), "the start of a hard puzzle has singles open");
+            } else {
+                assertTrue(comparison.stuck().isEmpty(), "a slip is a wrong digit, not being stuck");
+            }
+        }
+    }
+
+    /** The solver's route every 10 seconds, but with {@code gap} before digit {@code at} and the {@code together - 1} after it a second apart. */
+    private static List<Placement> withAFind(List<Placement> route, int at, long gap, int together) {
+        List<Placement> log = new ArrayList<>();
+        long t = 0;
+        for (int i = 0; i < route.size(); i++) {
+            t += i == at ? gap : i > at && i < at + together ? 1_000 : 10_000;
+            log.add(new Placement(t, route.get(i).cell(), route.get(i).digit()));
+        }
+        return log;
+    }
+
+    @Test
+    void digitsWrittenTogetherAreOneFindAndShareTheThinkBeforeThem() {
+        List<WalkStep> steps = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps().stream().filter(WalkStep::isPlacement).toList();
+        List<Placement> route = solversRoute(hard, steps);
+        // 45 seconds, then three digits: 15 seconds a digit, under twice the usual 10. Not stuck.
+        SolveComparison three = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), withAFind(route, 5, 45_000, 3), BUDGET);
+        assertEquals(20_000, three.stuckAtMs());
+        assertTrue(three.stuck().isEmpty());
+        assertTrue(three.tips().isEmpty());
+        // The same 45 seconds before a single digit is.
+        SolveComparison one = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), withAFind(route, 5, 45_000, 1), BUDGET);
+        assertEquals(List.of(5), one.stuck().stream().map(Stuck::move).toList());
+        // And 90 seconds before three is too, as one moment of three digits, with its tip.
+        SolveComparison slow = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), withAFind(route, 5, 90_000, 3), BUDGET);
+        Stuck stuck = slow.stuck().getFirst();
+        assertEquals(1, slow.stuck().size());
+        assertEquals(5, stuck.move());
+        assertEquals(90_000, stuck.thinkMs());
+        assertEquals(3, stuck.digits());
+        assertEquals(5, slow.tips().getFirst().move());
+    }
+
+    @Test
+    void fillingInNotesAcrossTheBoardIsntBeingStuck() {
+        List<WalkStep> steps = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps().stream().filter(WalkStep::isPlacement).toList();
+        List<Placement> route = withAFind(solversRoute(hard, steps), 0, 240_000, 1);
+        // Four minutes before the first digit: notes in every empty cell, from 0:05 to 3:55.
+        int[][] givens = hard.getPuzzle();
+        SolverSearchState start = SolverSearchState.from(RULES, givens);
+        List<NoteEdit> notes = new ArrayList<>();
+        long t = 5_000;
+        List<Integer> empty = new ArrayList<>();
+        for (int cell = 0; cell < 81; cell++) if (givens[cell / 9][cell % 9] == 0) empty.add(cell);
+        for (int k = 0; k < empty.size(); k++) {
+            int cell = empty.get(k);
+            notes.add(new NoteEdit(k == empty.size() - 1 ? 235_000 : t + k * 1_000L, cell, start.candidateMask(cell / 9, cell % 9)));
+        }
+        SolveComparison withNotes = SolveComparison.of(RULES, givens, hard.getSolution(), route, List.of(), notes, BUDGET);
+        assertEquals(List.of(new NotesPass(0, 5_000, 235_000)), withNotes.notesPasses());
+        assertTrue(withNotes.stuck().isEmpty(), "ten seconds of thinking once the notes were in");
+        assertTrue(withNotes.tips().isEmpty());
+        // Without the notes, the four minutes look like being stuck.
+        SolveComparison without = SolveComparison.of(RULES, givens, hard.getSolution(), route, BUDGET);
+        assertTrue(without.notesPasses().isEmpty());
+        assertEquals(240_000, without.stuck().getFirst().thinkMs());
+        // A few notes here and there are part of thinking, not a pass.
+        SolveComparison few = SolveComparison.of(RULES, givens, hard.getSolution(), route, List.of(), notes.subList(0, 3), BUDGET);
+        assertTrue(few.notesPasses().isEmpty());
+        assertEquals(1, few.stuck().size());
+    }
+
+    @Test
+    void theirWordWinsWhenThePlayerSaysTheyWerentStuck() {
+        List<WalkStep> steps = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps().stream().filter(WalkStep::isPlacement).toList();
+        List<Placement> log = withAFind(solversRoute(hard, steps), 5, 90_000, 1);
+        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, List.of(), List.of(),
+                List.of(log.get(5).t()), BUDGET);
+        assertTrue(comparison.stuck().isEmpty());
+        assertTrue(comparison.tips().isEmpty());
     }
 
     private static int firstEmpty(int[][] grid) {

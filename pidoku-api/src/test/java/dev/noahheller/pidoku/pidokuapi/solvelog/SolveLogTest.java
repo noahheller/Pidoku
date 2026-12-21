@@ -114,11 +114,16 @@ class SolveLogTest extends IntegrationTest {
     }
 
     private JsonNode breakdown(String uid, List<List<Long>> placements, List<Long> hints, List<List<Long>> notes) throws Exception {
+        return breakdown(uid, placements, hints, notes, List.of());
+    }
+
+    private JsonNode breakdown(String uid, List<List<Long>> placements, List<Long> hints, List<List<Long>> notes, List<Long> notStuck)
+            throws Exception {
         MvcTestResult result = placements == null
                 ? mvc.get().uri("/api/puzzles/{code}/breakdown", puzzle.getShareCode()).with(player(uid)).exchange()
                 : mvc.post().uri("/api/puzzles/{code}/breakdown", puzzle.getShareCode()).with(player(uid))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(JSON.writeValueAsString(Map.of("placements", placements, "hints", hints, "notes", notes)))
+                        .content(JSON.writeValueAsString(Map.of("placements", placements, "hints", hints, "notes", notes, "notStuck", notStuck)))
                         .exchange();
         assertThat(result).hasStatusOk();
         return JSON.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
@@ -147,6 +152,44 @@ class SolveLogTest extends IntegrationTest {
         // Every digit has the single that placed it; an even solve has no tips.
         for (JsonNode move : moves) assertThat(move.get("placedBy").isNull()).isFalse();
         assertThat(yours.get("tips").isEmpty()).isTrue();
+        // Nowhere stuck.
+        JsonNode stuck = yours.get("stuck");
+        assertThat(stuck.get("count").asInt()).isZero();
+        assertThat(stuck.get("longest").isNull()).isTrue();
+        assertThat(stuck.get("moments").isEmpty()).isTrue();
+        assertThat(stuck.get("thresholdMs").asLong()).isEqualTo(15_000);
+        assertThat(yours.get("notesPasses").isEmpty()).isTrue();
+    }
+
+    @Test
+    void aNotesPassIsntStuckAndThePlayersWordWins() throws Exception {
+        start("alice");
+        makeSupporter("alice");
+        solve("alice", ROUTE);
+        // Three minutes before the first digit, filling in notes from 0:05 to 2:55.
+        List<List<Long>> slow = new ArrayList<>(ROUTE);
+        for (int i = 0; i < slow.size(); i++) {
+            List<Long> p = slow.get(i);
+            slow.set(i, List.of(p.get(0) + 175_000, p.get(1), p.get(2)));
+        }
+        List<List<Long>> notes = new ArrayList<>();
+        long t = 5_000;
+        for (int cell = 0; cell < 81; cell++) {
+            if (GIVENS[cell] != 0) continue;
+            notes.add(List.of(Math.min(t, 175_000), (long) cell, 0b1111111110L & ~(1L << 7) & ~(1L << 8)));
+            t += 2_000;
+        }
+        notes.set(notes.size() - 1, List.of(175_000L, notes.getLast().get(1), notes.getLast().get(2)));
+        JsonNode yours = breakdown("alice", slow, List.of(), notes).get("yours");
+        assertThat(yours.get("notesPasses").size()).isOne();
+        assertThat(yours.get("notesPasses").get(0).get("move").asInt()).isZero();
+        assertThat(yours.get("stuck").get("count").asInt()).isZero();
+
+        // Without the notes it's stuck, unless the player says it wasn't.
+        assertThat(breakdown("alice", slow).get("yours").get("stuck").get("count").asInt()).isOne();
+        JsonNode corrected = breakdown("alice", slow, List.of(), List.of(), List.of(slow.getFirst().get(0))).get("yours");
+        assertThat(corrected.get("stuck").get("count").asInt()).isZero();
+        assertThat(corrected.get("tips").isEmpty()).isTrue();
     }
 
     @Test
@@ -252,6 +295,16 @@ class SolveLogTest extends IntegrationTest {
         assertThat(think.get("thinkMs").asLong()).isEqualTo(125_000);
         assertThat(think.get("cell").asLong()).isEqualTo(third.get(1));
         assertThat(think.get("strategy").asString()).isNotBlank();
+        // Stuck once: how, and the way on then, but not every moment.
+        JsonNode stuck = yours.get("stuck");
+        assertThat(stuck.get("count").asInt()).isOne();
+        assertThat(stuck.get("moments").isNull()).isTrue();
+        JsonNode longest = stuck.get("longest");
+        assertThat(longest.get("move").asInt()).isEqualTo(2);
+        assertThat(longest.get("thinkMs").asLong()).isEqualTo(125_000);
+        assertThat(longest.get("unstuck").asString()).isEqualTo("found");
+        assertThat(longest.get("wayOn").asString()).isNotBlank();
+        assertThat(stuck.get("eliminations").asInt()).isEqualTo(longest.get("elimination").asBoolean() ? 1 : 0);
     }
 
     @Test
@@ -276,6 +329,11 @@ class SolveLogTest extends IntegrationTest {
         assertThat(yours.get("longestThink").get("thinkMs").asLong()).isEqualTo(5_000);
         assertThat(yours.get("tips").isEmpty()).isTrue();
         assertThat(yours.get("hints").size()).isEqualTo(2);
+        // But it is where they got stuck: a hint got them going.
+        JsonNode moments = yours.get("stuck").get("moments");
+        assertThat(moments.size()).isOne();
+        assertThat(moments.get(0).get("move").asInt()).isEqualTo(2);
+        assertThat(moments.get(0).get("unstuck").asString()).isEqualTo("hint");
     }
 
     @Test

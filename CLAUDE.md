@@ -62,6 +62,9 @@ engine), and `pidoku-frontend` (React 19 + Vite, built with npm and not part of 
 - `explain/MoveExplainer` turns a move into player-facing wording and highlights. It feeds the
   API's hints and drills, the frontend tutorial (via `exportTutorial`) and the practice lessons
   (`LessonExport`, via `exportLessons`).
+- `explain/SolveComparison` judges a player's solve against the solver for the supporters' breakdown:
+  each digit's technique, the eliminations it needed (credited on digits alone, notes used only for
+  what the board offered), verdict inputs and tips. It runs per request under a time budget.
 - `practice/DrillExtractor` cuts "find the move" drills out of a solve. Singles are judged on the
   digits alone, as a player finds them (the app shows no notes); everything else on the solver's
   notes at that step (from bare digits a pair is nearly always open, so triples and wings would
@@ -86,7 +89,7 @@ tests fail while any is missing.
 ### API (`dev.noahheller.pidoku.pidokuapi`)
 
 Packaged by feature (`puzzle`, `daily`, `attempt`, `player`, `friend`, `leaderboard`, `streak`,
-`profile`, `event`, `generation`, `practice`, `party`). One container image runs in three modes, chosen by Spring profile:
+`profile`, `event`, `generation`, `practice`, `party`, `breakdown`, `solvelog`, `stats`, `supporter`). One container image runs in three modes, chosen by Spring profile:
 
 - **default**: tests, `bootRun`. Flyway migrates on startup and Hibernate runs `ddl-auto=validate`.
 - **`api`**: the Cloud Run service, enabled only through Spring AOT (`-Dspring.aot.enabled=true`;
@@ -112,6 +115,13 @@ rolling week (`PartyService.FREE_PARTIES`, mirrored in `pidoku-frontend/src/game
 lazily as they're read (`PartyService.settle`), with no scheduler. Race solves are ordinary attempts
 (`attempts.party_id`) timed by the wall clock; co-op makes no attempts. A new per-player table must be added to
 `PlayerService.mergeAnonymous` and `delete`, and to the `TRUNCATE` in `support/IntegrationTest`.
+Supporters (Ko-fi, `supporter/`) get `/p/{shareCode}/breakdown`. Its "Your solve" tab is
+`BreakdownService` running `SolveComparison` within `COMPARISON_BUDGET` (300 ms; leave it as is). The browser
+keeps every player's move log and `POST`s it (digits, hint times, and notes from the breakdown page);
+the server keeps only supporters' digits and hint times (`solvelog/`, `attempt_placements`, latest
+solve per puzzle), never notes.
+Prefer sending what the analysis needs in the request over storing new data. Verdicts, time lost,
+phases and tip retries are computed in the browser (`pidoku-frontend/src/game/breakdown.ts`).
 Auth is Firebase ID tokens checked as a plain OAuth2 JWT resource server. The `e2e` profile instead
 accepts `Bearer e2e.<uid>` tokens.
 

@@ -10,9 +10,9 @@ import { formatPenalty, formatTime } from '../game/format';
 import { canAutoNote } from '../game/game';
 import { mistakePenaltyMs } from '../game/penalties';
 import type { PuzzleDef } from '../game/puzzleFile';
-import { clearPlayerCaches, dismissGooglePrompt, dismissNamePrompt, isGooglePromptDismissed, isNamePromptDismissed, loadProgress, saveStreak } from '../game/storage';
+import { clearPlayerCaches, dismissGooglePrompt, dismissNamePrompt, isGooglePromptDismissed, isNamePromptDismissed, loadNotStuck, loadProgress, saveStreak } from '../game/storage';
 import { BreakdownSummary, SupportersOnly } from './BreakdownPage';
-import { logBody, teaserLine } from '../game/breakdown';
+import { compareBody, logBody, stuckTeaser, teaserLine } from '../game/breakdown';
 import type { MoveLog } from '../game/moveLog';
 import { loadFinishedSolve } from '../game/solveHistory';
 import { reloadCosmetics } from './cosmetics';
@@ -207,18 +207,23 @@ export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, 
 function Breakdown({ shareCode, solveLog }: { shareCode: string; solveLog?: () => MoveLog | null }) {
   // The log as it is when the result first shows (the solve is over, so it won't change), or for a
   // solve finished earlier, the one this browser kept.
-  const [live] = useState(() => logBody(solveLog?.() ?? null));
-  const { state } = useLoad(shareCode, async (signal) => fetchBreakdown(shareCode, signal, live ?? logBody(await loadFinishedSolve(shareCode))));
+  // The notes go too: a notes pass across the board isn't being stuck (they're used for the answer, never kept).
+  const [live] = useState(() => logBody(solveLog?.() ?? null, true));
+  const { state } = useLoad(shareCode, async (signal) =>
+    fetchBreakdown(shareCode, signal, compareBody(live ?? logBody(await loadFinishedSolve(shareCode), true), loadNotStuck(shareCode))),
+  );
   if (state.status !== 'loaded') return null;
   const breakdown = state.value;
-  const think = breakdown.yours?.longestThink;
+  const yours = breakdown.yours;
+  // Where they got stuck, or from an older API, their longest think.
+  const line = yours?.stuck ? stuckTeaser(yours.stuck) : yours?.longestThink ? teaserLine(yours.longestThink) : null;
   return (
     <div className="grid gap-2 border-t border-base-300 pt-4">
       <h3 className="flex items-center gap-1.5 font-semibold">
         <Route className="size-4 text-primary" aria-hidden="true" /> How it breaks down
       </h3>
       <BreakdownSummary breakdown={breakdown} />
-      {think && <p className="text-sm" data-testid="longest-think">{teaserLine(think)}</p>}
+      {line && <p className="text-sm" data-testid="your-solve-line">{line}</p>}
       {breakdown.supporter ? (
         // Secondary (the supporter colour), so it stands out without competing with the next-puzzle button.
         <Link to={`/p/${shareCode}/breakdown`} className="btn btn-secondary w-full sm:w-fit">

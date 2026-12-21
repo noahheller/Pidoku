@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { api, dailies, enter, fill, makeSupporter, newPlayer, openDaily, solveViaApi } from './support.ts';
 
-test("after a solve, anyone sees what the puzzle needed and their longest think; the comparison is for supporters", async ({ browser, request }) => {
+test("after a solve, anyone sees what the puzzle needed and where they got stuck; the comparison is for supporters", async ({ browser, request }) => {
   const { easy } = await dailies(request);
   const { page, context } = await newPlayer(browser);
 
@@ -10,15 +10,15 @@ test("after a solve, anyone sees what the puzzle needed and their longest think;
   await expect(page.getByRole('heading', { name: 'Solved!' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'How it breaks down' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Techniques it needed' }).getByRole('listitem').first()).toBeVisible();
-  // Their own solve, from this browser's record of it: one line.
-  await expect(page.getByTestId('longest-think')).toContainText('Longest time spent thinking:');
+  // Their own solve, from this browser's record of it: one line. Filled in at speed, they never got stuck.
+  await expect(page.getByTestId('your-solve-line')).toContainText('You never got stuck');
   await expect(page.getByText('Supporters can set their own solve against the solver')).toBeVisible();
   await expect(page.getByRole('link', { name: /Step through the solve|Compare with the solver/ })).toHaveCount(0);
 
   await page.goto(`/p/${easy.shareCode}/breakdown`);
   await expect(page.getByRole('heading', { name: "Your solve and the solver's, for supporters" })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Techniques it needed' })).toBeVisible();
-  await expect(page.getByText('Longest time spent thinking:')).toBeVisible();
+  await expect(page.getByText('You never got stuck')).toBeVisible();
 
   await context.close();
 });
@@ -82,22 +82,20 @@ test("a supporter compares their solve with the solver's, on this device and fro
   await openDaily(page, 'Daily Easy');
   const filled = await fill(page, easy);
   await expect(page.getByRole('heading', { name: 'Solved!' })).toBeVisible();
-  await expect(page.getByTestId('longest-think')).toBeVisible();
+  await expect(page.getByTestId('your-solve-line')).toBeVisible();
   await page.getByRole('link', { name: 'Compare with the solver' }).click();
 
   await expect(page.getByRole('tab', { name: 'Your solve' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('Your solve as this device recorded it.')).toBeVisible();
   await expect(page.getByText(`${filled.length} digits in`)).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Techniques: the solver and you' })).toBeVisible();
-  const bars = page.getByRole('list', { name: 'How often you and the solver used each technique' });
-  await expect(bars.getByRole('img').first()).toHaveAccessibleName(/: you \d+.*; the solver \d+$/);
-  await expect(page.getByText(/a digit on average/).first()).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Where you spent longest' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Where you got stuck' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What it needed' })).toBeVisible();
 
-  // The replay: from the first move, or straight to a think, to the solved board.
+  // The replay, opened on demand: from the first move to the solved board.
   const replay = page.getByRole('heading', { level: 2, name: /^Move \d+ of \d+|^Solved/ });
+  await expect(replay).toHaveCount(0);
+  await page.getByRole('button', { name: 'Watch your solve' }).click();
   await expect(replay).toContainText(`Move 1 of ${filled.length}`);
-  await page.getByRole('button', { name: 'Show' }).first().click();
   await expect(page.getByText(/^You wrote a \d in row \d, column \d/)).toBeVisible();
   await page.getByLabel('Replay position').fill(String(filled.length));
   await expect(replay).toContainText('Solved');
@@ -117,7 +115,7 @@ test("a supporter compares their solve with the solver's, on this device and fro
   await context.close();
 });
 
-test('a supporter who thought long before some digits gets tips from those positions', async ({ browser, request }) => {
+test('a supporter who got stuck before some digits can try those positions and see a way on', async ({ browser, request }) => {
   const { easy } = await dailies(request);
   // The solver's route, from another supporter who has solved it: digits placed in its order are
   // each the easiest move on the board as they go in. Thinking long before three of them then gives
@@ -139,31 +137,45 @@ test('a supporter who thought long before some digits gets tips from those posit
 
   await openDaily(page, 'Daily Easy');
   const long = new Set([3, 12, 25].map((i) => route[i].cell));
+  // Five seconds a digit, so none are written in a quick run (found together), and a minute before three.
   for (const { cell, digit } of route) {
-    if (long.has(cell)) await page.clock.fastForward('01:00');
+    await page.clock.fastForward(long.has(cell) ? '01:00' : '00:05');
     await enter(page, cell!, digit!);
   }
   await expect(page.getByRole('heading', { name: 'Solved!' })).toBeVisible();
+  // Anyone gets the count; three minutes stand out.
+  await expect(page.getByTestId('your-solve-line')).toContainText(/^Stuck 3 times/);
   await page.getByRole('link', { name: 'Compare with the solver' }).click();
 
-  const tips = page.getByRole('heading', { name: 'Where you spent longest' }).locator('xpath=ancestor::*[.//ol][1]').getByRole('listitem');
+  const tips = page.getByRole('list', { name: 'Where you got stuck' }).locator(':scope > li');
   await expect(tips).toHaveCount(3);
-  await expect(tips.first()).toContainText(/^You spent 1:0\d before your \d in row \d, column \d\./);
-  await expect(tips.first()).toContainText(/It was the easiest move on the board: |An easier move was open: |The board's easiest move then: /);
+  await expect(tips.first()).toContainText(/^Stuck 1:0\d before your \d in row \d, column \d, then you found it\./);
+  // The way on stays hidden until asked for, so the player can look first.
+  await expect(tips.first()).not.toContainText('Look out for');
+  await tips.first().getByRole('button', { name: 'Show a way on' }).click();
+  await expect(tips.first()).toContainText(/It was the easiest move on the board: |A way on then: /);
   await expect(tips.first()).toContainText('Look out for');
 
-  // Show: the replay goes to that moment, with the move that was open marked and explained.
-  await tips.first().getByRole('button', { name: 'Show' }).click();
+  // The player's word wins: a moment they say they weren't stuck at goes, until they put it back.
+  await tips.nth(2).getByRole('button', { name: "I wasn't stuck" }).click();
+  await expect(tips).toHaveCount(2);
+  await expect(page.getByText("1 moment you said you weren't stuck at isn't counted.")).toBeVisible();
+  await page.reload();
+  await expect(tips).toHaveCount(2);
+  await page.getByRole('button', { name: 'Put it back' }).click();
+  await expect(tips).toHaveCount(3);
+  await tips.first().getByRole('button', { name: 'Show a way on' }).click();
+
+  // Show: the replay opens at that moment, with the move that was open marked and explained.
+  await tips.first().getByRole('button', { name: 'Show', exact: true }).click();
   await expect(page.getByText(/^Look out for this: /)).toBeVisible();
   const replay = page.getByRole('heading', { level: 2, name: /^Move \d+ of \d+|^Solved/ });
   await expect(replay).toContainText('Tip: ');
 
-  // Each move is judged on the board as it was: the solver's first digit is the easiest move there.
+  // A move with no long think before it: the player kept moving.
   await page.getByLabel('Replay position').fill('0');
   await expect(replay).toContainText('Move 1 of');
-  await expect(replay).toContainText('Easiest move');
-  await expect(page.getByText('That was the easiest move on the board.')).toBeVisible();
-  await expect(page.getByText('The easiest move there was')).toBeVisible();
+  await expect(replay).toContainText('Kept moving');
 
   // Try it: the board from that moment, graded here, with the move to learn from when given up on.
   await tips.first().getByRole('button', { name: 'Try it' }).click();
@@ -176,7 +188,7 @@ test('a supporter who thought long before some digits gets tips from those posit
   await context.close();
 });
 
-test('a supporter sees why a digit was wrong, which digits a hint helped with, and how the solver got each digit', async ({ browser, request }) => {
+test('a supporter sees why a digit was wrong, where a hint got them going, and how the solver got each digit', async ({ browser, request }) => {
   const { easy } = await dailies(request);
   const player = await newPlayer(browser);
   await makeSupporter(request, player);
@@ -196,13 +208,15 @@ test('a supporter sees why a digit was wrong, which digits a hint helped with, a
   await expect(page.getByRole('heading', { name: 'Solved!' })).toBeVisible();
   await page.getByRole('link', { name: 'Compare with the solver' }).click();
 
-  const fixes = page.getByRole('heading', { name: 'Wrong digits and hints' }).locator('xpath=ancestor::*[.//ol][1]').getByRole('listitem');
-  await expect(fixes).toHaveCount(2);
-  await expect(fixes.first()).toContainText('after 3 hint steps');
-  await expect(fixes.nth(1)).toContainText(`Row ${Math.floor(slipCell / 9) + 1} already had its ${slipDigit}: a slip.`);
+  // The hint is a place they got stuck.
+  await expect(page.getByRole('list', { name: 'Where you got stuck' })).toContainText('3 hint steps got you going.');
+  const wrong = page.getByRole('list', { name: 'Wrong digits' }).getByRole('listitem');
+  await expect(wrong).toHaveCount(1);
+  await expect(wrong.first()).toContainText(`Row ${Math.floor(slipCell / 9) + 1} already had its ${slipDigit}: a slip.`);
 
   // The replay: Next moment from the start goes to the wrong digit, which shows red once it's in.
   const replay = page.getByRole('heading', { level: 2, name: /^Move \d+ of \d+|^Solved/ });
+  await page.getByRole('button', { name: 'Watch your solve' }).click();
   await page.getByRole('button', { name: /^Next moment/ }).click();
   await expect(replay).toContainText('Move 2 of');
   await expect(replay).toContainText('Wrong digit');
@@ -211,7 +225,7 @@ test('a supporter sees why a digit was wrong, which digits a hint helped with, a
   await expect(replay).toContainText('Move 3 of');
   await expect(page.getByRole('gridcell', { name: /incorrect/ })).toHaveCount(1);
   // Back to the list it came from, after a Show.
-  await fixes.nth(1).getByRole('button', { name: 'Show' }).click();
+  await wrong.first().getByRole('button', { name: 'Show' }).click();
   await expect(replay).toContainText('Move 2 of');
   await page.getByRole('button', { name: 'Back to the list' }).click();
   await expect(page.getByRole('button', { name: 'Back to the list' })).toHaveCount(0);

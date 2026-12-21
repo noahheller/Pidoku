@@ -1045,6 +1045,101 @@ eliminations (opening, middle, finish) with time a digit and verdicts for each, 
 timeline: a bar per move as tall as its think (cut off at six times the usual), coloured by verdict,
 with the middle marked along the top. Trends across solves are for later.
 
+**Built around where the player got stuck (2026-12-19, phase 1 of a redesign).** The log says when
+each digit went in, not what the player saw, and a think is only the gap between two writes. So the
+tab no longer grades every move against the solver. It answers where the player got stuck and what
+got them moving. A stuck moment is one of three things:
+- a think of at least twice their usual and 15 s before a digit of their own (the server's tip
+  thresholds, and any think it tipped);
+- any digit after a hint;
+- a long think that ended in a wrong guess.
+
+The tab now runs in this order:
+1. **Summary:** digits, time, how often stuck, wrong digits and hints, the techniques got past on
+   their own, and time on fixes.
+2. **"Where you got stuck"** (up to 3, longest first; the rest are marked in the replay). Each can be
+   tried on the player's board first. "Show a way on" then gives the tip, or for a moment the server
+   didn't tip, the easiest move from `before`, phrased as *a* way on. It also says what to look out
+   for and links the lesson.
+3. **"What it needed":** each technique past the singles, and whether the player got past it on their
+   own, with a hint or by guessing, or whether their digits didn't need it.
+4. **Wrong digits**, with a line on slips with the doubled 1s and 5s.
+5. **The replay**, collapsed until asked for or opened by a "Show".
+
+The replay's 12 verdicts are now four kinds (kept moving, stuck, after a hint, wrong), plus erases
+and rewrites. These went:
+- the technique count bars (solid/striped/outlined);
+- the "easiest move" and "straight from the board" shares;
+- detour time;
+- the "Part by part" card. The middle stays as the timeline's strip.
+
+**Stuck moments from the engine, and a new free line (2026-12-20).**
+- `SolveComparison.stuck` judges the stuck moments, with the same rules as above. Anyone's `yours`
+  carries `stuck`: how often, how many needed an elimination, and the longest. A supporter also gets
+  every moment, which the page goes by, so its count and the result screen's agree.
+- Each moment says whether the singles had run out, meaning no single was open. This is worked out
+  from the digits and the eliminations credited so far, never the notes, so it's the same on the
+  result screen (no notes sent) and the page. It also works without notes on the server, which is
+  what "Your patterns" will need.
+- The free line on the result screen is now, for example: "Stuck 3 times, 2 of them where the
+  singles had run out and the board needed an elimination. The longest was 2:10, until a hint; the
+  way on was a naked pair." It replaces "Longest time spent thinking". `longestThink` stays for an
+  older frontend.
+- No engine bump or migration: generation and scoring are unchanged.
+
+**Rules for comparing with the solver (2026-12-20).** The point is that the comparison never gives a
+player the wrong idea, or tells them to work on something they don't need to. Wrong ideas come from:
+- reading "the board needed X" as "you lacked X";
+- reading a pause as being stuck. A pause can be a notes pass, time away, checking, or several
+  digits found before any is written;
+- using the solver's cost order as a yardstick for people;
+- one solve's handful of moments;
+- normal difficulty looking like weakness;
+- labels that assume why ("guess").
+
+So:
+1. **One solve: describe, don't prescribe.** "You were stuck 2:10 here; a way on was a naked pair",
+   never "work on naked pairs". Practice links are offers, not diagnoses.
+2. **Advice only from patterns, and only past an evidence bar.** For example, a technique that
+   came up in at least 3 puzzles and at least 5 times, held the player up at most of them, and
+   clearly more than their own record on comparable moments. Show the counts ("held up at 5 of 7").
+   Below the bar, say there aren't enough solves to tell yet.
+3. **Never point at something the player handles on their own.** One bad day doesn't undo a record.
+4. **Compare like with like:** the same difficulty and the same notes style. A player who fills in
+   notes before a hard puzzle and jumps straight into an easy one is playing two different games.
+5. **When unsure, say nothing.** A missed insight costs little; a wrong one costs trust.
+6. **Name only what we can see, or say how sure we are.** "Stuck" stays (the developer's choice,
+   over "long pause"), but a wrong digit the board allowed is "a guess or a misread", and a way on
+   is *a* way on. Wins come first.
+7. **The player can correct it** ("I wasn't stuck"), and their word wins.
+8. **Fix the timing before building advice on it.** Group digits written in a quick run; leave a
+   notes pass out of the think; check the detection against real solves before "Your patterns"
+   ships.
+
+**Built to those rules (2026-12-20), without a kept notes marker for now.** The engine finds notes
+passes in the notes the browser sends: both the result screen and the page send them now, used for
+that answer and never kept. A notes pass is a stretch with no digits in which notes went into at
+least half the empty cells (and at least 4). Its time is left out of the think and reported apart
+(`notesPasses`). Other changes:
+- Digits written within 1.5 s of the one before, all the player's own, count as one find; the stall
+  before a find is shared among its digits when judging it. 1.5 s is about the time to write a digit
+  already found. At 3 s, a fast player's cascade after a long stall would share out the stall and
+  hide it; check this against real solves.
+- The tips are now picked from the stuck moments, so there's one judge.
+- A supporter can mark a moment "I wasn't stuck". It's kept in this browser and sent with the log
+  (`notStuck`, used for that answer only), so the result screen's count agrees.
+- Tips no longer say "an easier move was open", which judged the order the player looks in, not
+  their skill.
+
+A solve on another device, or from the account, has no notes, so a notes pass there counts as
+stuck. Next is a kept marker, if this works.
+
+Still to come, if wanted:
+- the engine groups bursts of digits into episodes, gives hints and guesses a tip too, and takes
+  over the notes check, so there's one judge;
+- "Your patterns" across a supporter's kept logs: how often they got stuck where a puzzle needed
+  each technique, linked to practice.
+
 | Where | Cap |
 |---|---|
 | Browser, per log | 3,000 events; past that, notes stop (digits carry on, `notesTruncated`); 4,000 hard stop |
