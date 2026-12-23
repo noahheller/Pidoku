@@ -264,8 +264,9 @@ export function moveCaption(size: number, move: YourMove, check: Pick<NotesCheck
  *
  * @property credited the eliminations credited to the player at this move: their notes showed them by now
  * @property unshown  for a digit that needed an elimination first, that technique when their notes
- *                    didn't show it yet: they guessed, or worked it out in their head. Null otherwise
- * @property tried    for an `unshown` digit, the wrong digit the player wrote in the same cell just
+ *                    still held what it rules out: they guessed, or worked it out in their head. Null
+ *                    otherwise, and when they had no notes to tell by
+ * @property tried    for such a digit, or one their notes can't tell about, the wrong digit the player wrote in the same cell just
  *                    before (one the digits on the board still allowed, so not a slip): a guess,
  *                    then. Null otherwise
  */
@@ -279,7 +280,8 @@ export interface NotesCheck {
  * Which of the eliminations the solver credits to the player's digits (each digit's `found`) their
  * notes back up. A digit and a lucky guess look the same, so an elimination is the player's only
  * once their notes leave out what it removed; until then it's carried on and checked again at each
- * later digit. A digit that went in before its hardest elimination was in the notes is `unshown`.
+ * later digit. A digit that went in while the notes still held what its hardest elimination rules
+ * out is `unshown`; without notes in those cells there's no telling, so nothing is said.
  *
  * @param events this browser's log of the solve, with its notes; null when there are none to go by
  *               (a log from the account, or one whose notes stopped being logged), so no elimination is shown
@@ -294,18 +296,23 @@ export function checkNotes(breakdown: Pick<PuzzleBreakdown, 'size' | 'givens'>, 
     if (pending.length === 0 && own.length === 0) return { credited: [], unshown: null, tried: null };
     const board = events ? playerBoardBefore(breakdown.givens, moves, events, i) : null;
     const credited: string[] = [];
+    // Of this digit's own eliminations: those not credited, and those the notes contradict.
+    const uncreditedOwn = new Set<string>();
     const unshownOwn = new Set<string>();
     const still: typeof pending = [];
     for (const [step, isOwn] of [...pending.map((s) => [s, false] as const), ...own.map((s) => [s, true] as const)]) {
-      if (board && notesShow(rules, board, step.removed)) credited.push(step.strategy);
+      const shown = board ? notesShow(rules, board, step.removed) : null;
+      if (shown) credited.push(step.strategy);
       else {
         still.push(step);
-        if (isOwn) unshownOwn.add(step.strategy);
+        if (isOwn) uncreditedOwn.add(step.strategy);
+        if (isOwn && shown === false) unshownOwn.add(step.strategy);
       }
     }
     pending = still;
     const unshown = m.strategy !== null && unshownOwn.has(m.strategy) ? m.strategy : null;
-    return { credited, unshown, tried: unshown ? triedFirst(rules, breakdown.givens, moves, i) : null };
+    const uncredited = m.strategy !== null && uncreditedOwn.has(m.strategy);
+    return { credited, unshown, tried: uncredited ? triedFirst(rules, breakdown.givens, moves, i) : null };
   });
 }
 
@@ -395,10 +402,11 @@ export function tookNotes(events: readonly LogEvent[]): boolean {
 }
 
 /**
- * The player's notes show an elimination: in each cell it clears that they had notes in, the digit
- * is left out though their digits alone still allow it, and there's at least one such cell.
+ * Whether the player's notes show an elimination: in each cell it clears that they had notes in,
+ * the digit is left out though their digits alone still allow it. Null when there's nothing to go
+ * by: none of those cells had notes, or the digits rule it out in them anyway.
  */
-function notesShow(rules: Rules, board: { values: readonly number[]; notes: readonly number[] }, removed: readonly { cell: number; digit: number }[]): boolean {
+function notesShow(rules: Rules, board: { values: readonly number[]; notes: readonly number[] }, removed: readonly { cell: number; digit: number }[]): boolean | null {
   let seen = 0;
   for (const { cell, digit } of removed) {
     if (board.values[cell] !== EMPTY || board.notes[cell] === 0) continue;
@@ -407,7 +415,7 @@ function notesShow(rules: Rules, board: { values: readonly number[]; notes: read
     if ((board.notes[cell] & (1 << digit)) !== 0) return false;
     seen++;
   }
-  return seen > 0;
+  return seen > 0 ? true : null;
 }
 
 /** How the player got past a technique: on their own, with a hint, by guessing, or their digits didn't need it. */
@@ -504,9 +512,9 @@ export function tipText(size: number, tip: BreakdownTip & { skipped?: number }, 
 /** A think counts as being stuck at this many times the player's usual think... */
 const STUCK_FACTOR = 2;
 /** ...and at least this long. The server picks the thinks it tips by the same two. */
-const STUCK_MIN_MS = 15_000;
+const STUCK_MIN_MS = 30_000;
 
-/** How long a think has to be to count as being stuck: twice the usual (median) think before a digit of the player's own, and 15 s at least. */
+/** How long a think has to be to count as being stuck: twice the usual (median) think before a digit of the player's own, and 30 s at least. */
 export function stuckThreshold(moves: readonly YourMove[]): number {
   return Math.max(STUCK_MIN_MS, STUCK_FACTOR * median(moves.filter(isOwnDigit).map((m) => m.thinkMs)));
 }

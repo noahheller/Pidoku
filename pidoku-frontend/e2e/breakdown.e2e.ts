@@ -115,6 +115,44 @@ test("a supporter compares their solve with the solver's, on this device and fro
   await context.close();
 });
 
+test('playing the replay leaves the page where the player scrolled it, so they can pause', async ({ browser, request }) => {
+  const { easy } = await dailies(request);
+  const player = await newPlayer(browser);
+  await makeSupporter(request, player);
+  const { page, context } = player;
+  // A laptop: too short for the board and the replay's controls to fit below its heading.
+  if ((page.viewportSize()?.width ?? 0) > 600) await page.setViewportSize({ width: 1366, height: 650 });
+
+  await openDaily(page, 'Daily Easy');
+  await fill(page, easy);
+  await page.getByRole('link', { name: 'Compare with the solver' }).click();
+  await page.getByRole('button', { name: 'Watch your solve' }).click();
+  const replay = page.getByRole('heading', { level: 2, name: /^Move \d+ of \d+|^Solved/ });
+  const play = page.getByRole('button', { name: 'Play the replay' });
+  const pause = page.getByRole('button', { name: 'Pause the replay' });
+
+  // The controls in the middle of the screen, as someone about to press Play has them.
+  await play.evaluate((button) => button.scrollIntoView({ block: 'center' }));
+  await play.click();
+  const scrolled = await page.evaluate(() => window.scrollY);
+  // Each move goes into the address, which must not scroll back up to the top of the replay.
+  for (const move of [2, 3, 4]) {
+    await expect(replay).toContainText(`Move ${move} of`);
+    await expect(page).toHaveURL(new RegExp(`move=${move}\\b`));
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrolled)).toBeLessThan(40);
+  }
+  await expect(pause).toBeInViewport();
+  await pause.click();
+  await expect(play).toBeVisible();
+
+  // Opened again at that address, it still goes straight to the replay.
+  await page.reload();
+  await expect(replay).toContainText(/^Move [4-9] of/);
+  await expect(replay).toBeInViewport();
+
+  await context.close();
+});
+
 test('a supporter who got stuck before some digits can try those positions and see a way on', async ({ browser, request }) => {
   const { easy } = await dailies(request);
   // The solver's route, from another supporter who has solved it: digits placed in its order are
@@ -197,6 +235,8 @@ test('a supporter sees why a digit was wrong, where a hint got them going, and h
   await openDaily(page, 'Daily Easy');
   // A hint all the way to its answer, which the player writes in.
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Hint', exact: true }).click();
+  // The last step comes from the server: the cell isn't marked until it's here.
+  await expect(page.getByRole('gridcell', { name: /fill this cell/ })).toHaveCount(1);
   const hinted = await page.getByRole('gridcell').evaluateAll((cells) => cells.findIndex((c) => /fill this cell/.test(c.getAttribute('aria-label') ?? '')));
   await enter(page, hinted, easy.solution[hinted]);
   // A slip: a digit the cell's row already has (one of those pi has just once), then erased.

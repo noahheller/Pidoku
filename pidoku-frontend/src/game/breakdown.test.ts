@@ -261,23 +261,24 @@ describe('your solve', () => {
       mv(10_000, 1, 1, 'HIDDEN_SINGLE_BOX', 10_000),
       mv(20_000, 2, 4, 'HIDDEN_SINGLE_BOX', 10_000),
       mv(30_000, 3, 5, 'HIDDEN_SINGLE_BOX', 10_000),
-      // Twice the usual 0:10 is under 15 s: not stuck.
-      mv(44_000, 4, 6, 'HIDDEN_SINGLE_BOX', 14_000),
-      mv(104_000, 5, 2, 'X_WING', 60_000, { direct: false }),
-      mv(110_000, 6, 9, 'HIDDEN_SINGLE_BOX', 6_000, { hintSteps: 2 }),
-      mv(150_000, 7, 3, 'NAKED_PAIR', 40_000, { correct: false }),
-      mv(170_000, 8, 4, 'NAKED_PAIR', 20_000, { correct: false }),
+      // Over twice the usual 0:10, but under 30 s: not stuck.
+      mv(55_000, 4, 6, 'HIDDEN_SINGLE_BOX', 25_000),
+      mv(115_000, 5, 2, 'X_WING', 60_000, { direct: false }),
+      mv(121_000, 6, 9, 'HIDDEN_SINGLE_BOX', 6_000, { hintSteps: 2 }),
+      mv(161_000, 7, 3, 'NAKED_PAIR', 40_000, { correct: false }),
+      mv(181_000, 8, 4, 'NAKED_PAIR', 20_000, { correct: false }),
       // A slip after a long think is a wrong digit, not a guess.
-      mv(200_000, 9, 1, 'NAKED_PAIR', 30_000, { correct: false }),
+      mv(211_000, 9, 1, 'NAKED_PAIR', 30_000, { correct: false }),
     ];
-    expect(stuckThreshold(solve)).toBe(20_000);
+    expect(stuckThreshold(solve)).toBe(30_000);
+    // Twice the usual, once that's longer.
+    expect(stuckThreshold(solve.map((m) => ({ ...m, thinkMs: m.thinkMs * 2 })))).toBe(40_000);
     const tip: ShownTip = { move: 0, sameCell: true, easier: false, step: placement(1, 1), then: [], skipped: 0 };
     const guess: Pick<MistakeDiagnosis, 'clash'> = { clash: null };
     const stuck = stuckMoments(solve, [tip], new Map([[6, guess], [7, guess], [8, { clash: { type: 'row', index: 1 } }]]));
     expect(stuck.map((s) => [s.position, s.unstuck, s.stuckMs])).toEqual([
       [4, 'found', 60_000],
       [6, 'guess', 40_000],
-      [7, 'guess', 20_000],
       // A tipped think always counts, and a hint whatever its think.
       [0, 'found', 10_000],
       [5, 'hint', 6_000],
@@ -353,9 +354,18 @@ describe('your solve', () => {
   });
 
   it("doesn't credit an elimination a lucky guess got past", () => {
-    // No notes at all, then notes that still hold the X-Wing's 4.
-    for (const events of [null, [[1_000, 20, NOTES, 1 << 4] as LogEvent, ...digitsOf(yours)]]) {
-      expect(checkNotes(breakdown, yours, events)[1]).toEqual({ credited: [], unshown: 'X_WING', tried: null });
+    // Notes that still hold the X-Wing's 4.
+    const events: LogEvent[] = [[1_000, 20, NOTES, 1 << 4], ...digitsOf(yours)];
+    expect(checkNotes(breakdown, yours, events)[1]).toEqual({ credited: [], unshown: 'X_WING', tried: null });
+  });
+
+  it("says nothing about the notes when there are none to tell by", () => {
+    const elsewhere: LogEvent[] = [[1_000, 50, NOTES, 1 << 4], ...digitsOf(yours)];
+    // From the account, no notes taken, and notes only in cells the X-Wing doesn't clear.
+    for (const events of [null, digitsOf(yours), elsewhere]) {
+      const check = checkNotes(breakdown, yours, events)[1];
+      expect(check).toEqual({ credited: [], unshown: null, tried: null });
+      expect(moveCaption(9, yours[1], check)).toBe('You wrote a 4 in row 1, column 3 after 0:55. It needed an X-Wing first.');
     }
   });
 
@@ -383,15 +393,15 @@ describe('your solve', () => {
     // A 4 in cell 26 (row 3) rules the 4 out of cell 20 anyway.
     const withFour = [mv(500, 26, 4, 'HIDDEN_SINGLE_BOX', 500), ...yours];
     const events = byTime([[1_000, 20, NOTES, 0b1110], ...digitsOf(withFour)]);
-    expect(checkNotes(breakdown, withFour, events)[2]).toEqual({ credited: [], unshown: 'X_WING', tried: null });
+    expect(checkNotes(breakdown, withFour, events)[2]).toEqual({ credited: [], unshown: null, tried: null });
   });
 
   it('takes a wrong digit just before, in the same cell, for a guess', () => {
     const tried = [...yours.slice(0, 1), mv(50_000, 2, 9, 'NAKED_PAIR', 45_000, { correct: false }), mv(55_000, 2, 0, null, 5_000), ...yours.slice(1)];
-    expect(checkNotes(breakdown, tried, null)[3]).toEqual({ credited: [], unshown: 'X_WING', tried: 9 });
+    expect(checkNotes(breakdown, tried, null)[3]).toEqual({ credited: [], unshown: null, tried: 9 });
     // A 9 already in the row rules it out: a slip, not a guess.
     const slip = [mv(1_000, 5, 9, 'HIDDEN_SINGLE_BOX', 1_000), ...tried];
-    expect(checkNotes(breakdown, slip, null)[4]).toEqual({ credited: [], unshown: 'X_WING', tried: null });
+    expect(checkNotes(breakdown, slip, null)[4]).toEqual({ credited: [], unshown: null, tried: null });
     // Right after a correct digit in that cell (written again), it's not a guess either.
     const rewritten = [...yours.slice(0, 1), mv(50_000, 2, 9, 'NAKED_PAIR', 45_000, { correct: false }), mv(52_000, 2, 4, 'X_WING', 2_000, { direct: false }), ...yours.slice(1)];
     expect(checkNotes(breakdown, rewritten, null)[3].tried).toBeNull();
