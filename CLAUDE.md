@@ -64,7 +64,14 @@ engine), and `pidoku-frontend` (React 19 + Vite, built with npm and not part of 
   (`LessonExport`, via `exportLessons`).
 - `explain/SolveComparison` judges a player's solve against the solver for the supporters' breakdown:
   each digit's technique, the eliminations it needed (credited on digits alone, notes used only for
-  what the board offered), verdict inputs and tips. It runs per request under a time budget.
+  what the board offered), where they got stuck, and tips (boards to try) at the three longest stuck
+  moments. It's the only judge of what the notes showed (`NotesCheck`) and of slip or guess (`Mistake`);
+  both can answer "can't tell", and then the page says nothing. It runs per request under a time budget.
+- `explain/SolvePatterns` adds up many `SolveComparison`s into "Your patterns", the only part that gives
+  a player advice. `SolvePatternsSimulationTest` measures how often it's wrong: rerun it and update the
+  numbers in `SolvePatterns` after changing a threshold or the stuck detection. The rules for all of this are
+  in `docs/ROADMAP.md`, "Rules for comparing with the solver": one solve is described, never advised on,
+  and when unsure, say nothing.
 - `practice/DrillExtractor` cuts "find the move" drills out of a solve. Singles are judged on the
   digits alone, as a player finds them (the app shows no notes); everything else on the solver's
   notes at that step (from bare digits a pair is nearly always open, so triples and wings would
@@ -117,11 +124,18 @@ lazily as they're read (`PartyService.settle`), with no scheduler. Race solves a
 `PlayerService.mergeAnonymous` and `delete`, and to the `TRUNCATE` in `support/IntegrationTest`.
 Supporters (Ko-fi, `supporter/`) get `/p/{shareCode}/breakdown`. Its "Your solve" tab is
 `BreakdownService` running `SolveComparison` within `COMPARISON_BUDGET` (300 ms; leave it as is). The browser
-keeps every player's move log and `POST`s it (digits, hint times, and notes from the breakdown page);
-the server keeps only supporters' digits and hint times (`solvelog/`, `attempt_placements`, latest
-solve per puzzle), never notes.
-Prefer sending what the analysis needs in the request over storing new data. Verdicts, time lost,
+keeps every player's move log and `POST`s it (digits, hint times and notes) from the result screen and
+the breakdown page. The server keeps only supporters' solves (`solvelog/`, `attempt_placements`, latest
+solve per puzzle): digits, hint times, when they filled in notes across the board, and the moments they
+marked "I wasn't stuck". **Never the notes themselves.** Null marks mean "not known", which isn't "none".
+The `POST` saves the marks when its log is the kept solve; `GET` changes nothing. Marks are sent as
+changes (`notStuck`, `takenBack`), so in the browser go through `src/api/notStuck.ts`, not `fetchBreakdown`.
+What's kept is listed on the privacy page (`PrivacyPage.tsx`): keep the two in step.
+Prefer sending what the analysis needs in the request over storing new data. The wording, time lost,
 phases and tip retries are computed in the browser (`pidoku-frontend/src/game/breakdown.ts`).
+Supporters also get `/me/patterns` (`PatternsService`: the latest 100 kept solves in one query, 1.5 s for
+all of them, nothing stored). `pidoku-frontend/src/game/patterns.ts` mirrors `SolvePatterns.MIN_TIMES` and
+`MIN_PUZZLES`, checked by `patterns.test.ts`.
 Auth is Firebase ID tokens checked as a plain OAuth2 JWT resource server. The `e2e` profile instead
 accepts `Bearer e2e.<uid>` tokens.
 

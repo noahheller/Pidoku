@@ -1,11 +1,10 @@
 import { CircleX, Dumbbell, Eye, EyeOff, Lightbulb, MonitorSmartphone, Mountain, Play, Trophy, Undo2, UserRound, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import type { PuzzleBreakdown, YourMove, YourSolveBreakdown } from '../api/client';
+import type { BreakdownTip, PuzzleBreakdown, YourMove, YourSolveBreakdown } from '../api/client';
 import {
   aTechnique,
   cellName,
-  checkNotes,
   diagnoseMistake,
   digitsPlaced,
   doubledSlips,
@@ -18,29 +17,30 @@ import {
   phasesOf,
   stuckLead,
   stuckMoments,
-  stuckThreshold,
   techniqueLabel,
   timeOnFixes,
   tipDrill,
-  tipsForNotes,
+  tipsOf,
   tipText,
   totalThinkMs,
+  tryText,
   wayOnText,
   type HardStep,
   type MistakeDiagnosis,
-  type ShownTip,
   type StuckMoment,
 } from '../game/breakdown';
 import { formatTime } from '../game/format';
 import type { MoveLog } from '../game/moveLog';
 import { gradeLocally, LESSON_TECHNIQUES, placesDigits } from '../game/practice';
-import { loadNotStuck, saveNotStuck } from '../game/storage';
 import { strategyInfo, strategyName } from '../game/strategies';
 import { DrillBoard } from './DrillBoard';
 import { SolveReplay, type ReplayAt } from './SolveReplay';
 import { Card } from './SubPage';
 
 const WITH_LESSON = new Set(LESSON_TECHNIQUES.map((t) => t.strategy));
+
+/** The least a think has to be to count as stuck, for an API that doesn't send the player's own `thresholdMs`. */
+const STUCK_MIN_MS = 30_000;
 
 /** Stuck moments listed, at most; the rest are marked in the replay. */
 const MAX_STUCK_SHOWN = 3;
@@ -57,7 +57,9 @@ const MAX_STUCK_SHOWN = 3;
  * @param initialMove  where the replay opens (from the page's `?move`); past 0 it opens there
  * @param onMove       told where the replay is, for the page's `?move`
  * @param onSolverStep takes the player to the solver's step that placed a digit
- * @param onReload     asks the server again: after the player takes back an "I wasn't stuck"
+ * @param notStuck     the times of the moves the player says they weren't stuck before
+ * @param onNotStuck   told the time of another: "I wasn't stuck"
+ * @param onPutBack    told they take them all back
  */
 export function YourSolve({
   breakdown,
@@ -67,7 +69,9 @@ export function YourSolve({
   initialMove = 0,
   onMove,
   onSolverStep,
-  onReload,
+  notStuck,
+  onNotStuck,
+  onPutBack,
 }: {
   breakdown: PuzzleBreakdown;
   yours: YourSolveBreakdown;
@@ -76,52 +80,39 @@ export function YourSolve({
   initialMove?: number;
   onMove?: (position: number) => void;
   onSolverStep?: (step: number) => void;
-  onReload?: () => void;
+  notStuck: readonly number[];
+  onNotStuck: (t: number) => void;
+  onPutBack: () => void;
 }) {
   const events = useMemo(() => (yours.source === 'device' && local ? local.events : movesAsEvents(moves)), [yours.source, local, moves]);
   const withNotes = yours.source === 'device' && local !== null && !local.notesTruncated;
-  const checks = useMemo(() => checkNotes(breakdown, moves, withNotes ? events : null), [breakdown, moves, withNotes, events]);
-  // A tip whose move the notes already show moves on to the solver's next (the server sees the
-  // notes only when this browser sent them).
-  const tips = useMemo(() => tipsForNotes(breakdown, yours.tips ?? [], moves, withNotes ? events : null), [breakdown, yours.tips, moves, withNotes, events]);
+  const tips = useMemo(() => tipsOf(yours), [yours]);
   const mistakes = useMemo(() => {
     const by = new Map<number, MistakeDiagnosis>();
     moves.forEach((m, i) => {
-      if (!m.correct && m.digit !== 0) by.set(i, diagnoseMistake(breakdown, moves, events, i, withNotes));
+      if (!m.correct && m.digit !== 0) by.set(i, diagnoseMistake(moves, i));
     });
     return by;
-  }, [breakdown, moves, events, withNotes]);
-  // The moves the player said they weren't stuck before: the server left out those sent with the
-  // request, and any marked since are left out here.
-  const [notStuck, setNotStuck] = useState<readonly number[]>(() => loadNotStuck(breakdown.shareCode));
-  // The server's, when it sends them: the result screen's count goes by the same.
+  }, [moves]);
+  // The server's, when it sends them: the result screen's count goes by the same. It left out the
+  // moves the player had said they weren't stuck before; any marked since are left out here.
   const stuck = useMemo(
-    () => stuckMoments(moves, tips, mistakes, yours.stuck?.moments ?? null).filter((s) => !notStuck.includes(moves[s.position].t)),
-    [moves, tips, mistakes, yours.stuck, notStuck],
+    () => stuckMoments(moves, tips, yours.stuck?.moments ?? null).filter((s) => !notStuck.includes(moves[s.position].t)),
+    [moves, tips, yours.stuck, notStuck],
   );
-  const markNotStuck = (position: number) => {
-    const next = [...notStuck, moves[position].t];
-    setNotStuck(next);
-    saveNotStuck(breakdown.shareCode, next);
-  };
-  const putBack = () => {
-    setNotStuck([]);
-    saveNotStuck(breakdown.shareCode, []);
-    onReload?.();
-  };
-  // Time spent filling in notes across the board before each move (found in the notes sent).
+  // Time spent filling in notes across the board before each move (found in the notes sent, or kept with the solve).
   const notesMsAt = useMemo(() => {
     const by = new Map<number, number>();
     for (const pass of yours.notesPasses ?? []) by.set(pass.move, (by.get(pass.move) ?? 0) + pass.to - pass.from);
     return by;
   }, [yours.notesPasses]);
-  const threshold = yours.stuck?.thresholdMs ?? stuckThreshold(moves);
+  const threshold = yours.stuck?.thresholdMs ?? STUCK_MIN_MS;
   const ranOut = stuck.filter((s) => s.elimination).length;
   const kinds = useMemo(() => {
     const stuckAt = new Set(stuck.map((s) => s.position));
     return moves.map((m, i) => moveKindOf(m, i, stuckAt));
   }, [moves, stuck]);
-  const steps = useMemo(() => hardSteps(breakdown.techniques, moves, checks), [breakdown.techniques, moves, checks]);
+  const steps = useMemo(() => hardSteps(breakdown.techniques, moves), [breakdown.techniques, moves]);
   const phases = useMemo(() => phasesOf(breakdown, moves), [breakdown, moves]);
   const moments = useMemo(() => momentsOf(moves, stuck), [moves, stuck]);
   // The stuck moment being tried, and those whose way on is showing, by move.
@@ -154,7 +145,7 @@ export function YourSolve({
     if (toReplay > 0) document.getElementById('your-replay')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [toReplay]);
 
-  const show = (position: number, from: string, tip: ShownTip | null = null) => {
+  const show = (position: number, from: string, tip: BreakdownTip | null = null) => {
     setPlaying(false);
     setAt({ position, tip });
     setBackTo(from);
@@ -192,7 +183,7 @@ export function YourSolve({
                   onTry={() => setTrying(trying === s.position ? null : s.position)}
                   revealed={revealed.has(s.position)}
                   onReveal={() => toggleRevealed(s.position)}
-                  onNotStuck={() => markNotStuck(s.position)}
+                  onNotStuck={() => onNotStuck(moves[s.position].t)}
                   onShow={(id) => show(s.position, id, s.tip)}
                 />
               ))}
@@ -207,7 +198,7 @@ export function YourSolve({
           {notStuck.length > 0 && (
             <p className="flex flex-wrap items-center gap-x-2 text-sm text-base-content/70">
               {notStuck.length === 1 ? '1 moment' : `${notStuck.length} moments`} you said you weren&apos;t stuck at {notStuck.length === 1 ? "isn't" : "aren't"} counted.
-              <button type="button" className="btn btn-plain btn-xs" onClick={putBack}>
+              <button type="button" className="btn btn-plain btn-xs" onClick={onPutBack}>
                 <Undo2 className="size-3.5" aria-hidden="true" /> Put {notStuck.length === 1 ? 'it' : 'them'} back
               </button>
             </p>
@@ -217,12 +208,15 @@ export function YourSolve({
               {stuck.length - MAX_STUCK_SHOWN === 1 ? '1 more is' : `${stuck.length - MAX_STUCK_SHOWN} more are`} marked in the replay.
             </p>
           )}
+          {yours.notesKnown === false && stuck.some((s) => s.unstuck !== 'hint') && (
+            <p className="text-sm text-base-content/70">We don&apos;t know when you filled in notes on this solve, so time you spent on that may be counted as being stuck.</p>
+          )}
           <details className="text-xs text-base-content/60">
             <summary className="cursor-pointer">How this is worked out</summary>
             <p className="mt-1">
               Stuck is a think of {formatTime(threshold)} or more a digit (twice your usual, and 30 s at least), any digit after a hint, or a think as long that ended in a wrong digit the board still
-              allowed. Digits written in a quick run were found together, so they share the think before them. Filling in notes across the board isn&apos;t being stuck, so that time is left out, when
-              this device has your notes.
+              allowed. Digits written in a quick run were found together, so they share the think before them. Filling in notes across the board isn&apos;t being stuck, so that time is left out when
+              we know when it was.
             </p>
             <p className="mt-1">
               We see when each digit went in, not what you were looking at. A way on is one the board offered then, the easiest the solver knows, and not the only one: you may have got there another way.
@@ -255,7 +249,6 @@ export function YourSolve({
           breakdown={breakdown}
           moves={moves}
           events={events}
-          checks={checks}
           withNotes={withNotes}
           moments={moments}
           stuck={stuck}
@@ -317,7 +310,7 @@ function Summary({
         {yours.source === 'device' ? <MonitorSmartphone className="size-4 shrink-0" aria-hidden="true" /> : <UserRound className="size-4 shrink-0" aria-hidden="true" />}
         {yours.source === 'device'
           ? 'Your solve as this device recorded it.'
-          : 'Your solve as your account kept it: digits only. Your notes stay on the device you solved on, so open this there to see them.'}
+          : 'Your solve as your account kept it. Your notes stay on the device you solved on, so open this there to see them.'}
       </p>
       <p>
         {digitsPlaced(moves)} digits in {formatTime(totalThinkMs(moves))}, stuck {stuck === 0 ? 'never' : stuck === 1 ? 'once' : `${stuck} times`}, with{' '}
@@ -342,8 +335,8 @@ function Summary({
 }
 
 /**
- * One place the player got stuck: how long and how they got going again, then (to try first) their
- * board from just before, and a way on with what to look out for and a lesson to practice it.
+ * One place the player got stuck: how long and how they got going again, then (to try first, at the
+ * longest few) their board from just before, and a way on with what to look out for and a lesson to practice it.
  */
 function StuckItem({
   breakdown,
@@ -398,10 +391,7 @@ function StuckItem({
       </div>
       {tip && drill && trying && (
         <div className="grid gap-2 rounded-box border border-base-300 p-3">
-          <p className="text-base-content/70">
-            Your board just before that {move.digit}
-            {tip.step.notes ? ', with the candidates as they could have been' : ''}. Find {placesDigits(tip.step.strategy) ? 'a digit a single places' : aTechnique(tip.step.strategy)}.
-          </p>
+          <p className="text-base-content/70">{tryText(tip, move)}</p>
           <DrillBoard
             def={drill.def}
             strategy={tip.step.strategy}

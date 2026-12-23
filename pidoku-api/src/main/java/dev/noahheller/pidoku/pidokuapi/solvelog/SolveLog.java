@@ -3,6 +3,7 @@ package dev.noahheller.pidoku.pidokuapi.solvelog;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
 import dev.noahheller.pidokuengine.PidokuRules;
+import dev.noahheller.pidokuengine.explain.SolveComparison.NotesSpan;
 import dev.noahheller.pidokuengine.explain.SolveComparison.Placement;
 
 import java.util.ArrayList;
@@ -11,6 +12,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * A solve as the browser recorded it, digits only: what the player wrote and erased, and when they
@@ -19,8 +22,32 @@ import java.util.Optional;
  *
  * @param placements in order
  * @param hints      the game-clock times of hint steps, in order
+ * @param marks      what's kept of how the player solved it besides the digits; {@link Marks#UNKNOWN}
+ *                   for a log just sent
  */
-public record SolveLog(List<Placement> placements, List<Long> hints) {
+public record SolveLog(List<Placement> placements, List<Long> hints, Marks marks) {
+
+    /**
+     * What a kept solve remembers in place of the notes, which are never kept.
+     *
+     * @param notesPasses when the player filled in notes across the board, in order; null when that
+     *                    isn't known (which isn't the same as never)
+     * @param notStuck    the times of the moves they said they weren't stuck before
+     */
+    public record Marks(List<NotesSpan> notesPasses, List<Long> notStuck) {
+
+        public static final Marks UNKNOWN = new Marks(null, List.of());
+
+        public Marks {
+            notesPasses = notesPasses == null ? null : List.copyOf(notesPasses);
+            notStuck = List.copyOf(notStuck);
+        }
+
+        /** Whether it's known when they filled in notes, so a notes pass can't be taken for being stuck. */
+        public boolean notesKnown() {
+            return notesPasses != null;
+        }
+    }
 
     /** Enough for every cell, a messy solve's wrong digits and erases, many times over. */
     public static final int MAX_PLACEMENTS = 400;
@@ -31,6 +58,14 @@ public record SolveLog(List<Placement> placements, List<Long> hints) {
     public SolveLog {
         placements = List.copyOf(placements);
         hints = List.copyOf(hints);
+    }
+
+    public SolveLog(List<Placement> placements, List<Long> hints) {
+        this(placements, hints, Marks.UNKNOWN);
+    }
+
+    public SolveLog withMarks(Marks marks) {
+        return new SolveLog(placements, hints, marks);
     }
 
     /**
@@ -45,14 +80,16 @@ public record SolveLog(List<Placement> placements, List<Long> hints) {
      * @param hints      hint-step times, as sent; may be null
      */
     public static Optional<SolveLog> parse(List<List<Long>> placements, List<Long> hints, Puzzle puzzle) {
+        return parse(placements, hints, puzzle.getSize(), Grids.toCells(puzzle.getGivens()), Grids.toCells(puzzle.getSolution()));
+    }
+
+    /** {@link #parse(List, List, Puzzle)} for a puzzle read as columns: its size, givens and solution (flat, row-major). */
+    static Optional<SolveLog> parse(List<List<Long>> placements, List<Long> hints, int size, int[] givens, int[] solution) {
         if (placements == null || placements.isEmpty() || placements.size() > MAX_PLACEMENTS) return Optional.empty();
         List<Long> hintTimes = hints == null ? List.of() : hints;
         if (hintTimes.size() > MAX_HINTS || !inOrder(hintTimes)) return Optional.empty();
 
-        int size = puzzle.getSize();
         PidokuRules rules = new PidokuRules(size);
-        int[] givens = Grids.toCells(puzzle.getGivens());
-        int[] solution = Grids.toCells(puzzle.getSolution());
         Map<Integer, Integer> last = new HashMap<>();
         long previous = 0;
         List<Placement> parsed = new ArrayList<>(placements.size());
@@ -79,6 +116,17 @@ public record SolveLog(List<Placement> placements, List<Long> hints) {
             if (cell.getValue() != solution[cell.getKey()]) return Optional.empty();
         }
         return Optional.of(new SolveLog(parsed, hintTimes));
+    }
+
+    /** Whether this is the same solve as {@code other}, whatever their marks: the same digits and hint steps at the same times. */
+    public boolean sameSolve(SolveLog other) {
+        return placements.equals(other.placements) && hints.equals(other.hints);
+    }
+
+    /** Those of {@code times} that are when a digit of this solve went in, in order: the only ones a mark can be about. */
+    public List<Long> digitTimes(List<Long> times) {
+        Set<Long> digits = placements.stream().filter(p -> !p.isResumed() && !p.isErase()).map(Placement::t).collect(Collectors.toSet());
+        return times.stream().filter(digits::contains).distinct().sorted().toList();
     }
 
     private static boolean inOrder(List<Long> times) {

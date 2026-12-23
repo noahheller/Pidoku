@@ -3,16 +3,17 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { currentAccount } from '../api/auth';
 import { recordEvent } from '../api/events';
+import { fetchMarkedBreakdown } from '../api/notStuck';
 import { useLoad } from '../api/useLoad';
-import { DAILY_DIFFICULTIES, errorMessage, fetchBreakdown, fetchDailyOn, fetchPlayer, fetchStreak, localDate, updateDisplayName, type Streak } from '../api/client';
+import { DAILY_DIFFICULTIES, errorMessage, fetchDailyOn, fetchPlayer, fetchStreak, localDate, updateDisplayName, type Streak } from '../api/client';
 import { dailyNumber, nextUnsolved, shareLine, shareUrl } from '../game/daily';
 import { formatPenalty, formatTime } from '../game/format';
 import { canAutoNote } from '../game/game';
 import { mistakePenaltyMs } from '../game/penalties';
 import type { PuzzleDef } from '../game/puzzleFile';
-import { clearPlayerCaches, dismissGooglePrompt, dismissNamePrompt, isGooglePromptDismissed, isNamePromptDismissed, loadNotStuck, loadProgress, saveStreak } from '../game/storage';
+import { clearPlayerCaches, dismissGooglePrompt, dismissNamePrompt, isGooglePromptDismissed, isNamePromptDismissed, loadProgress, saveStreak } from '../game/storage';
 import { BreakdownSummary, SupportersOnly } from './BreakdownPage';
-import { compareBody, logBody, stuckTeaser, teaserLine } from '../game/breakdown';
+import { logBody, stuckTeaser, teaserLine } from '../game/breakdown';
 import type { MoveLog } from '../game/moveLog';
 import { loadFinishedSolve } from '../game/solveHistory';
 import { reloadCosmetics } from './cosmetics';
@@ -207,10 +208,11 @@ export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, 
 function Breakdown({ shareCode, solveLog }: { shareCode: string; solveLog?: () => MoveLog | null }) {
   // The log as it is when the result first shows (the solve is over, so it won't change), or for a
   // solve finished earlier, the one this browser kept.
-  // The notes go too: a notes pass across the board isn't being stuck (they're used for the answer, never kept).
+  // The notes go too: a notes pass across the board isn't being stuck (they're used for
+  // the answer, never kept; a supporter's account keeps when the pass was).
   const [live] = useState(() => logBody(solveLog?.() ?? null, true));
   const { state } = useLoad(shareCode, async (signal) =>
-    fetchBreakdown(shareCode, signal, compareBody(live ?? logBody(await loadFinishedSolve(shareCode), true), loadNotStuck(shareCode))),
+    fetchMarkedBreakdown(shareCode, signal, live ?? logBody(await loadFinishedSolve(shareCode), true)),
   );
   if (state.status !== 'loaded') return null;
   const breakdown = state.value;

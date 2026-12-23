@@ -49,12 +49,26 @@ public record PuzzleBreakdown(
      * @param stuck        where they got stuck (see {@link Stuck})
      * @param moves        every digit and erase, in order; null without a supporter badge
      * @param hints        when hint steps were taken, on the game clock; null without a supporter badge
-     * @param tips         a way on from where the player was stuck longest (see {@link Tip}); null without a supporter badge
+     * @param tips         a way on from where the player was stuck longest and then found it themselves (see
+     *                     {@link Tip}), longest first; null without a supporter badge
      * @param notesPasses  where they filled in notes across the board, left out of their thinks (see
-     *                     {@link NotesPass}); found only in notes sent; null without a supporter badge
+     *                     {@link NotesPass}); found in notes sent, or in those sent with a kept solve
+     *                     earlier; null without a supporter badge
+     * @param notStuck     the times of the moves they said they weren't stuck before, as this answer
+     *                     leaves them out: those just sent, or else the ones kept with the solve; null
+     *                     without a supporter badge
+     * @param kept         this is the solve kept with their account, so it has their {@code notStuck} and
+     *                     another device doesn't need telling
+     * @param notesKnown   it's known when they filled in notes across the board (even if they never did).
+     *                     When it isn't, time spent on that can look like being stuck
+     * @param otherTips    the same for the moments that ended in a hint or a wrong digit, longest
+     *                     first: at most three with {@code tips}, the longest of them all. Apart
+     *                     because a page cached from before takes every one of {@code tips} for a
+     *                     digit the player found; null without a supporter badge
      */
     public record Yours(String source, boolean partial, boolean complete, Think longestThink, Stuck stuck, List<YourMove> moves,
-                        List<Long> hints, List<Tip> tips, List<NotesPass> notesPasses) {
+                        List<Long> hints, List<Tip> tips, List<NotesPass> notesPasses, List<Long> notStuck, boolean kept,
+                        boolean notesKnown, List<Tip> otherTips) {
     }
 
     /**
@@ -96,22 +110,25 @@ public record PuzzleBreakdown(
     }
 
     /**
-     * The easiest move open just before one of the player's longest thinks.
+     * The easiest move open just before one of the player's longest stuck moments ended.
      *
-     * @param move     index into {@code moves} of the digit the think came before
-     * @param sameCell the move fills the cell the player went on to fill
-     * @param easier   the move is easier than what the player's digit needed
+     * @param move     index into {@code moves} of the digit the think came before: the player's own,
+     *                 the one a hint led to, or a wrong one
+     * @param sameCell the move fills the cell the player went on to fill, with its digit (never for a wrong digit)
+     * @param easier   the move is easier than what the player's digit needed (never for a wrong digit)
      * @param step     the move, as a walkthrough step, on the board as the player had it then
      *                 ({@code notes} are the candidates as they could have been, when the move needs them)
      * @param then     the solver's moves after {@code step}, up to the first that places a digit
-     *                 (each with {@code then} empty). When the player's notes already show a move's
-     *                 eliminations, the browser tips the first of these they don't
-     * @param board    the digits on the board then, to try the move on (with {@code step.notes},
+     *                 (each with {@code then} empty). Only for frontends from before 2026-12-23,
+     *                 which moved the tip on along these themselves; the engine does it now ({@code skipped})
+     * @param board    the right digits on the board then, to try the move on (with {@code step.notes},
      *                 or the digits alone when that's null)
      * @param answers  every move that counts as finding it there: any single for a digit, every
      *                 move of its technique for an elimination
+     * @param skipped  the solver's eliminations before this move that the player's notes already
+     *                 showed, so the tip moved on past them; 0 when it's the easiest move
      */
-    public record Tip(int move, boolean sameCell, boolean easier, Step step, List<Tip> then, int[] board, List<Answer> answers) {
+    public record Tip(int move, boolean sameCell, boolean easier, Step step, List<Tip> then, int[] board, List<Answer> answers, int skipped) {
     }
 
     /**
@@ -154,18 +171,46 @@ public record PuzzleBreakdown(
      * @param found    the eliminations credited to this digit (one technique each), found on the way
      *                 to it and carried on to later digits; with {@code placedBy}, the player's
      *                 technique counts, comparable step for step with the solver's
-     * @param removed  for each of {@code found}, the candidates it removed. The browser checks them
-     *                 against the player's notes: only an elimination their notes show is theirs
+     * @param removed  for each of {@code found}, the candidates it removed. {@code check} has them
+     *                 set against the player's notes: only an elimination their notes show is theirs
      *                 (a lucky guess gets past one without making it)
      * @param hintSteps for a correct digit new to the board, the hint steps taken since the last one
      *                  (a hint stays up until it's used, so they go to the next right digit); else 0
      * @param before    for a digit, what the board offered just before it; null for an erase, a
      *                  digit written again, or one the analysis didn't get to
      * @param cheapest  a direct digit no costlier than the cheapest single open: the easiest move there was
+     * @param check     for a correct digit, what the player's notes back up of it (see {@link Check}); else null
+     * @param mistake   for a wrong digit, why it was wrong (see {@link Mistake}); else null
      */
     public record YourMove(long t, int cell, int digit, boolean correct, String strategy, boolean direct, long thinkMs,
                            String placedBy, List<String> found, List<List<CandidateRef>> removed, int hintSteps,
-                           Before before, boolean cheapest) {
+                           Before before, boolean cheapest, Check check, Mistake mistake) {
+    }
+
+    /**
+     * What the player's notes back up of the eliminations credited to them ({@code SolveComparison.NotesCheck}).
+     *
+     * @param credited the eliminations their notes showed by this digit and hadn't at the one before
+     * @param unshown  the digit's {@code strategy}, an elimination, when their notes still held
+     *                 something it rules out; null otherwise, and when there's no telling (no notes
+     *                 sent, or none in those cells)
+     * @param tried    for a digit that needed an elimination their notes don't show, the wrong digit
+     *                 they guessed in the cell last before it; null if they didn't. Needs no notes
+     */
+    public record Check(List<String> credited, String unshown, Integer tried) {
+    }
+
+    /**
+     * Why a wrong digit was wrong, going by the digits on the board then ({@code SolveComparison.Mistake}).
+     *
+     * @param why          {@code slip} (a row, column or box already held every copy of the digit),
+     *                     {@code guess} (the board still allowed it: a guess, or a misread) or
+     *                     {@code unknown} (digits that aren't in the log may have ruled it out)
+     * @param clash        for a slip, that row, column or box; else null
+     * @param againstNotes for a guess, the player's own notes in the cell had ruled the digit out;
+     *                     false without notes sent
+     */
+    public record Mistake(String why, UnitRef clash, boolean againstNotes) {
     }
 
     /**

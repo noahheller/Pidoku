@@ -1,9 +1,10 @@
 import { ArrowLeft, ArrowRight, Coffee, Flame, Footprints, Lock, Puzzle, Route, Trophy, Undo2, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
-import { ApiError, fetchBreakdown, type BreakdownStep, type PuzzleBreakdown } from '../api/client';
+import { ApiError, type BreakdownStep, type PuzzleBreakdown } from '../api/client';
+import { fetchMarkedBreakdown, markNotStuck, takeBackNotStuck } from '../api/notStuck';
 import { useLoad } from '../api/useLoad';
-import { boardAt, compareBody, logBody, nearestVisible, stepHighlight, stuckTeaser, summaryLine, teaserLine, techniqueLabel, visibleSteps } from '../game/breakdown';
+import { boardAt, logBody, nearestVisible, stepHighlight, stuckTeaser, summaryLine, teaserLine, techniqueLabel, visibleSteps } from '../game/breakdown';
 import type { MoveLog } from '../game/moveLog';
 import { loadFinishedSolve, requestPersistence } from '../game/solveHistory';
 import { LESSON_TECHNIQUES } from '../game/practice';
@@ -30,10 +31,9 @@ const WITH_LESSON = new Set(LESSON_TECHNIQUES.map((t) => t.strategy));
 export function BreakdownPage() {
   const { shareCode = '' } = useParams();
   // This browser's record of the solve goes along, for "Your solve"; a supporter without one gets theirs from their account.
-  const { state, reload } = useLoad(shareCode, async (signal) => {
+  const { state, reload, update } = useLoad(shareCode, async (signal) => {
     const local = await loadFinishedSolve(shareCode);
-    // With the moments the player said they weren't stuck at, so the server leaves them out.
-    return { breakdown: await fetchBreakdown(shareCode, signal, compareBody(logBody(local, true), loadNotStuck(shareCode))), local };
+    return { breakdown: await fetchMarkedBreakdown(shareCode, signal, logBody(local, true)), local };
   });
 
   return (
@@ -47,7 +47,7 @@ export function BreakdownPage() {
         ) : (
           <Failed message={state.message} onRetry={reload} />
         ))}
-      {state.status === 'loaded' && <Loaded breakdown={state.value.breakdown} local={state.value.local} onReload={reload} />}
+      {state.status === 'loaded' && <Loaded breakdown={state.value.breakdown} local={state.value.local} onReload={reload} onAnswer={(breakdown) => update((was) => ({ ...was, breakdown }))} />}
     </SubPage>
   );
 }
@@ -58,7 +58,11 @@ function indexParam(value: string | null, length: number): number | null {
   return value !== null && Number.isInteger(n) && n >= 1 && n <= length ? n - 1 : null;
 }
 
-function Loaded({ breakdown, local, onReload }: { breakdown: PuzzleBreakdown; local: MoveLog | null; onReload: () => void }) {
+/**
+ * @param onReload fetches it all again
+ * @param onAnswer takes a newer breakdown of the same solve, in place of this one
+ */
+function Loaded({ breakdown, local, onReload, onAnswer }: { breakdown: PuzzleBreakdown; local: MoveLog | null; onReload: () => void; onAnswer: (breakdown: PuzzleBreakdown) => void }) {
   const { yours, steps } = breakdown;
   const moves = yours?.moves;
   const [params, setParams] = useSearchParams();
@@ -70,6 +74,24 @@ function Loaded({ breakdown, local, onReload }: { breakdown: PuzzleBreakdown; lo
   useEffect(() => {
     if (comparing) requestPersistence();
   }, [comparing]);
+
+  // The moves the player says they weren't stuck before. The server left these out; any marked since
+  // are left out by YourSolve. Kept here, as that comes and goes with its tab.
+  const [notStuck, setNotStuck] = useState<readonly number[]>(() => yours?.notStuck ?? loadNotStuck(breakdown.shareCode)?.times ?? []);
+  const sentLog = (withNotes: boolean) => (yours?.source === 'device' ? logBody(local, withNotes) : null);
+  const mark = (t: number) => {
+    setNotStuck((was) => [...was, t]);
+    // Not sent (offline, say): this browser remembers it, and sends it with the next breakdown.
+    markNotStuck(breakdown.shareCode, t, sentLog(false)).catch(() => {});
+  };
+  const putBack = () => {
+    setNotStuck([]);
+    takeBackNotStuck(breakdown.shareCode, notStuck, sentLog(true)).then((answer) => {
+      // The answer has the moments again, with their ways on, and any marked on another device meanwhile.
+      setNotStuck(answer.yours?.notStuck ?? []);
+      onAnswer(answer);
+    }, onReload);
+  };
 
   /** Sets (or, with null, drops) address parameters, in place of the current entry. */
   const update = useCallback(
@@ -135,7 +157,9 @@ function Loaded({ breakdown, local, onReload }: { breakdown: PuzzleBreakdown; lo
           initialMove={move ?? 0}
           onMove={onMove}
           onSolverStep={(index) => update({ tab: 'solver', step: String(index + 1) })}
-          onReload={onReload}
+          notStuck={notStuck}
+          onNotStuck={mark}
+          onPutBack={putBack}
         />
       ) : (
         route

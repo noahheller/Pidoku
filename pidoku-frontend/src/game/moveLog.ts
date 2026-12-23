@@ -5,7 +5,8 @@ import { EMPTY } from './rules';
  * erased, every change to the notes, and every hint step, on the game clock (so pauses don't
  * count). The breakdown's "Your solve" sets it against how the engine solves the puzzle. The digits
  * and hint times go to the server (`placementsOf`), which keeps them for supporters; the breakdown
- * page sends the notes too (`logBody`), which are used for that answer and never kept.
+ * page sends the notes too (`logBody`), which are used for that answer and never kept (only when
+ * notes were filled in across the board is, for supporters).
  *
  * Events come from comparing one board with the next, so undo, redo, erase and auto notes need no
  * special handling: whatever changed is what's logged.

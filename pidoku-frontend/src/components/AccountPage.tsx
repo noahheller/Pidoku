@@ -5,6 +5,7 @@ import { deleteAccount, signOut, type Account } from '../api/auth';
 import { deletePlayer, errorMessage, updateVisibility, type Player, type ProfileVisibility } from '../api/client';
 import { historyShownTo } from '../game/history';
 import { clearSolves } from '../game/solveHistory';
+import { clearNotStuck } from '../game/storage';
 import { clearAllLocalData } from '../game/storage';
 import { reloadCosmetics } from './cosmetics';
 import { GoogleButton } from './GoogleButton';
@@ -65,6 +66,7 @@ function AccountSection({ account, onSignedIn, onSignedOut }: { account: Account
       void signOut().then(() => {
         // The next person on this browser mustn't see how this player solved puzzles.
         void clearSolves();
+        clearNotStuck();
         onSignedOut();
       });
     };
