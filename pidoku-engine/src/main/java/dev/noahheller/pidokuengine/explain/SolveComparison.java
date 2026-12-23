@@ -230,7 +230,7 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
     /** A think gets a tip only when it's this many times the player's usual (median) think... */
     static final int TIP_FACTOR = 2;
     /** ...and at least this long. */
-    static final long TIP_MIN_MS = 15_000;
+    static final long TIP_MIN_MS = 30_000;
     /** A tip's moves at most: its own and {@code then}, enough to get past a run of eliminations to a digit. */
     static final int MAX_TIP_MOVES = 8;
     /** The player's own digits written within this of the one before were found together: about the time it takes to write a digit already found, so a run of quick finds (a cascade once the hard part is past) stays apart. */

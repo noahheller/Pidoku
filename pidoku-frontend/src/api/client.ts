@@ -781,7 +781,7 @@ export interface StuckSummary {
   longest: StuckMomentDto | null;
   /** Every one, longest first; null without a supporter badge. */
   moments: StuckMomentDto[] | null;
-  /** A find this slow, a digit, counts as stuck: twice the player's usual and 15 s at least. Missing from an older API. */
+  /** A find this slow, a digit, counts as stuck: twice the player's usual and 30 s at least. Missing from an older API. */
   thresholdMs?: number;
 }
 

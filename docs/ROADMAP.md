@@ -1126,6 +1126,10 @@ least half the empty cells (and at least 4). Its time is left out of the think a
   already found. At 3 s, a fast player's cascade after a long stall would share out the stall and
   hide it; check this against real solves.
 - The tips are now picked from the stuck moments, so there's one judge.
+- 2026-12-23: a think has to be at least 30 s (it was 15) to count as stuck, or twice the player's
+  usual if that's longer.
+- 2026-12-23: the replay says "Your notes didn't show it yet" only when the notes still held what
+  the elimination rules out. It used to say so with no notes to tell by, too (rule 5).
 - A supporter can mark a moment "I wasn't stuck". It's kept in this browser and sent with the log
   (`notStuck`, used for that answer only), so the result screen's count agrees.
 - Tips no longer say "an easier move was open", which judged the order the player looks in, not

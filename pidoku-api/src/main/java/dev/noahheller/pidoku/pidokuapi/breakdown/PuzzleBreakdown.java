@@ -77,7 +77,7 @@ public record PuzzleBreakdown(
      * @param eliminations how many of those were where the singles had run out and the board needed an elimination
      * @param longest      the longest; null when they never got stuck
      * @param moments      every one, longest first; null without a supporter badge
-     * @param thresholdMs  a find this slow, a digit, counts as being stuck: twice the player's usual and 15 s at least
+     * @param thresholdMs  a find this slow, a digit, counts as being stuck: twice the player's usual and 30 s at least
      */
     public record Stuck(int count, int eliminations, StuckMoment longest, List<StuckMoment> moments, long thresholdMs) {
     }

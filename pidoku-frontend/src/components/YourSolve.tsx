@@ -217,7 +217,7 @@ export function YourSolve({
           <details className="text-xs text-base-content/60">
             <summary className="cursor-pointer">How this is worked out</summary>
             <p className="mt-1">
-              Stuck is a think of {formatTime(threshold)} or more a digit (twice your usual, and 15 s at least), any digit after a hint, or a think as long that ended in a wrong digit the board still
+              Stuck is a think of {formatTime(threshold)} or more a digit (twice your usual, and 30 s at least), any digit after a hint, or a think as long that ended in a wrong digit the board still
               allowed. Digits written in a quick run were found together, so they share the think before them. Filling in notes across the board isn&apos;t being stuck, so that time is left out, when
               this device has your notes.
             </p>

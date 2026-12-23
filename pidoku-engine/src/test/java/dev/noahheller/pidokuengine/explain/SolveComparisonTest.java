@@ -461,9 +461,12 @@ class SolveComparisonTest {
     void digitsWrittenTogetherAreOneFindAndShareTheThinkBeforeThem() {
         List<WalkStep> steps = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps().stream().filter(WalkStep::isPlacement).toList();
         List<Placement> route = solversRoute(hard, steps);
-        // 45 seconds, then three digits: 15 seconds a digit, under twice the usual 10. Not stuck.
+        // 45 seconds, then three digits: 15 seconds a digit, under the 30 it takes at least. Not stuck.
         SolveComparison three = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), withAFind(route, 5, 45_000, 3), BUDGET);
-        assertEquals(20_000, three.stuckAtMs());
+        assertEquals(30_000, three.stuckAtMs());
+        // For a slower player it's twice their usual: 20 seconds a digit here.
+        List<Placement> slower = withAFind(route, 5, 45_000, 1).stream().map(p -> new Placement(p.t() * 2, p.cell(), p.digit())).toList();
+        assertEquals(40_000, SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), slower, BUDGET).stuckAtMs());
         assertTrue(three.stuck().isEmpty());
         assertTrue(three.tips().isEmpty());
         // The same 45 seconds before a single digit is.

@@ -157,7 +157,7 @@ class SolveLogTest extends IntegrationTest {
         assertThat(stuck.get("count").asInt()).isZero();
         assertThat(stuck.get("longest").isNull()).isTrue();
         assertThat(stuck.get("moments").isEmpty()).isTrue();
-        assertThat(stuck.get("thresholdMs").asLong()).isEqualTo(15_000);
+        assertThat(stuck.get("thresholdMs").asLong()).isEqualTo(30_000);
         assertThat(yours.get("notesPasses").isEmpty()).isTrue();
     }
 
