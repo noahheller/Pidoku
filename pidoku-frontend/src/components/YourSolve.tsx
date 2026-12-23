@@ -143,10 +143,13 @@ export function YourSolve({
   useEffect(() => {
     onMoveRef.current?.(at.position);
   }, [at.position]);
-  // Opened at a move (back from the solver's route, or a link): straight to the replay.
+  // Opened at a move (back from the solver's route, or a link): straight to the replay. Only where it
+  // opened: `initialMove` comes from the address, which follows the replay, so going by its current
+  // value would scroll back up at every move played.
+  const [openedAt] = useState(initialMove);
   useEffect(() => {
-    if (initialMove > 0) document.getElementById('your-replay')?.scrollIntoView({ block: 'start' });
-  }, [initialMove]);
+    if (openedAt > 0) document.getElementById('your-replay')?.scrollIntoView({ block: 'start' });
+  }, [openedAt]);
   useEffect(() => {
     if (toReplay > 0) document.getElementById('your-replay')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [toReplay]);
