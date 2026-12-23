@@ -894,7 +894,7 @@ export async function fetchStreak(signal?: AbortSignal, now: Date = new Date()):
 /** Which puzzles the stats page counts: all, dailies only, or random ones only. */
 export type StatsSource = 'all' | 'daily' | 'random';
 
-/** One difficulty on the stats page (pidoku-api's PlayerStats.DifficultyStats). Times are ranked times, penalties included. */
+/** One difficulty on the stats page, summed up in the browser (game/solveStats.ts). Times are ranked times, penalties included. */
 export interface DifficultyStats {
   difficulty: Difficulty;
   /** Solves counted: each puzzle's first solve, of the chosen source, assisted ones only if asked for. */
@@ -913,22 +913,67 @@ export interface DifficultyStats {
   recentAverageMs: number | null;
 }
 
-/** The signed-in player's own stats (pidoku-api's PlayerStats). */
-export interface PlayerStats {
-  source: StatsSource;
-  includeAssisted: boolean;
-  currentStreak: number;
-  bestStreak: number;
-  /** All time, whatever the filters. */
-  dailiesSolved: number;
-  /** Easiest first; only difficulties with a solve of the chosen source. */
-  difficulties: DifficultyStats[];
+/** A puzzle the player finished, a row of the stats page (pidoku-api's PlayerSolves.Solve). */
+export interface StatsSolve {
+  shareCode: string;
+  difficulty: Difficulty;
+  /** It is (or was) a date's daily. */
+  daily: boolean;
+  /** From the random pool, and never a daily. */
+  random: boolean;
+  /** Solved in a party race, on a clock that doesn't pause. */
+  race: boolean;
+  completedAt: string;
+  /** The game's own timer, before penalties. */
+  gameMs: number;
+  mistakePenaltyMs: number;
+  hintPenaltyMs: number;
+  mistakes: number;
+  hintsUsed: number;
+  autoNotes: boolean;
+  /** How many digits the player had to write. */
+  digits: number;
+  /** Their first solve of the puzzle, which averages go by. Replays only count as time played. */
+  counts: boolean;
 }
 
-/** The signed-in player's stats: all puzzles, dailies or random ones, with or without assisted solves. */
-export async function fetchStats(source: StatsSource, includeAssisted: boolean, signal?: AbortSignal, now: Date = new Date()): Promise<PlayerStats> {
-  const url = `/api/players/me/stats?today=${localDate(now)}&source=${source}${includeAssisted ? '&assisted=true' : ''}`;
-  return request<PlayerStats>(url, { token: await requireToken(), signal }, BUSY);
+/** Everything the stats page and the Lab work from (pidoku-api's PlayerSolves). */
+export interface PlayerSolves {
+  /** Gets the controls and the Lab. */
+  supporter: boolean;
+  currentStreak: number;
+  bestStreak: number;
+  /** Time on puzzles not finished, as last saved. */
+  unfinishedMs: number;
+  /** There are more solves than were sent; these are the latest. */
+  truncated: boolean;
+  /** Oldest first. */
+  solves: StatsSolve[];
+}
+
+/** Every puzzle the signed-in player has finished. */
+export async function fetchSolves(signal?: AbortSignal, now: Date = new Date()): Promise<PlayerSolves> {
+  return request<PlayerSolves>(`/api/players/me/stats/solves?today=${localDate(now)}`, { token: await requireToken(), signal }, BUSY);
+}
+
+/** `[t, cell, digit, paceMs]`: a right digit, when it first went in, and the think it took (null when that isn't judged). */
+export type DigitMove = [t: number, cell: number, digit: number, paceMs: number | null];
+
+/** One of a supporter's kept solves, digit by digit (pidoku-api's PlayerDigits.Solve). */
+export interface DigitSolve {
+  difficulty: Difficulty;
+  completedAt: string;
+  size: number;
+  /** It's known when they filled in notes across the board, so the paces leave that out. */
+  notesKnown: boolean;
+  /** Every cell they filled is in `moves`. */
+  complete: boolean;
+  moves: DigitMove[];
+}
+
+/** A supporter's kept solves, newest first, for the Lab. A 403 for anyone else. */
+export async function fetchDigits(signal?: AbortSignal): Promise<{ solves: DigitSolve[] }> {
+  return request<{ solves: DigitSolve[] }>('/api/players/me/stats/digits', { token: await requireToken(), signal }, BUSY);
 }
 
 /** A solve behind a pattern, to check it against (its breakdown is at `/p/{shareCode}/breakdown`). */

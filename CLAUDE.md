@@ -133,6 +133,10 @@ changes (`notStuck`, `takenBack`), so in the browser go through `src/api/notStuc
 What's kept is listed on the privacy page (`PrivacyPage.tsx`): keep the two in step.
 Prefer sending what the analysis needs in the request over storing new data. The wording, time lost,
 phases and tip retries are computed in the browser (`pidoku-frontend/src/game/breakdown.ts`).
+The stats page and the supporters' Lab (`/me/stats`, `/me/stats/lab`) do their sums in the browser from
+`SolvesService` (every finished puzzle; `counts` marks the one averages go by) and `DigitsService` (kept solves,
+timed by the engine's `SolvePace`). The maths is in `pidoku-frontend/src/game/{solveStats,tuning,lab,digitStats,piDigits}.ts`.
+After changing the Lab's learning curve or odds, run `node scripts/odds-check.mjs` in `pidoku-frontend`.
 Supporters also get `/me/patterns` (`PatternsService`: the latest 100 kept solves in one query, 1.5 s for
 all of them, nothing stored). `pidoku-frontend/src/game/patterns.ts` mirrors `SolvePatterns.MIN_TIMES` and
 `MIN_PUZZLES`, checked by `patterns.test.ts`.
@@ -160,6 +164,7 @@ API tests extend `support/IntegrationTest` (full app + Testcontainers Postgres, 
   `seo.test.ts` fails until it has one. Prerendering runs the app in Node with no storage and no effects,
   so code that runs during render must cope with `localStorage` being missing.
 - Complete daily responses are CDN-cached by Firebase Hosting, so an API change that alters them needs
-  a hosting deploy to clear the cache.
+  a hosting deploy to clear the cache. The CDN often misses at this traffic, so the browser also keeps
+  today's and tomorrow's dailies (`src/api/dailies.ts`), shown at once and refreshed in the background.
 - "Today" is the player's local date. The API only serves dates that are today somewhere (UTC yesterday
   to tomorrow). The e2e tests run in UTC.

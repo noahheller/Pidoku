@@ -37,7 +37,7 @@ export function PrivacyPage() {
           other solve.
         </Item>
         <Item name="Your solves">
-          Which puzzles you start and finish, when, how long they took, how many mistakes you made and how many hints you used. These make your streak and the leaderboards.
+          Which puzzles you start and finish, when, how long they took, how many mistakes you made and how many hints you used. These make your streak, your stats and the leaderboards.
         </Item>
         <Item name="Game events">
           A few things that happen in the game, tied to your account ID: tapping Share or Copy on a result, opening a share link (and whether you were new), leaving a puzzle
@@ -53,7 +53,7 @@ export function PrivacyPage() {
         </Item>
         <Item name="How supporters solved a puzzle">
           If you're a supporter when you finish a puzzle, the digits you wrote and erased, and when, are kept with your account, so you can compare your solve with the solver's
-          on any device, and see your patterns across your solves. Two more things are kept with it, so that a pause isn't taken for being stuck: when you filled in notes across the board (the times you started and finished, not what you
+          on any device, and see your patterns and the Lab&apos;s maths across your solves. Two more things are kept with it, so that a pause isn't taken for being stuck: when you filled in notes across the board (the times you started and finished, not what you
           noted), and the moments you mark &quot;I wasn&apos;t stuck&quot;. Your notes themselves aren't kept. Only your latest solve of each puzzle is kept, for up to a year, or 90 days once you're no
           longer a supporter.
         </Item>
@@ -64,7 +64,7 @@ export function PrivacyPage() {
 
       <Section title="What stays in your browser">
         <p>
-          Games in progress, your results, your recent puzzles and settings like the leaderboard filters are saved in this browser's storage. They stay on your device, apart from
+          Games in progress, your results, your recent puzzles, the current daily puzzles and settings like the leaderboard filters are saved in this browser's storage. They stay on your device, apart from
           solves and games in progress on Pidoku's puzzles, which are sent to the server as above.
         </p>
         <p>

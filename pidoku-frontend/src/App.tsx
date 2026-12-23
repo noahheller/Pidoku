@@ -47,6 +47,7 @@ const firstVisit = !hasAccount();
  * - `/friends`: the player's friend code, adding a friend by theirs, and their friends.
  * - `/me`: "You": the player's name, and a menu of the pages below.
  * - `/me/stats`: the player's own stats per difficulty.
+ * - `/me/stats/lab`: the Lab, for supporters: the learning curve, odds, and π from their own solves.
  * - `/me/patterns`: which techniques a supporter gets past on their own, and which hold them up.
  * - `/me/look`: Look & feel (board theme, ink, digits, solve celebration).
  * - `/me/support`: Support Pidoku (a tip on Ko-fi for a supporter badge).
@@ -128,6 +129,7 @@ function App() {
         <Route path="/friends" element={<FriendsPage />} />
         <Route path="/me" element={<YouPage />} />
         <Route path="/me/stats" element={<StatsPage />} />
+        <Route path="/me/stats/lab" element={<Lab />} />
         <Route path="/me/patterns" element={<PatternsPage />} />
         <Route path="/me/look" element={<LookAndFeelPage />} />
         <Route path="/me/support" element={<SupportPage />} />
@@ -174,6 +176,17 @@ const LessonPage = practicePage('LessonPage');
 const DrillPage = practicePage('DrillPage');
 const PracticeIntroPage = practicePage('PracticeIntroPage');
 const ComboPage = practicePage('ComboPage');
+
+const LabPage = lazy(() => import('./components/lab/LabPage').then((m) => ({ default: m.LabPage })));
+
+/** The Lab loads when it's opened: only supporters have it. */
+function Lab() {
+  return (
+    <Lazy>
+      <LabPage />
+    </Lazy>
+  );
+}
 
 /** A page loaded on demand, with a spinner until it's there. */
 function Lazy({ children }: { children: ReactNode }) {

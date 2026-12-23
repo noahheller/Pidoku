@@ -209,6 +209,7 @@ the public read endpoints (and `/actuator/health`). Milestone 3 added Firebase t
 | `GET /api/players/me/recent` | The player's last 10 puzzles, unfinished first, for Recent | after v1 (done) |
 | `GET /api/puzzles/{shareCode}/leaderboard?friends=true&clean=true` | Any puzzle's fastest times by share code (challenge links), ranked like a daily's. A daily keeps its date rule; any other puzzle ranks every first solve | after v1 (done) |
 | `GET /api/players/me/stats?today=…&source=all\|daily\|random&assisted=true` | The player's own stats per difficulty (solved, average, median, best, clean, mistakes, last 30 days), each puzzle's first solve, ranked times. Assisted solves (hints or auto notes) left out unless `assisted=true` | after v1 (done) |
+| `GET /api/players/me/stats/solves?today=…`, `GET /api/players/me/stats/digits` | What the stats page and the Lab work from: every finished puzzle, and a supporter's kept solves digit by digit | after v1 (done) |
 | `POST /api/attempts/{id}/hint` | The board in, the next hint step out (where, what to look for, the answer), charged to the attempt | 6 (done) |
 | `POST /api/events` | Up to 50 analytics events (share, share_arrival, abandoned, tutorial_completed, tutorial_skipped) | after v1 (done) |
 | `GET /api/players/{id}/history?offset=…&inCommon=true` | A page (20) of the puzzles a player has solved, newest first, each with their first solve and the viewer's and the viewer's friends' solves of it. As the player's `history_visibility` allows | after v1 (done) |
@@ -674,6 +675,37 @@ detailed about themselves.
   profile could later reuse it for a friend's page.
 - Once hints and auto notes exist, show assisted solves separately (or a filter for them), so
   averages compare like with like.
+
+### Stats page with graphs, and the Lab
+**Built 2026-12-23, branch `player-stats-page`.** Nothing new is collected or stored: it all comes from
+`attempts`, `puzzles` and the solves already kept for supporters.
+- **Where the sums are done.** `GET /api/players/me/stats/solves` sends a row per finished puzzle and
+  the browser does the rest (`game/solveStats.ts`, `tuning.ts`, `lab.ts`, `digitStats.ts`, `piDigits.ts`),
+  so filters and settings ask for nothing. The server still decides which solve counts, as leaderboards
+  do. The old `GET /api/players/me/stats` stays for pages opened before this; **remove it in a later
+  release.**
+- **Everyone** gets `/me/stats`: play time (a calendar, by difficulty), when they play, times solve by solve
+  and how they spread, where the time went, the π odometer (digits written) and curiosities.
+- **Supporters** can tune the times chart (outlier rule and strictness, with a notch at π, which average,
+  log axis, smoothing, penalties, races). Settings stay in the browser, and never change a best or a count.
+- **The Lab** (`/me/stats/lab`, supporters): π from how many pairs of solve times share no factor, a walk
+  along π's digits, the learning curve, the odds machine, and from kept solves, the shape of a solve, digit
+  speeds and which cells go in first. It keeps to the "Rules for comparing with the solver" below:
+  it describes, never advises, and says when it can't tell.
+- **The odds go by the learning curve, not past averages.** Players keep getting faster: on the November
+  export 86% of real solves beat the middle of a curve fitted to past times, against 53% with the learning
+  curve. Checked again on the 2026-12-23 export (677 predictions, 8 players): 10%, 22%, 47%, 77% and 89%
+  of solves came in under its 10%, 25%, 50%, 75% and 90% times. The export doesn't say which solves were
+  races, so any are in there. Re-run `node scripts/odds-check.mjs` (in `pidoku-frontend`) after changing the fit.
+- **Digit speeds use a 99% range.** With 95%, made-up players with no difference were told of one about 8% of
+  the time. A single digit only gets a bar when it's 3 standard errors from the usual.
+- **The board map only shows past a chance test.** On the developer's own 26 solves (2026-12-23) shuffled
+  orders looked as uneven 38% of the time, so it was drawing noise. It now shuffles each solve's order and
+  shows the map only when under 1% look like it. `analysis/export-my-digits.sh` exports one's own solves to
+  try the digit cards on.
+- **Tried or thought of, left out:** luck or skill (personal bests against what chance would give), par per
+  puzzle, time twins (the birthday paradox), a Fourier clock, and Benford's law on the gaps between digits.
+  Benford doesn't suit whole solve times, which don't span enough orders of magnitude.
 
 ### Puzzle history on profiles
 **Done 2026-11-26.** As built:

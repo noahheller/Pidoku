@@ -1,11 +1,13 @@
-import type { Hint, StatsSource, Streak } from '../api/client';
+import type { DailyPuzzles, Hint, StatsSource, Streak } from '../api/client';
 import { clearSolves } from './solveHistory';
 import type { Cosmetics } from './cosmetics';
 import type { SavedProgress } from './game';
 import type { PuzzleDef } from './puzzleFile';
+import { parseTuning, type Tuning } from './tuning';
 
 const PROGRESS_PREFIX = 'pidoku:progress:';
 const CUSTOM_PUZZLES_KEY = 'pidoku:custom-puzzles';
+const DAILIES_KEY = 'pidoku:dailies';
 const PENDING_COMPLETIONS_KEY = 'pidoku:pending-completions';
 const RESULT_PREFIX = 'pidoku:result:';
 const HINT_PREFIX = 'pidoku:hint:';
@@ -17,6 +19,7 @@ const LEADERBOARD_RANKING_KEY = 'pidoku:leaderboard-ranking';
 const LEADERBOARD_AUTO_NOTES_KEY = 'pidoku:leaderboard-auto-notes';
 const STATS_SOURCE_KEY = 'pidoku:stats-source';
 const STATS_ASSISTED_KEY = 'pidoku:stats-assisted';
+const STATS_TUNING_KEY = 'pidoku:stats-tuning';
 const BREAKDOWN_ALL_STEPS_KEY = 'pidoku:breakdown-all-steps';
 const NOT_STUCK_PREFIX = 'pidoku:not-stuck:';
 const HAS_ACCOUNT_KEY = 'pidoku:has-account';
@@ -75,6 +78,22 @@ export function loadRecentPuzzles(): PuzzleDef[] {
 
 export function saveRecentPuzzles(puzzles: PuzzleDef[]): void {
   write(CUSTOM_PUZZLES_KEY, puzzles);
+}
+
+function savedDailies(): DailyPuzzles[] {
+  const saved = read<DailyPuzzles[]>(DAILIES_KEY);
+  if (!Array.isArray(saved)) return [];
+  return saved.filter((d) => typeof d?.date === 'string' && Array.isArray(d.puzzles) && d.puzzles.length > 0 && d.puzzles.every((p) => Array.isArray(p?.givens)));
+}
+
+/** A date's dailies as this browser last fetched them (see api/dailies.ts), or null if it hasn't. */
+export function loadDailies(date: string): DailyPuzzles | null {
+  return savedDailies().find((d) => d.date === date) ?? null;
+}
+
+/** Keeps a date's dailies, and forgets those from before `today`. */
+export function saveDailies(dailies: DailyPuzzles, today: string): void {
+  write(DAILIES_KEY, [...savedDailies().filter((d) => d.date !== dailies.date && d.date >= today), dailies]);
 }
 
 /** A solved puzzle the API hasn't been told about yet (see api/completions.ts). */
@@ -255,6 +274,15 @@ export function loadStatsIncludeAssisted(): boolean {
 
 export function saveStatsIncludeAssisted(include: boolean): void {
   write(STATS_ASSISTED_KEY, include);
+}
+
+/** How a supporter last tuned the stats page's times (game/tuning.ts), checked as it's read. */
+export function loadTuning(): Tuning {
+  return parseTuning(read<unknown>(STATS_TUNING_KEY));
+}
+
+export function saveTuning(tuning: Tuning): void {
+  write(STATS_TUNING_KEY, tuning);
 }
 
 /** Whether a puzzle's breakdown last showed every step rather than only the key ones. Off unless turned on. */
