@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { api, dailies, enter, fill, makeSupporter, newPlayer, openDaily, solveViaApi } from './support.ts';
+import { expect, test, type Page } from '@playwright/test';
+import { api, cell, dailies, enter, fill, makeSupporter, newPlayer, openDaily, solveViaApi } from './support.ts';
 
 test("after a solve, anyone sees what the puzzle needed and where they got stuck; the comparison is for supporters", async ({ browser, request }) => {
   const { easy } = await dailies(request);
@@ -226,6 +226,69 @@ test('a supporter who got stuck before some digits can try those positions and s
   await context.close();
 });
 
+test("a supporter's other devices know when they filled in notes and where they weren't stuck, and any of them can put it back", async ({ browser, request }) => {
+  const { easy } = await dailies(request);
+  const player = await newPlayer(browser);
+  await makeSupporter(request, player);
+  const { page, context } = player;
+  await page.clock.install();
+
+  await openDaily(page, 'Daily Easy');
+  // A note in most of the empty cells, five seconds each: minutes before the first digit, and not being stuck.
+  const empties = easy.givens.flatMap((v, i) => (v === 0 ? [i] : []));
+  await page.getByRole('button', { name: 'Notes off' }).click();
+  for (const i of empties.slice(0, Math.ceil(empties.length * 0.6))) {
+    await page.clock.fastForward('00:05');
+    await cell(page, i).click();
+    await page.getByRole('button', { name: new RegExp(`^Note ${easy.solution[i]},`) }).click();
+  }
+  await page.getByRole('button', { name: 'Notes on' }).click();
+  // Then five seconds a digit, but for a minute before the tenth: that is.
+  for (const [n, i] of empties.entries()) {
+    await page.clock.fastForward(n === 9 ? '01:00' : '00:05');
+    await enter(page, i, easy.solution[i]);
+  }
+  await expect(page.getByRole('heading', { name: 'Solved!' })).toBeVisible();
+  await expect(page.getByTestId('your-solve-line')).toContainText(/^Stuck once/);
+  await page.getByRole('link', { name: 'Compare with the solver' }).click();
+  const stuckOn = (p: Page) => p.getByRole('list', { name: 'Where you got stuck' }).locator(':scope > li');
+  const notes = /of it went on filling in notes across the board/;
+  const marked = "1 moment you said you weren't stuck at isn't counted.";
+  await expect(stuckOn(page)).toHaveCount(1);
+  await expect(page.getByText(notes)).toBeVisible();
+
+  // Another browser, same player, nothing recorded here: the account knows about the notes.
+  const { page: there, context: elsewhere } = await newPlayer(browser, { uid: player.uid });
+  await there.goto(`/p/${easy.shareCode}/breakdown`);
+  await expect(there.getByText('Your solve as your account kept it.')).toBeVisible();
+  await expect(there.getByText(notes)).toBeVisible();
+  await expect(stuckOn(there)).toHaveCount(1);
+  await expect(there.getByText("We don't know when you filled in notes")).toHaveCount(0);
+
+  // Marked where they solved it: it's the account's, with no need to open the page again.
+  const kept = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/breakdown'));
+  await stuckOn(page).first().getByRole('button', { name: "I wasn't stuck" }).click();
+  expect((await kept).ok()).toBe(true);
+  // Still so after a look at the other tab.
+  await page.getByRole('tab', { name: "Solver's route" }).click();
+  await page.getByRole('tab', { name: 'Your solve' }).click();
+  await expect(page.getByText(marked)).toBeVisible();
+  await there.reload();
+  await expect(there.getByText(marked)).toBeVisible();
+  await expect(stuckOn(there)).toHaveCount(0);
+
+  // Put back from the other browser: the moment is there again, and stays so where it was marked.
+  await there.getByRole('button', { name: 'Put it back' }).click();
+  await expect(stuckOn(there)).toHaveCount(1);
+  await expect(there.getByText(marked)).toHaveCount(0);
+  await page.reload();
+  await expect(stuckOn(page)).toHaveCount(1);
+  await expect(page.getByText(marked)).toHaveCount(0);
+
+  await elsewhere.close();
+  await context.close();
+});
+
 test('a supporter sees why a digit was wrong, where a hint got them going, and how the solver got each digit', async ({ browser, request }) => {
   const { easy } = await dailies(request);
   const player = await newPlayer(browser);
@@ -287,6 +350,105 @@ test('a supporter sees why a digit was wrong, where a hint got them going, and h
 
   await context.close();
 });
+
+test('a supporter who took a hint, or wrote a wrong digit after a long think, can find a way on from those boards themselves', async ({ browser, request }) => {
+  const { easy } = await dailies(request);
+  const player = await newPlayer(browser);
+  await makeSupporter(request, player);
+  const { page, context } = player;
+  await page.clock.install();
+
+  await openDaily(page, 'Daily Easy');
+  // A minute, then a hint all the way to its answer.
+  await page.clock.fastForward('01:00');
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Hint', exact: true }).click();
+  // The last step comes from the server: the cell isn't marked until it's here.
+  await expect(page.getByRole('gridcell', { name: /fill this cell/ })).toHaveCount(1);
+  const hinted = await page.getByRole('gridcell').evaluateAll((cells) => cells.findIndex((c) => /fill this cell/.test(c.getAttribute('aria-label') ?? '')));
+  await enter(page, hinted, easy.solution[hinted]);
+  // Two minutes, then a wrong digit the board still allows, put right with the rest, five seconds a digit.
+  const values = easy.givens.map((v, i) => (i === hinted ? easy.solution[i] : v));
+  const [wrongCell, wrongDigit] = allowedButWrong(values, easy.solution);
+  await page.clock.fastForward('02:00');
+  await enter(page, wrongCell, wrongDigit);
+  await page.getByRole('button', { name: 'Erase', exact: true }).click();
+  for (const i of values.flatMap((v, i) => (v === 0 ? [i] : []))) {
+    await page.clock.fastForward('00:05');
+    await enter(page, i, easy.solution[i]);
+  }
+  await expect(page.getByRole('heading', { name: 'Solved!' })).toBeVisible();
+  await page.getByRole('link', { name: 'Compare with the solver' }).click();
+
+  // The longest first: the wrong digit's, then the hint's.
+  const stuck = page.getByRole('list', { name: 'Where you got stuck' }).locator(':scope > li');
+  await expect(stuck).toHaveCount(2);
+  await expect(stuck.nth(0)).toContainText(/^Stuck 2:0\d before a \d in row \d, column \d: not its digit, though the board still allowed it \(a guess, or a misread\)\./);
+  await expect(stuck.nth(1)).toContainText(/^Stuck 1:0\d before your \d in row \d, column \d: 3 hint steps got you going\./);
+
+  // Each board can be solved: the wrong digit's with any single open then, the hint's with its digit.
+  const tryIt = async (item: typeof stuck, index: number, digit: number) => {
+    await item.getByRole('gridcell').nth(index).click();
+    await item.getByRole('button', { name: new RegExp(`^Enter ${digit},`) }).click();
+  };
+  await stuck.nth(0).getByRole('button', { name: 'Try it' }).click();
+  await expect(stuck.nth(0)).toContainText(`Your board just before that ${wrongDigit} went in`);
+  // The wrong digit is no more the answer now than it was then.
+  await tryIt(stuck.nth(0), wrongCell, wrongDigit);
+  await expect(stuck.nth(0).getByRole('alert')).toBeVisible();
+  const [openCell, openDigit] = singleOn(values);
+  await tryIt(stuck.nth(0), openCell, openDigit);
+  await expect(stuck.nth(0).getByText(/^That's the /)).toBeVisible();
+
+  await stuck.nth(1).getByRole('button', { name: 'Try it' }).click();
+  await expect(stuck.nth(1)).toContainText("Your board from before the hint. Now it's your turn: find a digit a single places.");
+  await tryIt(stuck.nth(1), hinted, easy.solution[hinted]);
+  await expect(stuck.nth(1).getByText(/^That's the /)).toBeVisible();
+  await stuck.nth(1).getByRole('button', { name: 'Close' }).click();
+
+  // In the replay, the tip says how the moment ended.
+  await stuck.nth(1).getByRole('button', { name: 'Show', exact: true }).click();
+  const replay = page.getByRole('heading', { level: 2, name: /^Move \d+ of \d+/ });
+  await expect(replay).toContainText('Tip: ');
+  await expect(replay).toContainText('After a hint');
+  await expect(page.getByText(/, and 3 hint steps got you going\. A way on then/)).toBeVisible();
+
+  // Another browser: from the account, which keeps no notes, the boards are there too.
+  const other = await newPlayer(browser, { uid: player.uid });
+  await other.page.goto(`/p/${easy.shareCode}/breakdown`);
+  await expect(other.page.getByText('Your solve as your account kept it')).toBeVisible();
+  await expect(other.page.getByRole('list', { name: 'Where you got stuck' }).getByRole('button', { name: 'Try it' })).toHaveCount(2);
+
+  await other.context.close();
+  await context.close();
+});
+
+/** The cells sharing each of a 9×9 board's rows, columns and boxes. */
+const UNITS: readonly number[][] = Array.from({ length: 9 }, (_, u) => u).flatMap((u) => [
+  Array.from({ length: 9 }, (_, k) => u * 9 + k),
+  Array.from({ length: 9 }, (_, k) => k * 9 + u),
+  Array.from({ length: 9 }, (_, k) => (Math.floor(u / 3) * 3 + Math.floor(k / 3)) * 9 + (u % 3) * 3 + (k % 3)),
+]);
+const DIGITS = [1, 2, 3, 4, 5, 6, 9];
+/** How many more of a digit a unit takes: pi has two 1s and 5s, and one of the others. */
+const left = (values: readonly number[], unit: readonly number[], digit: number) => (digit === 1 || digit === 5 ? 2 : 1) - unit.filter((i) => values[i] === digit).length;
+const allowed = (values: readonly number[], cell: number, digit: number) => values[cell] === 0 && UNITS.every((unit) => !unit.includes(cell) || left(values, unit, digit) > 0);
+
+/** An empty cell and a digit its row, column and box still allow, though it isn't the cell's. */
+function allowedButWrong(values: readonly number[], solution: readonly number[]): [cell: number, digit: number] {
+  for (let cell = 0; cell < 81; cell++) for (const digit of DIGITS) if (digit !== solution[cell] && allowed(values, cell, digit)) return [cell, digit];
+  throw new Error('every empty cell is down to one digit');
+}
+
+/** A single: a digit with no more places in a unit than it still needs there. */
+function singleOn(values: readonly number[]): [cell: number, digit: number] {
+  for (const unit of UNITS) {
+    for (const digit of DIGITS) {
+      const places = unit.filter((cell) => allowed(values, cell, digit));
+      if (places.length > 0 && places.length <= left(values, unit, digit)) return [places[0], digit];
+    }
+  }
+  throw new Error('no single is open');
+}
 
 /** A digit pi has once (2, 3, 4, 6 or 9) that's already given in the cell's row; null if none is. */
 function rowDigit(givens: readonly number[], cell: number): number | null {

@@ -699,7 +699,7 @@ export interface YourMove {
   placedBy: string | null;
   /** The eliminations credited to this digit (one technique each): found on the way to it, carried on to later digits. */
   found: string[];
-  /** For each of `found`, the candidates it removed: checked against the player's notes, as a lucky guess doesn't make it. */
+  /** For each of `found`, the candidates it removed: `check` has them set against the player's notes, as a lucky guess doesn't make it. */
   removed: { cell: number; digit: number }[][];
   /**
    * For a correct digit new to the board, the hint steps taken since the last one (a hint stays up
@@ -710,6 +710,37 @@ export interface YourMove {
   before?: MoveContext | null;
   /** A direct digit no costlier than the cheapest single open: the easiest move there was. */
   cheapest?: boolean;
+  /** For a correct digit, what the player's notes back up of it; null for anything else. Missing from an older API. */
+  check?: MoveCheck | null;
+  /** For a wrong digit, why it was wrong; null for anything else. Missing from an older API. */
+  mistake?: MoveMistake | null;
+}
+
+/** What the player's notes back up of the eliminations credited to them: only one their notes show is theirs, as a lucky guess gets past it too. */
+export interface MoveCheck {
+  /** The eliminations their notes showed by this digit and hadn't at the one before. */
+  credited: string[];
+  /**
+   * The digit's `strategy`, an elimination, when their notes still held something it rules out: they
+   * guessed, or worked it out in their head. Null otherwise, and when there's no telling (no notes sent,
+   * or none in those cells).
+   */
+  unshown: string | null;
+  /**
+   * For a digit that needed an elimination their notes don't show, the wrong digit they wrote in the
+   * same cell last before it (one the board still allowed, so not a slip): a guess, then. Needs no notes.
+   */
+  tried: number | null;
+}
+
+/** Why a wrong digit was wrong, going by every digit on the board then. */
+export interface MoveMistake {
+  /** The board already held all the digit's copies, it still allowed it, or there's no telling (digits from another device aren't in the log). */
+  why: 'slip' | 'guess' | 'unknown';
+  /** For a slip, the row, column or box that held them. */
+  clash: { type: 'row' | 'column' | 'box'; index: number } | null;
+  /** For a guess, the player's own notes in the cell had ruled the digit out. */
+  againstNotes: boolean;
 }
 
 /** What the board offered just before one of the player's moves. */
@@ -730,11 +761,11 @@ export interface TipAnswer {
   eliminations: { cell: number; digit: number }[] | null;
 }
 
-/** What to look for where the player spent longest: the easiest move open just before a long think. */
+/** What to look for where the player was stuck longest: the easiest move open just before a long think. */
 export interface BreakdownTip {
-  /** Index into `moves` of the digit the think came before. */
+  /** Index into `moves` of the digit the think came before: their own, the one a hint led to, or a wrong one. */
   move: number;
-  /** The move fills the cell the player went on to fill. */
+  /** The move fills the cell the player went on to fill, with its digit (never for a wrong digit). */
   sameCell: boolean;
   /** The move is easier than what the player's digit needed. */
   easier: boolean;
@@ -742,13 +773,15 @@ export interface BreakdownTip {
   step: BreakdownStep;
   /**
    * The solver's moves after `step`, up to the first that places a digit (each with `then` empty).
-   * The server doesn't see the player's notes, so the first of these their notes don't show is tipped instead.
+   * Unused here now: the server moves the tip on past what the notes show itself (`skipped`).
    */
   then: BreakdownTip[];
   /** The digits on the board then, to try the move on (with `step.notes`, or the digits alone when that's null). Missing from an older API. */
   board?: number[];
   /** Every move that counts as finding it: any single for a digit, every move of its technique for an elimination. */
   answers?: TipAnswer[];
+  /** The solver's eliminations before this move that the player's notes already showed (0: the easiest move). Missing from an older API. */
+  skipped?: number;
 }
 
 /** The player's solve set against the solver's: their longest think for anyone, every move for a supporter. */
@@ -766,10 +799,18 @@ export interface YourSolveBreakdown {
   moves: YourMove[] | null;
   /** When hint steps were taken; null without a supporter badge. */
   hints: number[] | null;
-  /** Null without a supporter badge. */
+  /** At the longest stuck moments the player then found the way from; null without a supporter badge. */
   tips: BreakdownTip[] | null;
-  /** Where the player filled in notes across the board, found in the notes sent; null without a supporter badge, missing from an older API. */
+  /** Where the player filled in notes across the board, found in the notes sent, or earlier in those of a kept solve; null without a supporter badge, missing from an older API. */
   notesPasses?: NotesPass[] | null;
+  /** The times of the moves they said they weren't stuck before: those just sent, or else the ones their account has. Null without a supporter badge, missing from an older API. */
+  notStuck?: number[] | null;
+  /** This is the solve their account keeps, `notStuck` included. Missing from an older API. */
+  kept?: boolean;
+  /** Whether it's known when they filled in notes across the board; if not, time spent on that can look like being stuck. Missing from an older API. */
+  notesKnown?: boolean;
+  /** The same as `tips` (at most three between them) for moments that ended in a hint or a wrong digit. Missing from an older API. */
+  otherTips?: BreakdownTip[] | null;
 }
 
 /** Where the player got stuck, as the engine judges it (on their digits, never their notes). */
@@ -815,16 +856,16 @@ export interface NotesPass {
 export interface SolveLogBody {
   placements: [number, number, number][];
   hints: number[];
-  /** The player's notes as they changed, `[t, cell, mask]`: sent for the breakdown only, never kept. */
+  /** The player's notes as they changed, `[t, cell, mask]` (empty: they took none; missing: we can't tell). Sent for the breakdown only, never kept. */
   notes?: [number, number, number][];
 }
 
 /**
  * What the breakdown is sent: this browser's log of the solve, if it has one (else a supporter's
- * kept one is used), and the times of moves the player said they weren't stuck before (for that
- * answer only, never kept).
+ * kept one is used), the times of moves the player says they weren't stuck before, and of any they
+ * take back. Both are changes: a supporter's kept solve keeps them all, whichever device said them.
  */
-export type CompareBody = Partial<SolveLogBody> & { notStuck?: number[] };
+export type CompareBody = Partial<SolveLogBody> & { notStuck?: number[]; takenBack?: number[] };
 
 /**
  * How a puzzle breaks down: a summary for anyone who solved it, with every step for a supporter.
@@ -888,6 +929,48 @@ export interface PlayerStats {
 export async function fetchStats(source: StatsSource, includeAssisted: boolean, signal?: AbortSignal, now: Date = new Date()): Promise<PlayerStats> {
   const url = `/api/players/me/stats?today=${localDate(now)}&source=${source}${includeAssisted ? '&assisted=true' : ''}`;
   return request<PlayerStats>(url, { token: await requireToken(), signal }, BUSY);
+}
+
+/** A solve behind a pattern, to check it against (its breakdown is at `/p/{shareCode}/breakdown`). */
+export interface PatternExample {
+  shareCode: string;
+  difficulty: Difficulty;
+  completedAt: string;
+}
+
+/** What's known about one technique across a supporter's solves (pidoku-api's PlayerPatterns.Technique). */
+export interface TechniquePattern {
+  strategy: string;
+  /** How often a digit of theirs needed it. */
+  times: number;
+  /** How many of those held them up, and how many they got past on their own; the rest are neither. */
+  heldUp: number;
+  own: number;
+  /** In how many puzzles it came up. */
+  puzzles: number;
+  /** How often (0 to 1) techniques about as hard or harder held them up on puzzles like these; null for a win. */
+  elsewhere: number | null;
+  /** One or two solves in which it held them up, newest first; empty for a win. */
+  examples: PatternExample[];
+}
+
+/** What a supporter's kept solves say about them, together (pidoku-api's PlayerPatterns). */
+export interface PlayerPatterns {
+  /** Solves read for this. */
+  counted: number;
+  /** Solves left out because it isn't known when the player filled in notes. */
+  notesUnknown: number;
+  /** The oldest solves, left out because time ran out. */
+  unread: number;
+  /** Some technique came up often enough to say anything; if not, both lists are empty because it's too early to tell. */
+  enough: boolean;
+  wins: TechniquePattern[];
+  heldUpBy: TechniquePattern[];
+}
+
+/** The techniques that keep holding a supporter up, and those they get past on their own. A 403 for anyone else. */
+export async function fetchPatterns(signal?: AbortSignal): Promise<PlayerPatterns> {
+  return request<PlayerPatterns>('/api/players/me/patterns', { token: await requireToken(), signal }, BUSY);
 }
 
 /** The player's friends, each with their current streak as of the player's own date. */

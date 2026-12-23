@@ -1,6 +1,6 @@
 import { ArrowUp, ChevronLeft, ChevronRight, Crosshair, Lightbulb, Pause, Play, Route, SkipBack, SkipForward, Trophy } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import type { PuzzleBreakdown, YourMove } from '../api/client';
+import type { BreakdownTip, PuzzleBreakdown, YourMove } from '../api/client';
 import {
   adjacentMoment,
   moveCaption,
@@ -15,9 +15,7 @@ import {
   type Moment,
   type MomentKind,
   type MoveKind,
-  type NotesCheck,
   type Phase,
-  type ShownTip,
   type StuckMoment,
 } from '../game/breakdown';
 import { formatTime } from '../game/format';
@@ -46,10 +44,17 @@ const KIND_STYLE: Record<MoveKind, { badge: string; bar: string; name: string }>
   again: { badge: 'badge-ghost', bar: 'fill-base-content/20', name: 'Erase, or written again' },
 };
 
+/** A wrong digit's badge, by why it was wrong. */
+const WRONG_BADGE: Record<MistakeDiagnosis['why'], string> = {
+  slip: 'Wrong digit: slip',
+  guess: 'Wrong digit: guess or misread',
+  unknown: 'Wrong digit',
+};
+
 /** Where the replay is: before move `position` (moves.length is the solved board), with a tip shown there or not. */
 export interface ReplayAt {
   position: number;
-  tip: ShownTip | null;
+  tip: BreakdownTip | null;
 }
 
 /**
@@ -71,7 +76,6 @@ export function SolveReplay({
   breakdown,
   moves,
   events,
-  checks,
   withNotes,
   moments,
   stuck,
@@ -90,7 +94,6 @@ export function SolveReplay({
   breakdown: PuzzleBreakdown;
   moves: readonly YourMove[];
   events: readonly LogEvent[];
-  checks: readonly NotesCheck[];
   withNotes: boolean;
   moments: readonly Moment[];
   stuck: readonly StuckMoment[];
@@ -174,19 +177,19 @@ export function SolveReplay({
               Move {position + 1} of {end}
             </span>
             <span className="tabular-nums">at {formatTime(move.t)}</span>
-            {tip ? (
+            {tip && (
               <span className="badge badge-sm badge-primary gap-1">
                 <Lightbulb className="size-3" aria-hidden="true" /> Tip: {strategyName(tip.step.strategy) ?? tip.step.strategy}
               </span>
-            ) : (
-              kind && (
-                <>
-                  <span className={`badge badge-sm ${KIND_STYLE[kind].badge}`}>
-                    {kind === 'mistake' ? `Wrong digit: ${mistakes.get(position)?.clash ? 'slip' : 'guess or misread'}` : kind === 'stuck' && stuckHere?.unstuck === 'found' ? MOVE_KINDS.stuck.label : MOVE_KINDS[kind].label}
-                  </span>
-                  {move.correct && move.strategy && kind !== 'again' && <span className="badge badge-sm badge-outline">Needed: {strategyName(move.strategy) ?? move.strategy}</span>}
-                </>
-              )
+            )}
+            {/* With a tip, only that a hint or a wrong digit came next. */}
+            {kind && (!tip || kind === 'hint' || kind === 'mistake') && (
+              <>
+                <span className={`badge badge-sm ${KIND_STYLE[kind].badge}`}>
+                  {kind === 'mistake' ? WRONG_BADGE[mistakes.get(position)?.why ?? 'unknown'] : kind === 'stuck' && stuckHere?.unstuck === 'found' ? MOVE_KINDS.stuck.label : MOVE_KINDS[kind].label}
+                </span>
+                {!tip && move.correct && move.strategy && kind !== 'again' && <span className="badge badge-sm badge-outline">Needed: {strategyName(move.strategy) ?? move.strategy}</span>}
+              </>
             )}
           </>
         ) : (
@@ -205,7 +208,7 @@ export function SolveReplay({
           {shownTip
             ? `${shownTip.lead} ${shownTip.move}`
             : move
-              ? [moveCaption(breakdown.size, move, checks[position] ?? null, mistakes.get(position) ?? null, notesMsAt.get(position) ?? 0), stuckHere && wayOnText(breakdown.size, move)].filter(Boolean).join(' ')
+              ? [moveCaption(breakdown.size, move, mistakes.get(position) ?? null, notesMsAt.get(position) ?? 0), stuckHere && wayOnText(breakdown.size, move)].filter(Boolean).join(' ')
               : 'And that was your solve.'}
         </p>
         {easier !== null && (

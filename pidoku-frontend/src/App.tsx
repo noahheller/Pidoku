@@ -7,6 +7,7 @@ import { flushEvents, recordEvent } from './api/events';
 import { useLoad } from './api/useLoad';
 import { Game } from './components/Game';
 import { LeaderboardPage } from './components/LeaderboardPage';
+import { PatternsPage } from './components/PatternsPage';
 import { PlayerPage } from './components/PlayerPage';
 import { PrivacyPage } from './components/PrivacyPage';
 import { currentCosmetics, setSupporter } from './components/cosmetics';
@@ -46,6 +47,7 @@ const firstVisit = !hasAccount();
  * - `/friends`: the player's friend code, adding a friend by theirs, and their friends.
  * - `/me`: "You": the player's name, and a menu of the pages below.
  * - `/me/stats`: the player's own stats per difficulty.
+ * - `/me/patterns`: which techniques a supporter gets past on their own, and which hold them up.
  * - `/me/look`: Look & feel (board theme, ink, digits, solve celebration).
  * - `/me/support`: Support Pidoku (a tip on Ko-fi for a supporter badge).
  * - `/me/account`: Account & privacy (Google sign-in, profile visibility, deleting the account).
@@ -126,6 +128,7 @@ function App() {
         <Route path="/friends" element={<FriendsPage />} />
         <Route path="/me" element={<YouPage />} />
         <Route path="/me/stats" element={<StatsPage />} />
+        <Route path="/me/patterns" element={<PatternsPage />} />
         <Route path="/me/look" element={<LookAndFeelPage />} />
         <Route path="/me/support" element={<SupportPage />} />
         <Route path="/me/account" element={<AccountPage />} />

@@ -1,11 +1,11 @@
-import type { BreakdownStep, BreakdownTip, CompareBody, PuzzleBreakdown, SolveLogBody, StuckMomentDto, StuckSummary, YourMove, YourSolveBreakdown } from '../api/client';
+import type { BreakdownStep, BreakdownTip, CompareBody, MoveMistake, PuzzleBreakdown, SolveLogBody, StuckMomentDto, StuckSummary, YourMove, YourSolveBreakdown } from '../api/client';
 import type { BoardHighlight } from '../components/Board';
 import { formatTime } from './format';
 import { newGame, type GameState } from './game';
 import { cellsOfUnits } from './hints';
 import { boardAt as logBoardAt, DIGIT, NOTES, placementsOf, RESUMED, SYNC_NOTES, type LogEvent, type MoveLog } from './moveLog';
 import { placesDigits, techniqueNoun, type DrillBoardDef, type DrillMove } from './practice';
-import { candidateMask, EMPTY, rulesFor, unitIsFullFor, type Rules } from './rules';
+import { EMPTY, rulesFor } from './rules';
 import { strategyInfo, strategyName, techniqueRank } from './strategies';
 
 /**
@@ -115,21 +115,24 @@ function list(items: string[]): string {
 /**
  * What's sent of a logged solve: its digits and hint times, and with `withNotes` its notes too, so
  * the breakdown judges each digit on the board the player had (they're used for that answer and
- * not kept). Notes go only when the log has them all. Null when there's nothing to send.
+ * not kept). Notes go only when the log has them all: an empty list says the player took none, and
+ * leaving them out that we can't tell. Null when there's nothing to send.
  */
 export function logBody(log: Pick<MoveLog, 'events'> & Partial<Pick<MoveLog, 'notesTruncated'>> | null, withNotes = false): SolveLogBody | null {
   if (!log) return null;
   const body = placementsOf(log.events);
   if (!body.placements.some(([, cell]) => cell !== RESUMED)) return null;
   if (!withNotes || log.notesTruncated !== false) return body;
-  const notes = notesOf(log.events);
-  return notes.length > 0 ? { ...body, notes } : body;
+  return { ...body, notes: notesOf(log.events) };
 }
 
-/** What the breakdown is sent: the log (if any) and the moves the player said they weren't stuck before. Null with neither. */
-export function compareBody(log: SolveLogBody | null, notStuck: readonly number[]): CompareBody | null {
-  if (notStuck.length === 0) return log;
-  return { ...log, notStuck: [...notStuck] };
+/**
+ * What the breakdown is sent: the log (if any), and what the player's account may not have yet of
+ * the moves they weren't stuck before (`add`) and those they took back (`back`). Null with none of them.
+ */
+export function compareBody(log: SolveLogBody | null, word: { add: readonly number[]; back: readonly number[] } | null): CompareBody | null {
+  if (!word || word.add.length + word.back.length === 0) return log;
+  return { ...log, ...(word.add.length > 0 && { notStuck: [...word.add] }), ...(word.back.length > 0 && { takenBack: [...word.back] }) };
 }
 
 /** Every change to the notes, `[t, cell, mask]`, on the clock the digits are sent on (never backwards). */
@@ -220,30 +223,23 @@ export function movesAsEvents(moves: readonly YourMove[]): LogEvent[] {
  * digits, and their notes when the log is this browser's (`events`, which has them).
  */
 export function replayBoard(breakdown: PuzzleBreakdown, moves: readonly YourMove[], events: readonly LogEvent[], position: number): GameState {
-  // With the solution, wrong digits show red, as they did in the game.
-  return { ...emptyBoard(breakdown, solutionOf(breakdown)), ...playerBoardBefore(breakdown.givens, moves, events, position) };
-}
-
-/** The player's digits and notes just before their move `position` (or, at moves.length, once solved). */
-function playerBoardBefore(givens: readonly number[], moves: readonly YourMove[], events: readonly LogEvent[], position: number): { values: number[]; notes: number[] } {
   const t = position < moves.length ? moves[position].t : Infinity;
   // Everything before the move's own time, plus moves at that same time that come before it.
   const before = events.filter((e) => e[0] < t);
   const sameTime = moves.slice(0, position).filter((m) => m.t === t);
-  return logBoardAt([...before, ...movesAsEvents(sameTime)], givens, t);
+  // With the solution, wrong digits show red, as they did in the game.
+  return { ...emptyBoard(breakdown, solutionOf(breakdown)), ...logBoardAt([...before, ...movesAsEvents(sameTime)], breakdown.givens, t) };
 }
 
-/**
- * What Pi says about the move about to be made in the replay, with what the player's notes back up
- * of it (`check`, see {@link checkNotes}).
- */
-export function moveCaption(size: number, move: YourMove, check: Pick<NotesCheck, 'unshown' | 'tried'> | null = null, mistake: MistakeDiagnosis | null = null, notesMs = 0): string {
+/** What Pi says about the move about to be made in the replay, with what the player's notes back up of it (its `check`). */
+export function moveCaption(size: number, move: YourMove, mistake: MistakeDiagnosis | null = null, notesMs = 0): string {
   const where = cellName(size, move.cell);
   const after = `after ${formatTime(move.thinkMs)}${notesMs > 0 ? ` (${formatTime(notesMs)} of it filling in notes)` : ''}`;
   if (move.digit === 0) return `You erased ${where}.`;
   const needed = neededPhrase(move.strategy, move.direct);
   if (!move.correct) {
-    const why = mistake ? ` ${mistakeText(size, move.digit, mistake)}` : '';
+    const about = mistake ? mistakeText(size, move.digit, mistake) : '';
+    const why = about ? ` ${about}` : '';
     return `You wrote a ${move.digit} in ${where} ${after}: not this cell's digit.${why}${needed ? ` What the board needed then was ${needed}.` : ''}`;
   }
   const hints = hintStepsOf(move);
@@ -251,171 +247,55 @@ export function moveCaption(size: number, move: YourMove, check: Pick<NotesCheck
     return `You wrote a ${move.digit} in ${where} ${after}, with ${hints === 1 ? 'a hint step' : `${hints} hint steps`}.${needed ? ` It needed ${needed}.` : ''}`;
   }
   const guessed =
-    check?.tried != null
-      ? ` You tried a ${check.tried} here first, so it may have been a guess.`
-      : check?.unshown
+    move.check?.tried != null
+      ? ` You tried a ${move.check.tried} here first, so it may have been a guess.`
+      : move.check?.unshown
         ? " Your notes didn't show it yet: a good guess, or worked out in your head."
         : '';
   return `You wrote a ${move.digit} in ${where} ${after}.${needed ? ` It needed ${needed}.` : ''}${guessed}`;
 }
 
 /**
- * What the player's notes back up of one of their moves (see {@link checkNotes}).
+ * Why a wrong digit went in (the server's answer), and how long it stayed.
  *
- * @property credited the eliminations credited to the player at this move: their notes showed them by now
- * @property unshown  for a digit that needed an elimination first, that technique when their notes
- *                    still held what it rules out: they guessed, or worked it out in their head. Null
- *                    otherwise, and when they had no notes to tell by
- * @property tried    for such a digit, or one their notes can't tell about, the wrong digit the player wrote in the same cell just
- *                    before (one the digits on the board still allowed, so not a slip): a guess,
- *                    then. Null otherwise
- */
-export interface NotesCheck {
-  credited: string[];
-  unshown: string | null;
-  tried: number | null;
-}
-
-/**
- * Which of the eliminations the solver credits to the player's digits (each digit's `found`) their
- * notes back up. A digit and a lucky guess look the same, so an elimination is the player's only
- * once their notes leave out what it removed; until then it's carried on and checked again at each
- * later digit. A digit that went in while the notes still held what its hardest elimination rules
- * out is `unshown`; without notes in those cells there's no telling, so nothing is said.
- *
- * @param events this browser's log of the solve, with its notes; null when there are none to go by
- *               (a log from the account, or one whose notes stopped being logged), so no elimination is shown
- */
-export function checkNotes(breakdown: Pick<PuzzleBreakdown, 'size' | 'givens'>, moves: readonly YourMove[], events: readonly LogEvent[] | null): NotesCheck[] {
-  const rules = rulesFor(breakdown.size);
-  let pending: { strategy: string; removed: readonly { cell: number; digit: number }[] }[] = [];
-  return moves.map((m, i) => {
-    if (!m.correct || m.digit === EMPTY) return { credited: [], unshown: null, tried: null };
-    // A hint's eliminations are the hint's, not the player's to be checked.
-    const own = hintStepsOf(m) > 0 ? [] : m.found.map((strategy, k) => ({ strategy, removed: m.removed[k] ?? [] }));
-    if (pending.length === 0 && own.length === 0) return { credited: [], unshown: null, tried: null };
-    const board = events ? playerBoardBefore(breakdown.givens, moves, events, i) : null;
-    const credited: string[] = [];
-    // Of this digit's own eliminations: those not credited, and those the notes contradict.
-    const uncreditedOwn = new Set<string>();
-    const unshownOwn = new Set<string>();
-    const still: typeof pending = [];
-    for (const [step, isOwn] of [...pending.map((s) => [s, false] as const), ...own.map((s) => [s, true] as const)]) {
-      const shown = board ? notesShow(rules, board, step.removed) : null;
-      if (shown) credited.push(step.strategy);
-      else {
-        still.push(step);
-        if (isOwn) uncreditedOwn.add(step.strategy);
-        if (isOwn && shown === false) unshownOwn.add(step.strategy);
-      }
-    }
-    pending = still;
-    const unshown = m.strategy !== null && unshownOwn.has(m.strategy) ? m.strategy : null;
-    const uncredited = m.strategy !== null && uncreditedOwn.has(m.strategy);
-    return { credited, unshown, tried: uncredited ? triedFirst(rules, breakdown.givens, moves, i) : null };
-  });
-}
-
-/**
- * The wrong digit the player wrote in move `i`'s cell last before it, if the digits on the board
- * then still allowed it (a digit they ruled out is a slip, not a guess). Null otherwise.
- */
-function triedFirst(rules: Rules, givens: readonly number[], moves: readonly YourMove[], i: number): number | null {
-  const cell = moves[i].cell;
-  let j = i - 1;
-  while (j >= 0 && (moves[j].cell !== cell || moves[j].digit === EMPTY)) j--;
-  if (j < 0 || moves[j].correct) return null;
-  const values = [...givens];
-  for (const m of moves.slice(0, j)) values[m.cell] = m.digit;
-  return clashOf(rules, values, cell, moves[j].digit) === null ? moves[j].digit : null;
-}
-
-/** A unit: what a row, column or box is called, and its index from 0. */
-export interface UnitName {
-  type: 'row' | 'column' | 'box';
-  index: number;
-}
-
-/** The first of the cell's row, column and box that already holds every copy of `digit` it allows (the cell itself left out); null if none does. */
-function clashOf(rules: Rules, values: readonly number[], cell: number, digit: number): UnitName | null {
-  const others = [...values];
-  others[cell] = EMPTY;
-  for (const unit of rules.unitsOf[cell]) {
-    if (!unitIsFullFor(rules, others, unit, digit)) continue;
-    const i = rules.units.indexOf(unit);
-    return { type: i < rules.size ? 'row' : i < 2 * rules.size ? 'column' : 'box', index: i % rules.size };
-  }
-  return null;
-}
-
-/**
- * Why a wrong digit went in, and how long it stayed.
- *
- * @property clash        where the board already held all the digit's copies: a slip. Null for a guess
- * @property againstNotes for a guess, the player's own notes in the cell had ruled the digit out
  * @property stayedMs     until it was erased or written over; null if the log doesn't have that
  * @property digitsWhile  digits written meanwhile
  */
-export interface MistakeDiagnosis {
-  clash: UnitName | null;
-  againstNotes: boolean;
+export interface MistakeDiagnosis extends MoveMistake {
   stayedMs: number | null;
   digitsWhile: number;
 }
 
-/**
- * What went wrong with the player's wrong digit, move `i`, on the board as they had it (their
- * digits, wrong ones too, and their notes when `withNotes`).
- */
-export function diagnoseMistake(breakdown: Pick<PuzzleBreakdown, 'size' | 'givens'>, moves: readonly YourMove[], events: readonly LogEvent[], i: number, withNotes: boolean): MistakeDiagnosis {
-  const rules = rulesFor(breakdown.size);
-  const { cell, digit, t } = moves[i];
-  const board = playerBoardBefore(breakdown.givens, moves, events, i);
-  const clash = clashOf(rules, board.values, cell, digit);
-  const notes = board.notes[cell];
-  const againstNotes = clash === null && withNotes && board.values[cell] === EMPTY && notes !== 0 && (notes & (1 << digit)) === 0;
+/** What went wrong with the player's wrong digit, move `i`. An API that doesn't say why leaves that unknown. */
+export function diagnoseMistake(moves: readonly YourMove[], i: number): MistakeDiagnosis {
+  const { cell, t, mistake } = moves[i];
   let j = i + 1;
   while (j < moves.length && moves[j].cell !== cell) j++;
   const digitsWhile = moves.slice(i + 1, j).filter((m) => m.digit !== EMPTY).length;
-  return { clash, againstNotes, stayedMs: j < moves.length ? moves[j].t - t : null, digitsWhile };
+  return { ...(mistake ?? { why: 'unknown', clash: null, againstNotes: false }), stayedMs: j < moves.length ? moves[j].t - t : null, digitsWhile };
 }
 
-/** "Row 3 already had both its 5s: a slip. You fixed it 0:04 later, before writing another digit." */
+/** "Row 3 already had both its 5s: a slip. You fixed it 0:04 later, before writing another digit." Says nothing of why when that's unknown; can be empty. */
 export function mistakeText(size: number, digit: number, d: MistakeDiagnosis): string {
   const rules = rulesFor(size);
   const why = d.clash
     ? `${d.clash.type === 'row' ? 'Row' : d.clash.type === 'column' ? 'Column' : 'Box'} ${d.clash.index + 1} already had ${rules.frequency[digit] > 1 ? `both its ${digit}s` : `its ${digit}`}: a slip.`
-    : d.againstNotes
-      ? `Your own notes had ruled a ${digit} out here: a guess, or a misread.`
-      : `The digits on the board still allowed a ${digit} here: a guess, or a misread.`;
+    : d.why === 'unknown'
+      ? ''
+      : d.againstNotes
+        ? `Your own notes had ruled a ${digit} out here: a guess, or a misread.`
+        : `The digits on the board still allowed a ${digit} here: a guess, or a misread.`;
   if (d.stayedMs === null) return why;
   const stayed =
     d.digitsWhile === 0
       ? `You fixed it ${formatTime(d.stayedMs)} later, before writing another digit.`
       : `It stayed ${formatTime(d.stayedMs)}, through ${d.digitsWhile === 1 ? '1 more digit' : `${d.digitsWhile} more digits`}.`;
-  return `${why} ${stayed}`;
+  return why ? `${why} ${stayed}` : stayed;
 }
 
 /** Whether the log has the player taking any notes (auto notes count). */
 export function tookNotes(events: readonly LogEvent[]): boolean {
   return events.some(([, , kind, value]) => (kind === NOTES || kind === SYNC_NOTES) && value !== 0);
-}
-
-/**
- * Whether the player's notes show an elimination: in each cell it clears that they had notes in,
- * the digit is left out though their digits alone still allow it. Null when there's nothing to go
- * by: none of those cells had notes, or the digits rule it out in them anyway.
- */
-function notesShow(rules: Rules, board: { values: readonly number[]; notes: readonly number[] }, removed: readonly { cell: number; digit: number }[]): boolean | null {
-  let seen = 0;
-  for (const { cell, digit } of removed) {
-    if (board.values[cell] !== EMPTY || board.notes[cell] === 0) continue;
-    // Ruled out by a digit since: the notes would leave it out anyway.
-    if ((candidateMask(rules, board.values, cell) & (1 << digit)) === 0) continue;
-    if ((board.notes[cell] & (1 << digit)) !== 0) return false;
-    seen++;
-  }
-  return seen > 0 ? true : null;
 }
 
 /** How the player got past a technique: on their own, with a hint, by guessing, or their digits didn't need it. */
@@ -439,16 +319,15 @@ export interface HardStep {
  * What the puzzle needed past the singles, and how the player got past each: the solver's
  * techniques (cheapest first), then any only the player's route needed. A digit needed a technique
  * when it was its hardest or one of the eliminations credited to it. That's what the board
- * required, not what the player saw: they may have got there another way.
- *
- * @param checks from {@link checkNotes}: a digit with `tried` went in after a guess in its cell
+ * required, not what the player saw: they may have got there another way. A digit whose `check` has
+ * `tried` went in after a guess in its cell.
  */
-export function hardSteps(techniques: PuzzleBreakdown['techniques'], moves: readonly YourMove[], checks: readonly Pick<NotesCheck, 'tried'>[]): HardStep[] {
+export function hardSteps(techniques: PuzzleBreakdown['techniques'], moves: readonly YourMove[]): HardStep[] {
   const digits = moves.flatMap((m, i) => (m.correct && m.digit !== EMPTY && !isRewrite(m) ? [i] : []));
   const step = (strategy: string, solver: number): HardStep => {
     const needing = digits.filter((i) => moves[i].strategy === strategy || moves[i].found.includes(strategy));
     const hinted = needing.find((i) => hintStepsOf(moves[i]) > 0);
-    const guessed = needing.find((i) => checks[i]?.tried != null);
+    const guessed = needing.find((i) => moves[i].check?.tried != null);
     if (needing.length === 0) return { strategy, solver, outcome: 'notNeeded', position: null };
     if (hinted !== undefined) return { strategy, solver, outcome: 'hint', position: hinted };
     if (guessed !== undefined) return { strategy, solver, outcome: 'guess', position: guessed };
@@ -465,58 +344,52 @@ export function hardSteps(techniques: PuzzleBreakdown['techniques'], moves: read
   return [...rows, ...[...theirs].sort((a, b) => techniqueRank(a) - techniqueRank(b)).map((strategy) => step(strategy, 0))];
 }
 
-/** A tip as shown: the first of its moves the player's notes don't already show. */
-export interface ShownTip extends BreakdownTip {
-  /** How many of the tip's moves their notes already showed (0: the tip's own move is shown). */
-  skipped: number;
+/**
+ * The server's tips, longest stuck moment first, whichever way each ended. Those from a hint or a
+ * wrong digit come apart (`otherTips`), so that a page from before them doesn't take them for
+ * digits the player found.
+ */
+export function tipsOf(yours: Pick<YourSolveBreakdown, 'tips' | 'otherTips' | 'stuck'>): BreakdownTip[] {
+  const order = (yours.stuck?.moments ?? []).map((s) => s.move);
+  return [...(yours.tips ?? []), ...(yours.otherTips ?? [])].sort((a, b) => order.indexOf(a.move) - order.indexOf(b.move));
 }
 
 /**
- * The tips as the player's notes have them. The server tips the easiest move on the board, but it
- * doesn't see the notes: when they already show that move's eliminations (the player had found
- * it), the tip is the first of the solver's next moves (`then`) they don't show. Two thinks that
- * come to the same move are one tip.
- *
- * @param events this browser's log of the solve, with its notes; null when there are none to go by
+ * What a tip says: where the player spent long, what was open then, and what to look out for. The
+ * think can have ended in a digit of their own, one that came with a hint, or a wrong one.
  */
-export function tipsForNotes(breakdown: Pick<PuzzleBreakdown, 'size' | 'givens'>, tips: readonly BreakdownTip[], moves: readonly YourMove[], events: readonly LogEvent[] | null): ShownTip[] {
-  const rules = rulesFor(breakdown.size);
-  const shown: ShownTip[] = [];
-  for (const tip of tips) {
-    const options = [tip, ...(tip.then ?? [])];
-    let k = 0;
-    if (events) {
-      const board = playerBoardBefore(breakdown.givens, moves, events, tip.move);
-      while (k < options.length - 1 && options[k].step.cell === null && notesShow(rules, board, options[k].step.eliminations)) k++;
-    }
-    const pick: ShownTip = { ...options[k], move: tip.move, then: [], skipped: k };
-    if (shown.some((other) => sameStep(other.step, pick.step))) continue;
-    shown.push(pick);
-  }
-  return shown;
-}
-
-function sameStep(a: BreakdownStep, b: BreakdownStep): boolean {
-  return a.strategy === b.strategy && a.cell === b.cell && a.digit === b.digit && JSON.stringify(a.eliminations) === JSON.stringify(b.eliminations);
-}
-
-/** What a tip says: where the player spent long, what was open then, and what to look out for. */
-export function tipText(size: number, tip: BreakdownTip & { skipped?: number }, move: YourMove): { lead: string; move: string; lookFor: string | null } {
-  const lead = `You spent ${formatTime(move.thinkMs)} before your ${move.digit} in ${cellName(size, move.cell)}.`;
+export function tipText(size: number, tip: BreakdownTip, move: YourMove): { lead: string; move: string; lookFor: string | null } {
+  const spent = `You spent ${formatTime(move.thinkMs)} before`;
+  const where = `${move.digit} in ${cellName(size, move.cell)}`;
+  const hints = hintStepsOf(move);
+  const lead = !move.correct
+    ? `${spent} a ${where}: ${NOT_ITS_DIGIT}.`
+    : hints > 0
+      ? `${spent} your ${where}, and ${hints === 1 ? 'a hint step' : `${hints} hint steps`} got you going.`
+      : `${spent} your ${where}.`;
   // Never "an easier move was open": that judges the order the player looks in, not what they can do.
-  const opening = tip.skipped ? `With what your notes already showed, ${tip.sameCell ? 'it was the next move' : 'a way on was'}` : tip.sameCell ? 'It was the easiest move on the board' : 'A way on then';
+  // Nor "the easiest move on the board" of a digit it took a hint to find.
+  const there = !move.correct && tip.step.cell === move.cell ? ' in that same cell' : '';
+  const opening = tip.skipped
+    ? `With what your notes already showed, ${tip.sameCell ? 'it was the next move' : `a way on was${there}`}`
+    : !tip.sameCell
+      ? `A way on then${there && ` was${there}`}`
+      : hints > 0
+        ? 'A way on then was this very digit'
+        : 'It was the easiest move on the board';
   const info = strategyInfo(tip.step.strategy);
   return { lead, move: `${opening}: ${tip.step.text}`, lookFor: info ? info.lookFor : null };
 }
 
-/** A think counts as being stuck at this many times the player's usual think... */
-const STUCK_FACTOR = 2;
-/** ...and at least this long. The server picks the thinks it tips by the same two. */
-const STUCK_MIN_MS = 30_000;
+/** What a wrong digit the board allowed was: all we can see of it. */
+const NOT_ITS_DIGIT = 'not its digit, though the board still allowed it (a guess, or a misread)';
 
-/** How long a think has to be to count as being stuck: twice the usual (median) think before a digit of the player's own, and 30 s at least. */
-export function stuckThreshold(moves: readonly YourMove[]): number {
-  return Math.max(STUCK_MIN_MS, STUCK_FACTOR * median(moves.filter(isOwnDigit).map((m) => m.thinkMs)));
+/** What a stuck moment's board to try is, and what to find there, without giving the way on away. */
+export function tryText(tip: Pick<BreakdownTip, 'step'>, move: YourMove): string {
+  const board = hintStepsOf(move) > 0 ? 'Your board from before the hint' : move.correct ? `Your board just before that ${move.digit}` : `Your board just before that ${move.digit} went in`;
+  const notes = tip.step.notes ? ', with the candidates as they could have been' : '';
+  const find = placesDigits(tip.step.strategy) ? 'a digit a single places' : aTechnique(tip.step.strategy);
+  return `${board}${notes}. ${hintStepsOf(move) > 0 ? "Now it's your turn: find" : 'Find'} ${find}.`;
 }
 
 /** How the player got going again: found the way on, took a hint, or guessed. */
@@ -527,51 +400,29 @@ export type Unstuck = 'found' | 'hint' | 'guess';
  *
  * @property position    the move it came before: their digit, or for a guess the wrong digit
  * @property stuckMs     the think before that move
- * @property tip         the server's tip from there, as the player's notes have it, when there is one
- * @property elimination the singles had run out: the board needed an elimination; null when not known
+ * @property tip         the server's tip from there, when there is one:
+ *                       at the longest moments, but for one whose move a longer one already has
+ * @property elimination the singles had run out: the board needed an elimination
  * @property digits      digits found together in a quick run, the first at `position`
  */
 export interface StuckMoment {
   position: number;
   stuckMs: number;
   unstuck: Unstuck;
-  tip: ShownTip | null;
-  elimination: boolean | null;
+  tip: BreakdownTip | null;
+  elimination: boolean;
   digits: number;
 }
 
 /**
- * Every place the player got stuck, longest first: a long think before a digit of their own (any
- * think the server tipped counts), every digit after a hint (whatever its think: needing one is
- * being stuck), and a long think that ended in a wrong guess (a digit the board still allowed).
- *
- * @param judged the server's (`yours.stuck.moments`), which this goes by when there are any, so the
- *               result screen's count and this page agree; an older API doesn't send them, and then
- *               they're worked out here the same way
+ * Every place the player got stuck, longest first, as the server judged them
+ * (`yours.stuck.moments`; none when it doesn't send them), each with its tip.
  */
-export function stuckMoments(
-  moves: readonly YourMove[],
-  tips: readonly ShownTip[],
-  mistakes: ReadonlyMap<number, Pick<MistakeDiagnosis, 'clash'>>,
-  judged: readonly StuckMomentDto[] | null = null,
-): StuckMoment[] {
+export function stuckMoments(moves: readonly YourMove[], tips: readonly BreakdownTip[], judged: readonly StuckMomentDto[] | null): StuckMoment[] {
   const tipAt = (i: number) => tips.find((t) => t.move === i) ?? null;
-  if (judged) {
-    return judged
-      .filter((s) => s.move >= 0 && s.move < moves.length)
-      .map((s) => ({ position: s.move, stuckMs: s.thinkMs, unstuck: s.unstuck, tip: s.unstuck === 'found' ? tipAt(s.move) : null, elimination: s.elimination, digits: s.digits ?? 1 }));
-  }
-  const threshold = stuckThreshold(moves);
-  const stuck: StuckMoment[] = [];
-  moves.forEach((m, i) => {
-    const tip = tipAt(i);
-    let unstuck: Unstuck | null = null;
-    if (m.correct && m.digit !== EMPTY && hintStepsOf(m) > 0) unstuck = 'hint';
-    else if (tip || (isOwnDigit(m) && m.thinkMs >= threshold)) unstuck = 'found';
-    else if (!m.correct && m.digit !== EMPTY && mistakes.get(i)?.clash === null && m.thinkMs >= threshold) unstuck = 'guess';
-    if (unstuck) stuck.push({ position: i, stuckMs: m.thinkMs, unstuck, tip: unstuck === 'found' ? tip : null, elimination: null, digits: 1 });
-  });
-  return stuck.sort((a, b) => b.stuckMs - a.stuckMs || a.position - b.position);
+  return (judged ?? [])
+    .filter((s) => s.move >= 0 && s.move < moves.length)
+    .map((s) => ({ position: s.move, stuckMs: s.thinkMs, unstuck: s.unstuck, tip: tipAt(s.move), elimination: s.elimination, digits: s.digits ?? 1 }));
 }
 
 /** "Stuck 2:00 before your 4 in row 1, column 3, then you found it." */
@@ -587,7 +438,7 @@ export function stuckLead(size: number, stuck: Pick<StuckMoment, 'stuckMs' | 'un
       return `Stuck ${time} before your ${move.digit} in ${where}: ${steps === 1 ? 'a hint step' : `${steps} hint steps`} got you going.`;
     }
     case 'guess':
-      return `Stuck ${time} before a ${move.digit} in ${where}: not its digit, though the board still allowed it (a guess, or a misread).`;
+      return `Stuck ${time} before a ${move.digit} in ${where}: ${NOT_ITS_DIGIT}.`;
   }
 }
 
@@ -599,15 +450,16 @@ export function wayOnText(size: number, move: YourMove): string | null {
   const before = move.before;
   if (!before?.easiest) return null;
   const technique = aTechnique(before.easiest);
-  if (before.cell === move.cell && before.digit === move.digit) return `The way on was this very digit: ${technique}.`;
-  const there = before.cell != null && before.digit != null ? `: a ${before.digit} in ${cellName(size, before.cell)}` : '';
+  if (before.cell === move.cell && before.digit === move.digit) return `A way on then was this very digit: ${technique}.`;
+  // The same cell with another digit: the move was a wrong digit.
+  const there = before.cell != null && before.digit != null ? `: a ${before.digit} in ${before.cell === move.cell ? 'that same cell' : cellName(size, before.cell)}` : '';
   return `A way on then was ${technique}${there}.`;
 }
 
-/** The cell a way on fills, when it's another cell or digit than the move's: to point at. Null otherwise. */
+/** The cell a way on fills, when it's another than the move's: to point at. Null otherwise. */
 export function wayOnCell(move: YourMove): number | null {
   const before = move.before;
-  if (!before || before.cell == null || (before.cell === move.cell && before.digit === move.digit)) return null;
+  if (!before || before.cell == null || before.cell === move.cell) return null;
   return before.cell;
 }
 
@@ -664,13 +516,6 @@ export function moveKindOf(move: YourMove, position: number, stuckAt: ReadonlySe
   if (isRewrite(move)) return 'again';
   if (hintStepsOf(move) > 0) return 'hint';
   return stuckAt.has(position) ? 'stuck' : 'smooth';
-}
-
-/** The median of some times, or 0 with none. */
-function median(values: readonly number[]): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)];
 }
 
 /**

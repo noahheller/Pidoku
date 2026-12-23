@@ -79,6 +79,7 @@ export const INDEXED_PATHS: readonly string[] = [...Object.keys(PUBLIC), ...LESS
 /** Titles for the pages that aren't indexed, shown in the browser's tab. */
 const PRIVATE_TITLES: [RegExp, string][] = [
   [/^\/me\/stats$/, 'Your stats'],
+  [/^\/me\/patterns$/, 'Your patterns'],
   [/^\/me\/look$/, 'Look & feel'],
   [/^\/me\/support$/, 'Support Pidoku'],
   [/^\/me\/account$/, 'Account & privacy'],

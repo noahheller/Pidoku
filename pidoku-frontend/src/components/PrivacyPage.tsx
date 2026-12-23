@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { BackLink } from './SubPage';
 
 const CONTACT = 'pidoku@googlegroups.com';
-const UPDATED = '14 December 2026';
+const UPDATED = '23 December 2026';
 
 /** `/privacy`: what Pidoku keeps about players, who sees it, and how to delete it. */
 export function PrivacyPage() {
@@ -53,7 +53,9 @@ export function PrivacyPage() {
         </Item>
         <Item name="How supporters solved a puzzle">
           If you're a supporter when you finish a puzzle, the digits you wrote and erased, and when, are kept with your account, so you can compare your solve with the solver's
-          on any device. Only your latest solve of each puzzle is kept, for up to a year, or 90 days once you're no longer a supporter. Your notes aren't kept.
+          on any device, and see your patterns across your solves. Two more things are kept with it, so that a pause isn't taken for being stuck: when you filled in notes across the board (the times you started and finished, not what you
+          noted), and the moments you mark &quot;I wasn&apos;t stuck&quot;. Your notes themselves aren't kept. Only your latest solve of each puzzle is kept, for up to a year, or 90 days once you're no
+          longer a supporter.
         </Item>
         <Item name="Request logs">
           Like most websites, the hosting (Firebase Hosting and Google Cloud Run) briefly logs requests, including IP addresses and browser type, to keep the site working and secure.
@@ -68,8 +70,8 @@ export function PrivacyPage() {
         <p>
           This browser also records how you solve each of Pidoku's puzzles (every digit, note and hint, and when) for the puzzle's breakdown, which sets your solve against the
           solver's. It keeps your latest solve of up to 100 puzzles, for up to a year, and forgets them all when you sign out. When the breakdown is worked out, the digits and
-          notes are sent to the server and not kept there. The digits are the exception if you're a supporter (see above); the notes are never kept. Moments you mark
-          &quot;I wasn&apos;t stuck&quot; are kept in this browser and sent the same way, never kept on the server.
+          notes are sent to the server and not kept there. The exception is if you're a supporter: then the digits are kept, with when you filled in notes across the board
+          and the moments you mark &quot;I wasn&apos;t stuck&quot; (see above). The notes themselves are never kept. This browser remembers the moments you mark, too.
         </p>
       </Section>
 

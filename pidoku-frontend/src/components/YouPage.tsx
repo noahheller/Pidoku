@@ -1,4 +1,4 @@
-import { BarChart3, ChevronRight, CircleCheck, Coffee, IdCard, Palette, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react';
+import { BarChart3, ChevronRight, CircleCheck, Coffee, Compass, IdCard, Palette, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { errorMessage, updateDisplayName, type Player } from '../api/client';
@@ -10,7 +10,7 @@ import { VISIBILITY } from './visibility';
 
 /**
  * `/me`: the player's name, a nudge to sign in with Google while they're a guest, and a menu of
- * the pages about them: stats, profile, looks, support, and account and privacy.
+ * the pages about them: stats, patterns (supporters), profile, looks, support, and account and privacy.
  */
 export function YouPage() {
   const { state, reload, setPlayer, afterSignIn } = usePlayer();
@@ -55,6 +55,9 @@ export function YouPage() {
           <nav aria-label="You">
             <ul className="list rounded-box border border-base-300 bg-base-100 p-1 shadow-sm">
               <MenuRow to="/me/stats" icon={BarChart3} title="Your stats" detail="Times and clean rate at each difficulty. Only you see them." />
+              {state.player.supporterSince !== null && (
+                <MenuRow to="/me/patterns" icon={Compass} title="Your patterns" detail="What you get past on your own, and what keeps holding you up. Only you see them." />
+              )}
               <MenuRow to={`/players/${state.player.id}`} icon={IdCard} title="Your profile" detail={`What others see · ${VISIBILITY[state.player.profileVisibility].label}`} />
               <MenuRow to="/me/look" icon={Palette} title="Look & feel" detail="Board theme, ink, digits and solve celebration" />
               {(state.player.supporterSince !== null || KOFI_URL !== null) && (

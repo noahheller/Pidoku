@@ -5,28 +5,38 @@ import dev.noahheller.pidokuengine.PidokuBuilder;
 import dev.noahheller.pidokuengine.PidokuPuzzle;
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.explain.SolveComparison.Analysed;
+import dev.noahheller.pidokuengine.explain.SolveComparison.Mistake;
 import dev.noahheller.pidokuengine.explain.SolveComparison.NoteEdit;
+import dev.noahheller.pidokuengine.explain.SolveComparison.NotesCheck;
 import dev.noahheller.pidokuengine.explain.SolveComparison.NotesPass;
+import dev.noahheller.pidokuengine.explain.SolveComparison.NotesSpan;
 import dev.noahheller.pidokuengine.explain.SolveComparison.Placement;
 import dev.noahheller.pidokuengine.explain.SolveComparison.Stuck;
 import dev.noahheller.pidokuengine.explain.SolveComparison.Unstuck;
 import dev.noahheller.pidokuengine.explain.SolveComparison.Tip;
+import dev.noahheller.pidokuengine.explain.SolveComparison.Why;
 import dev.noahheller.pidokuengine.explain.SolveWalkthrough.WalkStep;
 import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.strategy.Move.Candidate;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
+import dev.noahheller.pidokuengine.strategy.Unit;
+import dev.noahheller.pidokuengine.utils.ArrayUtils;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntBinaryOperator;
 import java.util.stream.Collectors;
 
 import static dev.noahheller.pidokuengine.PidokuTestSupport.rules;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -380,7 +390,7 @@ class SolveComparisonTest {
     }
 
     @Test
-    void hintStepsGoToTheNextRightDigitAndAreNeverTipped() {
+    void hintStepsGoToTheNextRightDigit() {
         List<WalkStep> steps = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps().stream().filter(WalkStep::isPlacement).toList();
         List<Placement> route = solversRoute(hard, steps);
         // A minute's think before the third digit, with three hint steps in it; a wrong digit before
@@ -408,13 +418,164 @@ class SolveComparisonTest {
         assertFalse(comparison.moves().get(4).correct());
         assertEquals(0, comparison.moves().get(4).hintSteps(), "a wrong digit doesn't use up the hint");
         assertEquals(1, comparison.moves().get(5).hintSteps());
-        // The minute went into a hinted digit: not the player's own think, so no tip.
-        assertTrue(comparison.tips().isEmpty());
-        // Without the hints, the same minute is tipped.
-        assertEquals(2, SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, BUDGET).tips().getFirst().move());
         // Both hinted digits are places the player got stuck, the minute first; the quick wrong digit isn't.
         assertEquals(List.of(2, 5), comparison.stuck().stream().map(Stuck::move).toList());
         assertTrue(comparison.stuck().stream().allMatch(st -> st.unstuck() == Unstuck.HINT));
+        // Each has its board to try: from just before the digit, without it (or the wrong one).
+        assertEquals(List.of(2, 5), comparison.tips().stream().map(Tip::move).toList());
+        for (Tip tip : comparison.tips()) {
+            Placement p = comparison.moves().get(tip.move()).placement();
+            assertEquals(0, tip.board()[p.cell()]);
+            assertTrue(tip.sameCell(), "on the solver's route, the easiest move is the digit written");
+            assertTrue(finds(tip, p.cell(), p.digit()));
+        }
+        assertEquals(List.of(2, 4), comparison.tips().stream().map(tip -> filled(tip.board()) - filled(hard.getPuzzle())).toList());
+    }
+
+    private static boolean finds(Tip tip, int cell, int digit) {
+        return tip.answers().stream().anyMatch(m -> m.isPlacement() && m.getValue() == digit
+                && m.getPosition().getRow() * 9 + m.getPosition().getCol() == cell);
+    }
+
+    private static int filled(int[] board) {
+        return (int) Arrays.stream(board).filter(v -> v != 0).count();
+    }
+
+    private static int filled(int[][] board) {
+        return Arrays.stream(board).mapToInt(SolveComparisonTest::filled).sum();
+    }
+
+    @Test
+    void aHintedDigitsBoardIsFromBeforeWhatTheHintShowedWentIntoTheNotes() {
+        List<WalkStep> steps = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps();
+        int firstElimination = 0;
+        while (steps.get(firstElimination).isPlacement()) firstElimination++;
+        int digitAfter = firstElimination;
+        while (!steps.get(digitAfter).isPlacement()) digitAfter++;
+        List<Placement> log = new ArrayList<>();
+        long t = 0;
+        for (int i = 0; i <= digitAfter; i++) {
+            if (!steps.get(i).isPlacement()) continue;
+            Explanation e = steps.get(i).explanation();
+            t += i == digitAfter ? 60_000 : 5_000;
+            log.add(new Placement(t, e.cell().getRow() * 9 + e.cell().getCol(), e.digit()));
+        }
+        // Forty seconds in, a hint shows the elimination; the player takes it out of their notes, tries a
+        // wrong digit first, and writes the digit it opens up.
+        Placement last = log.removeLast();
+        long hintAt = last.t() - 20_000;
+        int[] before = steps.get(firstElimination).notes(), after = steps.get(digitAfter).notes();
+        List<NoteEdit> notes = new ArrayList<>();
+        for (int cell = 0; cell < 81; cell++) if (before[cell] != 0) notes.add(new NoteEdit(1, cell, before[cell]));
+        for (int cell = 0; cell < 81; cell++) if (after[cell] != before[cell]) notes.add(new NoteEdit(hintAt + 1_000, cell, after[cell]));
+        log.add(new Placement(last.t() - 5_000, last.cell(), last.digit() == 9 ? 6 : 9));
+        log.add(last);
+        SolveComparison hinted = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, List.of(hintAt), notes, BUDGET);
+
+        Tip tip = hinted.tips().getFirst();
+        assertEquals(log.size() - 1, tip.move());
+        assertEquals(steps.get(firstElimination).strategy(), tip.strategy(), "what the hint showed is still there to find");
+        assertArrayEquals(before, tip.notes());
+        // Had they got there alone, the same notes would be their own: the way on is the digit.
+        SolveComparison alone = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(),
+                log.stream().filter(p -> p.t() != last.t() - 5_000).toList(), List.of(), notes, BUDGET);
+        assertTrue(alone.tips().getFirst().strategy().placesDigits());
+        // A log from the account has no notes, and its board is the same but for what they left out.
+        SolveComparison kept = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, List.of(hintAt), BUDGET);
+        assertEquals(tip.strategy(), kept.tips().getFirst().strategy());
+        assertArrayEquals(tip.board(), kept.tips().getFirst().board());
+    }
+
+    /** A digit other than the right one the digits still allow in {@code cell} once the first {@code count} of the route are in; 0 for none. */
+    private static int wrongCandidate(List<Placement> route, int count, int cell) {
+        int[][] board = ArrayUtils.copy(hard.getPuzzle());
+        for (Placement p : route.subList(0, count)) board[p.cell() / 9][p.cell() % 9] = p.digit();
+        int left = SolverSearchState.from(RULES, board).candidateMask(cell / 9, cell % 9) & ~(1 << hard.getSolution()[cell / 9][cell % 9]);
+        return left == 0 ? 0 : Integer.numberOfTrailingZeros(left);
+    }
+
+    @Test
+    void aLongThinkThatEndedInAWrongDigitGetsTheBoardFromBeforeIt() {
+        List<WalkStep> steps = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps().stream().filter(WalkStep::isPlacement).toList();
+        List<Placement> route = solversRoute(hard, steps);
+        // The first digit the solver finds whose cell the digits still allow another in.
+        int at = 0;
+        while (wrongCandidate(route, at, route.get(at).cell()) == 0) at++;
+        int cell = route.get(at).cell(), wrong = wrongCandidate(route, at, route.get(at).cell());
+        for (long secondThink : new long[]{40_000, 90_000}) {
+            // A minute, then the wrong digit; then the right one, after another long think.
+            List<Placement> log = new ArrayList<>(route.subList(0, at));
+            long t = at * 10_000L + 60_000;
+            log.add(new Placement(t, cell, wrong));
+            t += secondThink;
+            log.add(new Placement(t, cell, route.get(at).digit()));
+            // The rest at their usual pace.
+            for (Placement p : route.subList(at + 1, route.size())) log.add(new Placement(t += 10_000, p.cell(), p.digit()));
+            SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, BUDGET);
+
+            boolean wrongLonger = secondThink < 60_000;
+            assertEquals(wrongLonger ? List.of(Unstuck.GUESS, Unstuck.FOUND) : List.of(Unstuck.FOUND, Unstuck.GUESS),
+                    comparison.stuck().stream().map(Stuck::unstuck).toList());
+            // The same move was open both times: one tip, on the longer.
+            assertEquals(1, comparison.tips().size());
+            Tip tip = comparison.tips().getFirst();
+            assertEquals(wrongLonger ? at : at + 1, tip.move());
+            assertEquals(0, tip.board()[cell], "without the wrong digit");
+            assertTrue(finds(tip, cell, route.get(at).digit()));
+            assertFalse(finds(tip, cell, wrong), "the wrong digit is never the answer");
+            // The way on is in the very cell, but not with the digit that went in.
+            assertEquals(!wrongLonger, tip.sameCell());
+            assertFalse(tip.easier());
+        }
+    }
+
+    @Test
+    void aWrongDigitWhereTheSinglesHadRunOutHasNothingToCompareTheWayOnWith() {
+        List<WalkStep> steps = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps();
+        int firstElimination = 0;
+        while (steps.get(firstElimination).isPlacement()) firstElimination++;
+        List<Placement> log = new ArrayList<>(solversRoute(hard, steps.subList(0, firstElimination)));
+        List<Placement> before = List.copyOf(log);
+        int cell = 0;
+        while (steps.get(firstElimination).notes()[cell] == 0 || wrongCandidate(before, before.size(), cell) == 0) cell++;
+        log.add(new Placement(log.size() * 10_000L + 60_000, cell, wrongCandidate(before, before.size(), cell)));
+        Tip tip = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, BUDGET).tips().getFirst();
+
+        assertEquals(before.size(), tip.move());
+        assertEquals(steps.get(firstElimination).strategy(), tip.strategy());
+        assertFalse(tip.then().isEmpty());
+        // The single the elimination opens up isn't "easier" than a digit that was wrong.
+        assertFalse(tip.easier());
+        for (Tip next : tip.then()) assertFalse(next.easier() || next.sameCell());
+    }
+
+    @Test
+    void theThreeLongestMomentsGetTheBoardsWhicheverWayTheyEnded() {
+        List<WalkStep> steps = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps().stream().filter(WalkStep::isPlacement).toList();
+        List<Placement> route = solversRoute(hard, steps);
+        int guessAt = 8;
+        while (wrongCandidate(route, guessAt, route.get(guessAt).cell()) == 0) guessAt++;
+        // On their own after 50 s, with a hint after 60, wrong after 70 (put right 10 s later), on their own after 80.
+        Map<Integer, Long> thinks = Map.of(2, 50_000L, 5, 60_000L, guessAt, 70_000L, guessAt + 3, 80_000L);
+        List<Placement> log = new ArrayList<>();
+        List<Long> hints = new ArrayList<>();
+        long t = 0;
+        for (int i = 0; i < route.size(); i++) {
+            Placement p = route.get(i);
+            t += thinks.getOrDefault(i, 10_000L);
+            if (i == 5) hints.add(t - 5_000);
+            if (i == guessAt) {
+                log.add(new Placement(t, p.cell(), wrongCandidate(route, i, p.cell())));
+                t += 10_000;
+            }
+            log.add(new Placement(t, p.cell(), p.digit()));
+        }
+        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, hints, BUDGET);
+
+        assertEquals(List.of(Unstuck.FOUND, Unstuck.GUESS, Unstuck.HINT, Unstuck.FOUND), comparison.stuck().stream().map(Stuck::unstuck).toList());
+        assertEquals(SolveComparison.MAX_TIPS, comparison.tips().size());
+        assertEquals(comparison.stuck().stream().limit(3).map(Stuck::move).toList(), comparison.tips().stream().map(Tip::move).toList());
+        assertEquals(List.of(guessAt + 4, guessAt, 5), comparison.tips().stream().map(Tip::move).toList());
     }
 
     @Test
@@ -511,6 +672,49 @@ class SolveComparisonTest {
         assertEquals(1, few.stuck().size());
     }
 
+    private static SolveComparison withKnown(List<Placement> log, List<NoteEdit> notes, List<NotesSpan> known) {
+        return SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, List.of(), notes, known, List.of(), BUDGET);
+    }
+
+    @Test
+    void aNotesPassKnownFromEarlierIsLeftOutWithoutTheNotes() {
+        List<WalkStep> steps = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps().stream().filter(WalkStep::isPlacement).toList();
+        // Four minutes before the sixth digit (from 0:50 to 4:50).
+        List<Placement> log = withAFind(solversRoute(hard, steps), 5, 240_000, 1);
+        assertEquals(List.of(5), withKnown(log, List.of(), List.of()).stuck().stream().map(Stuck::move).toList());
+
+        // Notes for all but 20 seconds of them: not stuck, and found before that very digit.
+        SolveComparison noting = withKnown(log, List.of(), List.of(new NotesSpan(60_000, 280_000)));
+        assertEquals(List.of(new NotesPass(5, 60_000, 280_000)), noting.notesPasses());
+        assertTrue(noting.stuck().isEmpty());
+        assertTrue(noting.tips().isEmpty());
+        assertEquals(240_000, noting.moves().get(5).thinkMs(), "the think itself is what it was");
+
+        // Notes for some of it: still stuck, but only for the rest.
+        SolveComparison some = withKnown(log, List.of(), List.of(new NotesSpan(60_000, 120_000), new NotesSpan(130_000, 170_000)));
+        assertEquals(2, some.notesPasses().size());
+        assertEquals(140_000, some.stuck().getFirst().thinkMs());
+
+        // A span that isn't within one think isn't this solve's.
+        assertTrue(withKnown(log, List.of(), List.of(new NotesSpan(45_000, 280_000), new NotesSpan(280_000, 295_000))).notesPasses().isEmpty());
+        // And the notes themselves, when they're at hand, are gone by instead.
+        SolveComparison sent = withKnown(log, List.of(new NoteEdit(55_000, log.getLast().cell(), 0b1010)), List.of(new NotesSpan(60_000, 280_000)));
+        assertTrue(sent.notesPasses().isEmpty());
+        assertEquals(1, sent.stuck().size());
+    }
+
+    @Test
+    void aKnownNotesPassIsOnlyLeftOutOfTheThinkAfterTheClockResumed() {
+        List<WalkStep> steps = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps().stream().filter(WalkStep::isPlacement).toList();
+        List<Placement> log = new ArrayList<>(withAFind(solversRoute(hard, steps), 5, 240_000, 1));
+        // Two of the four minutes were on another device: only the notes after the clock resumed are in the think.
+        log.add(5, Placement.resumed(170_000));
+        SolveComparison resumed = withKnown(log, List.of(), List.of(new NotesSpan(60_000, 160_000), new NotesSpan(180_000, 280_000)));
+        assertEquals(List.of(new NotesPass(5, 180_000, 280_000)), resumed.notesPasses());
+        assertEquals(120_000, resumed.moves().get(5).thinkMs());
+        assertTrue(resumed.stuck().isEmpty());
+    }
+
     @Test
     void theirWordWinsWhenThePlayerSaysTheyWerentStuck() {
         List<WalkStep> steps = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps().stream().filter(WalkStep::isPlacement).toList();
@@ -519,6 +723,281 @@ class SolveComparisonTest {
                 List.of(log.get(5).t()), BUDGET);
         assertTrue(comparison.stuck().isEmpty());
         assertTrue(comparison.tips().isEmpty());
+    }
+
+    private static SolveComparison compare(List<Placement> log, List<Long> hints, List<NoteEdit> notes) {
+        return SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, hints, notes, BUDGET);
+    }
+
+    private static Mistake mistakeOf(List<Placement> log, List<NoteEdit> notes, int move) {
+        return compare(log, List.of(), notes).moves().get(move).mistake();
+    }
+
+    /** A digit other than the cell's own that its row, column and box still allow at the start. */
+    private static int guessAt(int cell) {
+        int mask = SolverSearchState.from(RULES, hard.getPuzzle()).candidateMask(cell / 9, cell % 9);
+        for (int d : RULES.getUniqueDigits()) if ((mask & (1 << d)) != 0 && d != hard.getSolution()[cell / 9][cell % 9]) return d;
+        throw new AssertionError("only its own digit fits cell " + cell);
+    }
+
+    @Test
+    void aWrongDigitTheBoardRuledOutIsASlipAndOneItAllowedAGuess() {
+        int cell = firstEmpty(hard.getPuzzle());
+        int own = hard.getSolution()[cell / 9][cell % 9];
+        int guess = guessAt(cell);
+        List<Placement> guessed = List.of(new Placement(5_000, cell, guess), new Placement(9_000, cell, own));
+        // No notes at all, and none to tell by: the digits alone say guess.
+        assertEquals(new Mistake(Why.GUESS, null, false), mistakeOf(guessed, List.of(), 0));
+        assertNull(compare(guessed, List.of(), List.of()).moves().get(1).mistake(), "only a wrong digit has one");
+        // Against the player's own notes, when they had left it out; not when they hadn't.
+        assertEquals(new Mistake(Why.GUESS, null, true), mistakeOf(guessed, List.of(new NoteEdit(1_000, cell, 1 << own)), 0));
+        assertEquals(new Mistake(Why.GUESS, null, false), mistakeOf(guessed, List.of(new NoteEdit(1_000, cell, 1 << own | 1 << guess)), 0));
+
+        // The player's own digits count, wrong ones too: as many copies of it in the row as pi has make it a slip.
+        List<Placement> log = new ArrayList<>();
+        int row = cell / 9, copies = 0;
+        for (int c = 0; c < 9; c++) if (hard.getPuzzle()[row][c] == guess) copies++;
+        for (int c = 0; c < 9 && copies < RULES.getDigitFrequency(guess); c++) {
+            int other = row * 9 + c;
+            if (other == cell || hard.getPuzzle()[row][c] != 0) continue;
+            assertEquals(Why.GUESS, mistakeOf(with(log, new Placement(4_000, cell, guess)), List.of(), log.size()).why(), "not every copy is in yet");
+            log.add(new Placement(1_000L + log.size(), other, guess));
+            copies++;
+        }
+        log.add(new Placement(5_000, cell, guess));
+        assertEquals(new Mistake(Why.SLIP, Unit.row(row), false), mistakeOf(log, List.of(new NoteEdit(500, cell, 1 << own)), log.size() - 1));
+        // It's worked out from the digits, whatever the budget.
+        assertEquals(Why.SLIP, SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, Duration.ZERO).moves().getLast().mistake().why());
+    }
+
+    private static List<Placement> with(List<Placement> log, Placement next) {
+        List<Placement> all = new ArrayList<>(log);
+        all.add(next);
+        return all;
+    }
+
+    @Test
+    void digitsFromElsewhereCanLeaveNoTellingWhyADigitWasWrong() {
+        // A wrong digit another cell of its row (not its box or column) turns out to hold.
+        int[][] givens = hard.getPuzzle(), solution = hard.getSolution();
+        int cell = -1, holder = -1;
+        for (int c = 0; c < 81 && cell < 0; c++) {
+            if (givens[c / 9][c % 9] != 0) continue;
+            int mask = SolverSearchState.from(RULES, givens).candidateMask(c / 9, c % 9);
+            for (int o = c / 9 * 9; o < c / 9 * 9 + 9; o++) {
+                int d = solution[o / 9][o % 9];
+                if (o != c && givens[o / 9][o % 9] == 0 && RULES.getDigitFrequency(d) == 1 && d != solution[c / 9][c % 9] && (mask & (1 << d)) != 0) {
+                    cell = c;
+                    holder = o;
+                }
+            }
+        }
+        int digit = solution[holder / 9][holder % 9];
+        Placement wrong = new Placement(5_000, cell, digit);
+        assertEquals(Why.GUESS, mistakeOf(List.of(wrong), List.of(), 0).why());
+        // The clock resumed before it, and that cell's digit is never written here: it came from another device, maybe before this.
+        List<Placement> resumed = List.of(Placement.resumed(1_000), new Placement(61_000, cell, digit));
+        assertEquals(new Mistake(Why.UNKNOWN, null, false), mistakeOf(resumed, List.of(new NoteEdit(500, cell, 1)), 0));
+        assertTrue(compare(resumed, List.of(), List.of()).stuck().isEmpty(), "a guess only when the board surely allowed it");
+        // With every digit but that one written here later (after a restart, say), those weren't there yet; with that one too, it's a guess.
+        List<Placement> rest = new ArrayList<>(resumed);
+        for (int c = 0; c < 81; c++) if (givens[c / 9][c % 9] == 0 && c != holder) rest.add(new Placement(70_000 + c, c, solution[c / 9][c % 9]));
+        assertEquals(Why.UNKNOWN, mistakeOf(rest, List.of(), 0).why());
+        assertEquals(Why.GUESS, mistakeOf(with(rest, new Placement(80_000, holder, digit)), List.of(), 0).why());
+        // Written here since, before it: a slip for certain.
+        assertEquals(new Mistake(Why.SLIP, Unit.row(cell / 9), false),
+                mistakeOf(List.of(Placement.resumed(1_000), new Placement(2_000, holder, digit), wrong), List.of(), 1));
+    }
+
+    /** The solver's route to a digit that needed the hard puzzle's intersection removal, with that digit's index and what the removal cleared. */
+    private record Needing(List<Placement> log, int at, List<Candidate> removed) {
+
+        /** Every cell it cleared with the notes {@code mask} makes of its candidates then, noted a second before the digit. */
+        List<NoteEdit> notes(IntBinaryOperator mask) {
+            List<NoteEdit> notes = new ArrayList<>();
+            int[][] board = board();
+            for (int cell : removed.stream().map(c -> c.position().getRow() * 9 + c.position().getCol()).distinct().toList()) {
+                notes.add(new NoteEdit(log.get(at).t() - 1_000, cell, mask.applyAsInt(cell, SolverSearchState.from(RULES, board).candidateMask(cell / 9, cell % 9))));
+            }
+            return notes;
+        }
+
+        int[][] board() {
+            int[][] board = ArrayUtils.copy(hard.getPuzzle());
+            for (Placement p : log.subList(0, at)) board[p.cell() / 9][p.cell() % 9] = p.digit();
+            return board;
+        }
+
+        /** The candidates the removal cleared from a cell, as a mask. */
+        int cleared(int cell) {
+            return removed.stream().filter(c -> c.position().getRow() * 9 + c.position().getCol() == cell).mapToInt(c -> 1 << c.value()).reduce(0, (a, b) -> a | b);
+        }
+    }
+
+    private static Needing needing() {
+        List<WalkStep> placing = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps().stream().filter(WalkStep::isPlacement).toList();
+        List<Placement> log = solversRoute(hard, placing);
+        List<Analysed> moves = compare(log, List.of(), List.of()).moves();
+        for (int i = 0; i < moves.size(); i++) {
+            Analysed m = moves.get(i);
+            if (m.found().equals(List.of(StrategyEnum.INTERSECTION_REMOVAL)) && m.technique() == StrategyEnum.INTERSECTION_REMOVAL) {
+                return new Needing(log, i, m.removed().getFirst());
+            }
+        }
+        throw new AssertionError("no digit needed the intersection removal");
+    }
+
+    private static NotesCheck checkOf(Needing n, List<NoteEdit> notes) {
+        return compare(n.log(), List.of(), notes).moves().get(n.at()).check();
+    }
+
+    private static final NotesCheck NOTHING = new NotesCheck(List.of(), null, 0);
+    private static final NotesCheck CREDITED = new NotesCheck(List.of(StrategyEnum.INTERSECTION_REMOVAL), null, 0);
+
+    @Test
+    void anEliminationIsThePlayersOnceTheirNotesShowIt() {
+        Needing n = needing();
+        assertEquals(CREDITED, checkOf(n, n.notes((cell, mask) -> mask & ~n.cleared(cell))));
+
+        // Their notes still held what it rules out: they got past it without it (a guess, or in their head).
+        List<NoteEdit> holding = n.notes((cell, mask) -> mask);
+        assertEquals(new NotesCheck(List.of(), StrategyEnum.INTERSECTION_REMOVAL, 0), checkOf(n, holding));
+
+        // It's carried on, and counts at the first digit after it turns up in the notes.
+        List<NoteEdit> later = new ArrayList<>(holding);
+        int next = n.at() + 1;
+        for (NoteEdit e : holding) later.add(new NoteEdit(n.log().get(next).t() - 1_000, e.cell(), e.mask() & ~n.cleared(e.cell())));
+        List<Analysed> moves = compare(n.log(), List.of(), later).moves();
+        assertEquals(StrategyEnum.INTERSECTION_REMOVAL, moves.get(n.at()).check().unshown());
+        assertEquals(CREDITED, moves.get(next).check());
+    }
+
+    @Test
+    void nothingIsSaidOfTheNotesWhenThereAreNoneToTellBy() {
+        Needing n = needing();
+        long before = n.log().get(n.at()).t() - 1_000;
+        // None sent, notes since cleared, and notes only in a cell the removal doesn't touch.
+        int elsewhere = 0;
+        while (n.board()[elsewhere / 9][elsewhere % 9] != 0 || n.cleared(elsewhere) != 0) elsewhere++;
+        assertEquals(NOTHING, checkOf(n, List.of()));
+        assertEquals(NOTHING, checkOf(n, n.notes((cell, mask) -> 0)));
+        assertEquals(NOTHING, checkOf(n, List.of(new NoteEdit(before, elsewhere, 1 << hard.getSolution()[elsewhere / 9][elsewhere % 9]))));
+        // Past the budget there's no telling either.
+        for (Analysed m : SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), n.log(), List.of(), n.notes((cell, mask) -> mask), Duration.ZERO).moves()) {
+            assertEquals(NOTHING, m.check());
+        }
+    }
+
+    @Test
+    void whatAHintLedToIsntThePlayersToCheck() {
+        Needing n = needing();
+        long hint = n.log().get(n.at()).t() - 2_000;
+        for (List<NoteEdit> notes : List.of(n.notes((cell, mask) -> mask), n.notes((cell, mask) -> mask & ~n.cleared(cell)))) {
+            Analysed helped = compare(n.log(), List.of(hint), notes).moves().get(n.at());
+            assertEquals(1, helped.hintSteps());
+            assertEquals(NOTHING, helped.check());
+        }
+    }
+
+    @Test
+    void aCandidateTheDigitsRuleOutAnywayIsNoSignOfAnElimination() {
+        Needing n = needing();
+        Candidate c = n.removed().getFirst();
+        int cell = c.position().getRow() * 9 + c.position().getCol();
+        List<NoteEdit> notes = n.notes((at, mask) -> mask & ~n.cleared(at)).stream().filter(e -> e.cell() == cell).toList();
+        assertEquals(CREDITED, checkOf(n, notes));
+        // Enough (wrong) copies of what it cleared in that cell's row, column or box: the notes would leave them out anyway.
+        int[][] board = n.board();
+        int target = n.log().get(n.at()).cell();
+        List<Placement> log = new ArrayList<>(n.log().subList(0, n.at()));
+        long t = log.getLast().t();
+        int wrongs = 0;
+        for (Candidate gone : n.removed()) {
+            if (!gone.position().equals(c.position())) continue;
+            for (int o = 0; o < 81; o++) {
+                if (board[o / 9][o % 9] != 0 || o == cell || o == target || o % 9 != cell % 9 || hard.getSolution()[o / 9][o % 9] == gone.value()) continue;
+                board[o / 9][o % 9] = gone.value();
+                log.add(new Placement(t + ++wrongs, o, gone.value()));
+            }
+        }
+        int have = 0;
+        for (int r = 0; r < 9; r++) if (r != cell / 9 && board[r][cell % 9] == c.value()) have++;
+        assertTrue(have >= RULES.getDigitFrequency(c.value()), "the column holds every copy now");
+        log.add(n.log().get(n.at()));
+        Analysed digit = compare(log, List.of(), notes).moves().getLast();
+        assertEquals(List.of(StrategyEnum.INTERSECTION_REMOVAL), digit.found(), "wrong digits don't change what it needed");
+        assertEquals(NOTHING, digit.check());
+    }
+
+    @Test
+    void aGuessInTheSameCellJustBeforeSaysTheDigitWasOneToo() {
+        Needing n = needing();
+        Placement right = n.log().get(n.at());
+        int row = right.cell() / 9, col = right.cell() % 9;
+        int mask = SolverSearchState.from(RULES, n.board()).candidateMask(row, col);
+        int guess = 0, slip = 0;
+        for (int d : RULES.getUniqueDigits()) {
+            if (d == right.digit()) continue;
+            if ((mask & (1 << d)) != 0) guess = d;
+            else slip = d;
+        }
+        assertTrue(guess > 0 && slip > 0);
+        // It needs no notes: the digits say it.
+        assertEquals(guess, triedBefore(n, List.of(guess, 0)));
+        assertEquals(guess, triedBefore(n, List.of(slip, guess)), "the last one written counts");
+        // A digit the board ruled out is a slip, not a guess.
+        assertEquals(0, triedBefore(n, List.of(slip, 0)));
+        assertEquals(0, triedBefore(n, List.of()));
+        // The right digit since, taken back and written again: not a guess either.
+        assertEquals(0, triedBefore(n, List.of(guess, right.digit(), 0)));
+    }
+
+    /** What {@code tried} says of the digit that needed the removal, after {@code first} in its cell. */
+    private static int triedBefore(Needing n, List<Integer> first) {
+        List<Placement> log = new ArrayList<>(n.log().subList(0, n.at()));
+        Placement right = n.log().get(n.at());
+        long t = log.getLast().t();
+        for (int digit : first) log.add(new Placement(t += 1_000, right.cell(), digit));
+        log.add(right);
+        return compare(log, List.of(), List.of()).moves().getLast().check().tried();
+    }
+
+    @Test
+    void aTipMovesOnPastAnEliminationTheNotesShow() {
+        // The solver's digits every 5 seconds, with a minute's think at its first elimination.
+        List<WalkStep> steps = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps();
+        int first = 0;
+        while (steps.get(first).isPlacement()) first++;
+        List<Placement> log = new ArrayList<>();
+        long t = 0, stuckAt = 0;
+        for (int i = 0; i < steps.size(); i++) {
+            if (!steps.get(i).isPlacement()) continue;
+            t += stuckAt == 0 && i > first ? 60_000 : 5_000;
+            if (stuckAt == 0 && i > first) stuckAt = t;
+            Explanation e = steps.get(i).explanation();
+            log.add(new Placement(t, e.cell().getRow() * 9 + e.cell().getCol(), e.digit()));
+        }
+        Tip plain = compare(log, List.of(), List.of()).tips().getFirst();
+        assertEquals(steps.get(first).strategy(), plain.strategy());
+        assertEquals(0, plain.skipped());
+
+        // Notes that show it: in the board already when they still have the cell's digit; when they
+        // leave that out too they're ignored for the board, but the elimination is one they had made.
+        List<Candidate> removed = plain.explanation().eliminations();
+        for (boolean slip : new boolean[]{false, true}) {
+            List<NoteEdit> notes = new ArrayList<>();
+            for (int cell : removed.stream().map(c -> c.position().getRow() * 9 + c.position().getCol()).distinct().toList()) {
+                int mask = 0;
+                for (int d : RULES.getUniqueDigits()) mask |= 1 << d;
+                for (Candidate c : removed) if (c.position().getRow() * 9 + c.position().getCol() == cell) mask &= ~(1 << c.value());
+                if (slip) mask &= ~(1 << hard.getSolution()[cell / 9][cell % 9]);
+                notes.add(new NoteEdit(stuckAt - 1_000, cell, mask));
+            }
+            Tip tip = compare(log, List.of(), notes).tips().getFirst();
+            assertEquals(plain.move(), tip.move());
+            assertEquals(plain.then().getFirst().explanation(), tip.explanation());
+            assertEquals(slip ? 1 : 0, tip.skipped());
+        }
     }
 
     private static int firstEmpty(int[][] grid) {

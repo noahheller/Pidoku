@@ -1130,19 +1130,39 @@ least half the empty cells (and at least 4). Its time is left out of the think a
   usual if that's longer.
 - 2026-12-23: the replay says "Your notes didn't show it yet" only when the notes still held what
   the elimination rules out. It used to say so with no notes to tell by, too (rule 5).
-- A supporter can mark a moment "I wasn't stuck". It's kept in this browser and sent with the log
-  (`notStuck`, used for that answer only), so the result screen's count agrees.
+- A supporter can mark a moment "I wasn't stuck", and the result screen's count agrees.
 - Tips no longer say "an easier move was open", which judged the order the player looks in, not
   their skill.
 
-A solve on another device, or from the account, has no notes, so a notes pass there counts as
-stuck. Next is a kept marker, if this works.
+**Built on 2026-12-23 (the developer took every suggested pick on the decision tree):**
+- **Kept marks.** A supporter's kept solve remembers when they filled in notes across the board and
+  what they marked "I wasn't stuck" (V30, `attempt_placements.notes_passes` and `not_stuck`), so
+  another device judges it the same. The notes are still never kept: the engine finds the passes in
+  the notes sent with a breakdown, and only their start and end times are saved, only with the very
+  solve that's kept. NULL is "not known", which isn't "none", and the page says so. Marks are
+  sent as changes (`notStuck`, `takenBack`) and merged on the server, so a device that hasn't seen
+  another's marks can't undo them.
+- **Boards to try** go to the three longest stuck moments, whichever way they ended. A hinted digit's
+  board is from before the hint (its notes too, when sent); a wrong digit's is from before it went
+  in. The API sends those apart (`otherTips`), because a page cached from before takes every one of
+  `tips` for a digit the player found.
+- **One judge.** What the notes showed (`NotesCheck`) and slip or guess (`Mistake`, which needs no
+  notes) are worked out in `SolveComparison`; the browser only words them. Both can answer "can't
+  tell", and then the page says nothing.
+- **Your patterns** (`/me/patterns`, supporters only, worked out per request from the latest 100 kept
+  solves: first solves, no races, notes passes known). `SolvePatterns` counts digits that needed
+  exactly one elimination technique. One is shown as holding the player up only if it came up 5+
+  times in 3+ puzzles, held them up more than half the time, in 3+ puzzles and at least once in the
+  last 3, and did so 20+ points more than techniques about as hard or harder at the same difficulty
+  and notes style, with a 1% chance test. "Held up" is a hint, or a think of twice the stuck
+  threshold. Wins (80%+ on their own) come first. In simulation, under 5% of players with no
+  weakness are ever flagged; a strong one is found in about a third of players after 30 hard solves
+  and nearly all after 100, but far more slowly on a mix of difficulties. X-Wings and W-Wings have
+  too little to compare with. **Before it goes live: check the stuck detection against real solves
+  (rule 8).** One hard solve so far: 1 real moment, 10+ reported at 15 s, almost all under 30 s.
 
-Still to come, if wanted:
-- the engine groups bursts of digits into episodes, gives hints and guesses a tip too, and takes
-  over the notes check, so there's one judge;
-- "Your patterns" across a supporter's kept logs: how often they got stuck where a puzzle needed
-  each technique, linked to practice.
+If ordinary hard thinks still count as stuck at 30 s, compare a think where no single was open with
+the player's own elimination thinks, rather than raising the minimum again.
 
 | Where | Cap |
 |---|---|
