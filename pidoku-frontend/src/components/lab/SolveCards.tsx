@@ -1,5 +1,5 @@
-import { Dices, Pi, Route, TrendingDown } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { Dices, Pause, Pi, Play, Route, TrendingDown } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DIFFICULTIES, type Difficulty, type StatsSolve } from '../../api/client';
 import { capitalize, formatTime } from '../../game/format';
 import { chanceUnder, fitLearning, formatChance, learningSolves, MIN_FOR_LEARNING, MIN_FOR_ODDS, MIN_FOR_PI, outlook, perDoubling, piFromTimes, timeAtChance, type Learning } from '../../game/lab';
@@ -241,8 +241,47 @@ const WALK_COLORS: Record<Difficulty, string> = {
   fiendish: 'light-dark(#4843aa, #8d90ff)',
 };
 
+/** How the walk plays: this long a step, but never longer than this in all. */
+const STEP_MS = 80;
+const LONGEST_PLAY_MS = 12_000;
+/** The most one frame moves it on, so a tab left in the background picks up where it was. */
+const LONGEST_FRAME_MS = 100;
+
+const walkPath = (points: readonly [number, number][]) => linePath(points.map(([x, y]): [number, number] => [x * 10, y * 10]));
+
 export function PiWalkCard({ solves }: { solves: readonly StatsSolve[] }) {
   const written = digitsWritten(solves);
+  const { points, box, stretches } = useMemo(() => {
+    const walk = piWalk(piDigits(Math.min(written, MAX_WALK)));
+    // A stretch per solve, each from where the last one stopped.
+    const stretches: { difficulty: Difficulty; from: number; to: number; path: string }[] = [];
+    let from = 0;
+    for (const s of solves) {
+      if (from >= walk.points.length - 1) break;
+      const to = Math.min(walk.points.length - 1, from + s.digits);
+      stretches.push({ difficulty: s.difficulty, from, to, path: walkPath(walk.points.slice(from, to + 1)) });
+      from = to;
+    }
+    return { ...walk, stretches };
+  }, [solves, written]);
+  const steps = points.length - 1;
+  // How many steps in it is, with part of one while playing. Null is the whole walk, as the page opens.
+  const [at, setAt] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  // Stops by itself at the end.
+  const running = playing && at !== null;
+  useEffect(() => {
+    if (!running) return;
+    const perMs = steps / Math.min(LONGEST_PLAY_MS, steps * STEP_MS);
+    let last: number | null = null;
+    let frame = requestAnimationFrame(function tick(now) {
+      const by = last === null ? 0 : Math.min(LONGEST_FRAME_MS, now - last) * perMs;
+      last = now;
+      setAt((was) => (was === null || was + by >= steps ? null : was + by));
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [running, steps]);
   const title = <><Route className="size-5 text-primary" aria-hidden="true" /> Your π walk</>;
   if (written === 0) {
     return (
@@ -251,18 +290,11 @@ export function PiWalkCard({ solves }: { solves: readonly StatsSolve[] }) {
       </Card>
     );
   }
-  const { points, box } = piWalk(piDigits(Math.min(written, MAX_WALK)));
-  // A stretch per solve, each from where the last one stopped.
-  const stretches: { difficulty: Difficulty; path: string }[] = [];
-  let from = 0;
-  for (const s of solves) {
-    if (from >= points.length - 1) break;
-    const to = Math.min(points.length - 1, from + s.digits);
-    stretches.push({ difficulty: s.difficulty, path: linePath(points.slice(from, to + 1).map(([x, y]): [number, number] => [x * 10, y * 10])) });
-    from = to;
-  }
   const pad = 20;
-  const end = points[points.length - 1];
+  const done = at ?? steps;
+  const whole = Math.floor(done);
+  const [here, next] = [points[whole], points[Math.min(steps, whole + 1)]];
+  const end: [number, number] = [here[0] + (next[0] - here[0]) * (done - whole), here[1] + (next[1] - here[1]) * (done - whole)];
   const [width, height] = [box.width * 10 + 2 * pad, box.height * 10 + 2 * pad];
   const mark = Math.max(width, height) / 80;
   const used = DIFFICULTIES.filter((d) => stretches.some((s) => s.difficulty === d));
@@ -278,12 +310,23 @@ export function PiWalkCard({ solves }: { solves: readonly StatsSolve[] }) {
         role="img"
         aria-label={`A drawing of ${(points.length - 1).toLocaleString()} steps along the digits of π, colored by the difficulty of the puzzle each was written in.`}
       >
-        {stretches.map((s, i) => (
-          <path key={i} d={s.path} fill="none" style={{ stroke: WALK_COLORS[s.difficulty] }} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+        {stretches.filter((s) => s.from < done).map((s) => (
+          <path key={s.from} d={s.to <= done ? s.path : walkPath([...points.slice(s.from, whole + 1), end])} fill="none" style={{ stroke: WALK_COLORS[s.difficulty] }} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
         ))}
         <circle cx={0} cy={0} r={mark} className="fill-base-100 stroke-base-content" strokeWidth={2} vectorEffect="non-scaling-stroke" />
         <circle cx={end[0] * 10} cy={end[1] * 10} r={mark} className="fill-base-content" />
       </svg>
+      <button
+        type="button"
+        className="btn btn-plain btn-sm w-fit"
+        aria-label={running ? 'Pause the walk' : 'Play the walk'}
+        onClick={() => {
+          if (at === null) setAt(0);
+          setPlaying(!running);
+        }}
+      >
+        {running ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4" aria-hidden="true" />} {running ? 'Pause' : 'Play'}
+      </button>
       <Legend
         items={[
           { label: 'Start', color: 'var(--color-base-content)', hollow: true },

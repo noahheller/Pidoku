@@ -170,7 +170,23 @@ test('the Lab: a new supporter hears what it needs, and one with months of solve
   await withSolves(page, 90, true);
   await page.reload();
   await expect(page.getByText(/Your solves say π is/)).toBeVisible();
-  await expect(page.getByRole('img', { name: /^A drawing of/ })).toBeVisible();
+  // The π walk opens finished; playing it starts over, pauses, and ends where it was.
+  const walk = page.getByRole('img', { name: /^A drawing of/ });
+  await expect(walk).toBeVisible();
+  const stretches = walk.locator('path');
+  const all = await stretches.count();
+  expect(all).toBe(90);
+  const finished = await walk.innerHTML();
+  await page.getByRole('button', { name: 'Play the walk' }).click();
+  await expect.poll(() => stretches.count()).toBeLessThan(all);
+  await page.getByRole('button', { name: 'Pause the walk' }).click();
+  const paused = await walk.innerHTML();
+  await page.waitForTimeout(300);
+  expect(await walk.innerHTML()).toBe(paused);
+  await page.getByRole('button', { name: 'Play the walk' }).click();
+  await expect(stretches).toHaveCount(all, { timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Play the walk' })).toBeVisible();
+  expect(await walk.innerHTML()).toBe(finished);
   await expect(page.getByText(/Each time your number of solves doubles, you get about/)).toBeVisible();
   await expect(page.getByText(/Half your digits are in by about/)).toBeVisible();
   await expect(page.getByText(/The doubled 1s and 5s take you \d+% longer than the rest/)).toBeVisible();

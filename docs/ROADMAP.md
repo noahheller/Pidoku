@@ -695,7 +695,7 @@ detailed about themselves.
   way, and zooms within that by dragging, buttons or + and −. The average and the spread go by the solves shown;
   outliers and the running average are still worked out over all of them, so a dot never changes when zooming.
 - **The Lab** (`/me/stats/lab`, supporters): π from how many pairs of solve times share no factor, a walk
-  along π's digits, the learning curve, the odds machine, and from kept solves, the shape of a solve, digit
+  along π's digits (shown whole, with a play button to draw it again from the start), the learning curve, the odds machine, and from kept solves, the shape of a solve, digit
   speeds and which cells go in first. It keeps to the "Rules for comparing with the solver" below:
   it describes, never advises, and says when it can't tell.
 - **The odds go by the learning curve, not past averages.** Players keep getting faster: on the November
