@@ -9,7 +9,7 @@ const AVERAGE_NOTES: Record<AverageKind, string> = {
   mean: 'Add them up and divide. One slow solve pulls it up.',
   median: 'The one in the middle. A slow solve hardly moves it.',
   geometric: 'The mean of the logarithms. It suits times, whose slow side has a long tail.',
-  harmonic: 'The mean of your speeds, turned back into a time. It leans towards your fast solves, and is never above the geometric mean, which is never above the mean.',
+  harmonic: 'The mean of your speeds, turned back into a time. It leans toward your fast solves, and is never above the geometric mean, which is never above the mean.',
 };
 
 /** How the strength slider's number reads: π has its own notch. */
@@ -92,7 +92,6 @@ export function TunePanel({ tuning, onChange }: { tuning: Tuning; onChange: (tun
         </Field>
         <div className="grid gap-2">
           <Toggle label="Logarithmic time axis" checked={tuning.log} onChange={(log) => set({ log })} />
-          <Toggle label="Include penalties for mistakes and hints" checked={tuning.penalties} onChange={(penalties) => set({ penalties })} />
           <Toggle label="Leave out party races" checked={tuning.noRaces} onChange={(noRaces) => set({ noRaces })} />
         </div>
         <button type="button" className="btn btn-plain btn-sm w-fit" onClick={() => onChange(DEFAULT_TUNING)}>

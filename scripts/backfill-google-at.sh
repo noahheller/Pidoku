@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Writes the SQL that marks every player who has signed in with Google (players.google_at, V21),
-# so they rank on leaderboards straight away instead of on their next visit. The API only marks a
+# so they rank on leaderboards right away instead of on their next visit. The API only marks a
 # player when it sees a Google token, and before V21 nothing recorded who had one.
 #
 #   scripts/backfill-google-at.sh > backfill.sql             # from Firebase Auth (project in .firebaserc)

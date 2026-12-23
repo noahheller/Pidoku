@@ -11,8 +11,8 @@ final class Stats {
     }
 
     /**
-     * Weighted ridge regression. Features are standardised before the penalty so it treats them
-     * alike, and the intercept isn't penalised.
+     * Weighted ridge regression. Features are standardized before the penalty so it treats them
+     * alike, and the intercept isn't penalized.
      *
      * @return {intercept, b1..bk} in the features' own units; a feature that doesn't vary gets 0
      */

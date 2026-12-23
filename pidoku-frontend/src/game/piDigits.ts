@@ -31,7 +31,7 @@ export interface Walk {
   box: { x: number; y: number; width: number; height: number };
 }
 
-/** A step for each digit, in one of ten directions round the compass: 36° times the digit, from due east. */
+/** A step for each digit, in one of ten directions around the compass: 36° times the digit, from due east. */
 export function piWalk(digits: string): Walk {
   const points: [number, number][] = [[0, 0]];
   let [x, y] = [0, 0];

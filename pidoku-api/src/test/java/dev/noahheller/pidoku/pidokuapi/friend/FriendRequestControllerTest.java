@@ -161,7 +161,7 @@ class FriendRequestControllerTest extends IntegrationTest {
         }
 
         @Test
-        void cancellingARequestDoesntGiveTheSendBack() {
+        void cancelingARequestDoesntGiveTheSendBack() {
             join("alice", null);
             join("bob", null);
             for (int i = 0; i < FriendRequestService.DAILY_SENDS; i++) {
@@ -257,7 +257,7 @@ class FriendRequestControllerTest extends IntegrationTest {
         }
 
         @Test
-        void cancellingDeletesIt() {
+        void cancelingDeletesIt() {
             join("alice", null);
             join("bob", null);
             sendTo("alice", "bob");

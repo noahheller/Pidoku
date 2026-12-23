@@ -8,7 +8,7 @@ import { DigitCards } from './DigitCards';
 import { PiFromSolvesCard, PiWalkCard, PracticeCards } from './SolveCards';
 
 /**
- * `/me/stats/lab`, for supporters: maths on the player's own solves, for fun. The first cards go by
+ * `/me/stats/lab`, for supporters: math on the player's own solves, for fun. The first cards go by
  * every puzzle they've finished, the last by the solves kept digit by digit. It describes and never
  * advises (docs/ROADMAP.md, "Rules for comparing with the solver"), and says so when it can't tell.
  */
@@ -21,7 +21,7 @@ export function LabPage() {
       {state.status === 'loaded' && !supporter && <SupportersOnly />}
       {state.status === 'loaded' && supporter && (
         <>
-          <p className="text-sm text-base-content/70">Maths on your own solves, mostly for the fun of it. Only you see it, and it never changes your rank.</p>
+          <p className="text-sm text-base-content/70">Fun Math facts based on your own solves.</p>
           <PiFromSolvesCard solves={state.value.solves} />
           <PiWalkCard solves={state.value.solves} />
           <PracticeCards solves={state.value.solves} />
@@ -47,7 +47,7 @@ function SupportersOnly() {
   return (
     <Card title={<><Lock className="size-5 text-secondary" aria-hidden="true" /> For supporters</>}>
       <p>
-        The Lab does maths on your own solves: your learning curve, the odds of beating a time, a drawing of every digit you&apos;ve written, and an estimate of π from nothing but your solve times. It&apos;s a thank-you for
+        The Lab does math on your own solves: your learning curve, the odds of beating a time, a drawing of every digit you&apos;ve written, and an estimate of π from nothing but your solve times. It&apos;s a thank-you for
         supporting Pidoku on Ko-fi.
       </p>
       {KOFI_URL !== null && (

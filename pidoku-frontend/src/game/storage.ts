@@ -3,6 +3,8 @@ import { clearSolves } from './solveHistory';
 import type { Cosmetics } from './cosmetics';
 import type { SavedProgress } from './game';
 import type { PuzzleDef } from './puzzleFile';
+import { TIME_KINDS, type TimeKind } from './solveStats';
+import { TIME_FRAMES, type TimeFrame } from './timeFrame';
 import { parseTuning, type Tuning } from './tuning';
 
 const PROGRESS_PREFIX = 'pidoku:progress:';
@@ -19,6 +21,8 @@ const LEADERBOARD_RANKING_KEY = 'pidoku:leaderboard-ranking';
 const LEADERBOARD_AUTO_NOTES_KEY = 'pidoku:leaderboard-auto-notes';
 const STATS_SOURCE_KEY = 'pidoku:stats-source';
 const STATS_ASSISTED_KEY = 'pidoku:stats-assisted';
+const STATS_TIME_KEY = 'pidoku:stats-time';
+const STATS_FRAME_KEY = 'pidoku:stats-frame';
 const STATS_TUNING_KEY = 'pidoku:stats-tuning';
 const BREAKDOWN_ALL_STEPS_KEY = 'pidoku:breakdown-all-steps';
 const NOT_STUCK_PREFIX = 'pidoku:not-stuck:';
@@ -276,6 +280,26 @@ export function saveStatsIncludeAssisted(include: boolean): void {
   write(STATS_ASSISTED_KEY, include);
 }
 
+/** Whether the stats page last went by total times (with penalties) or raw ones. */
+export function loadStatsTime(): TimeKind {
+  const saved = read<unknown>(STATS_TIME_KEY);
+  return TIME_KINDS.find((k) => k === saved) ?? 'total';
+}
+
+export function saveStatsTime(kind: TimeKind): void {
+  write(STATS_TIME_KEY, kind);
+}
+
+/** How far back the stats page's times chart last went. */
+export function loadStatsFrame(): TimeFrame {
+  const saved = read<unknown>(STATS_FRAME_KEY);
+  return TIME_FRAMES.find((f) => f === saved) ?? 'all';
+}
+
+export function saveStatsFrame(frame: TimeFrame): void {
+  write(STATS_FRAME_KEY, frame);
+}
+
 /** How a supporter last tuned the stats page's times (game/tuning.ts), checked as it's read. */
 export function loadTuning(): Tuning {
   return parseTuning(read<unknown>(STATS_TUNING_KEY));
@@ -335,7 +359,7 @@ export function saveCosmetics(cosmetics: Cosmetics): void {
 
 /**
  * Whether the player had a supporter badge when the API last said: so a supporter's theme shows
- * straight away, and offline, without waiting for `/api/players/me`.
+ * right away, and offline, without waiting for `/api/players/me`.
  */
 export function loadSupporterFlag(): boolean {
   return read<boolean>(SUPPORTER_KEY) === true;

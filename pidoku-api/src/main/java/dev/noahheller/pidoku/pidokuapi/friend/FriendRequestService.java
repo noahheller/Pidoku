@@ -166,7 +166,7 @@ public class FriendRequestService {
         if (exists(me, them) && !declinedBefore(me, them, now.minus(DECLINE_COOLDOWN))) {
             return new SentRequest(Status.SENT, friend);
         }
-        // Counted from the send log (V29), not the requests: cancelling one deletes it, and mustn't
+        // Counted from the send log (V29), not the requests: canceling one deletes it, and must not
         // give the send back. The player is locked above, so two sends can't both slip under.
         OffsetDateTime since = at(now.minus(Duration.ofDays(1)));
         jdbc.sql("DELETE FROM friend_request_sends WHERE sender_id = :me AND sent_at <= :since")

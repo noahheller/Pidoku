@@ -71,7 +71,7 @@ export function clampDate(date: string, earliest: string, latest: string): strin
 
 /**
  * The daily to suggest after solving one: the next of the date's dailies (easiest first) that
- * isn't solved yet, wrapping round to easier ones. Null once they're all solved.
+ * isn't solved yet, wrapping around to easier ones. Null once they're all solved.
  */
 export function nextUnsolved<T extends { id: string }>(dailies: readonly T[], currentId: string, isSolved: (id: string) => boolean): T | null {
   const i = dailies.findIndex((p) => p.id === currentId);

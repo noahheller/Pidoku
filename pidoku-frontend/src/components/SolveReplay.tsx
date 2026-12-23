@@ -27,7 +27,7 @@ import { PiSays } from './PiGuide';
 /** How fast the replay plays: a move every this many ms. */
 const PLAY_EVERY_MS = 700;
 
-/** A moment's marker colour and what it's called. */
+/** A moment's marker color and what it's called. */
 const MOMENT_STYLE: Record<MomentKind, { dot: string; name: string }> = {
   stuck: { dot: 'bg-warning', name: 'a stuck moment' },
   mistake: { dot: 'bg-error', name: 'a wrong digit' },
@@ -319,7 +319,7 @@ const BAR_CAP = 6;
 
 /**
  * The solve at a glance, above the scrubber: a bar per move, as tall as the time before it and
- * coloured by how it went, with the middle (where the solver needed eliminations) marked along the top. A bar
+ * colored by how it went, with the middle (where the solver needed eliminations) marked along the top. A bar
  * takes the replay to its move. The scrubber and the buttons do the same from the keyboard, so the
  * chart itself is left out of the accessibility tree; each move's caption says what its bar shows.
  */

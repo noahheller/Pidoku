@@ -10,7 +10,7 @@
   themes: false;
 }
 
-/* Pidoku's colours on top of daisyUI's light and dark: blue for pen, violet (secondary) for notes mode. */
+/* Pidoku's colors on top of daisyUI's light and dark: blue for pen, violet (secondary) for notes mode. */
 @plugin 'daisyui/theme' {
   name: 'light';
   default: true;
@@ -339,7 +339,7 @@
     }
   }
 
-  /* From the board's centre outwards by --dx and --dy, turning by --spin. */
+  /* From the board's center outward by --dx and --dy, turning by --spin. */
   @keyframes pie-burst {
     from {
       transform: translate(-50%, -50%) scale(0.3) rotate(0deg);
@@ -358,7 +358,7 @@
 /*
  * A secondary button (Retry, Copy link, Add, the home screen's buttons...), used with `btn`:
  * white, with a light border that turns primary on hover, like the puzzle cards. In place of
- * daisyUI's default grey button.
+ * daisyUI's default gray button.
  */
 @utility btn-plain {
   @apply border-base-300 bg-base-100 shadow-none transition hover:border-primary hover:shadow-md;
@@ -419,7 +419,7 @@
 
 /*
  * Back buttons ("← Puzzles", "← You"): hovered, focused and pressed, they look as they do at rest.
- * daisyUI would turn a ghost button into a raised grey one. Unlayered, so it wins over daisyUI's
+ * daisyUI would turn a ghost button into a raised gray one. Unlayered, so it wins over daisyUI's
  * own hover and focus rules.
  */
 .btn.back-link {
@@ -437,7 +437,7 @@
 
 /*
  * Text fields: a blue border and a soft blue glow when focused, in place of daisyUI's ring in the
- * text colour (black, or white in dark mode) drawn around the field.
+ * text color (black, or white in dark mode) drawn around the field.
  */
 .input:focus,
 .input:focus-within {

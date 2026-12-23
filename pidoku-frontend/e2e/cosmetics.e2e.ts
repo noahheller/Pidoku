@@ -104,7 +104,7 @@ test('reduced motion skips the celebration', async ({ browser, request }) => {
 test('picking Light or Dark looks just like a device set to it', async ({ browser }) => {
   // daisyUI's stock light theme once won over ours when Light was picked.
   const { page, context } = await newPlayer(browser);
-  const colours = () =>
+  const colors = () =>
     page.locator('html').evaluate((el) => ['primary', 'secondary', 'error', 'success', 'warning', 'base-100', 'base-content'].map((name) => getComputedStyle(el).getPropertyValue(`--color-${name}`)));
   await page.goto('/me/look');
   for (const [name, other] of [
@@ -113,12 +113,12 @@ test('picking Light or Dark looks just like a device set to it', async ({ browse
   ] as const) {
     await page.getByRole('button', { name: 'System', exact: true }).click();
     await page.emulateMedia({ colorScheme: name === 'Light' ? 'light' : 'dark' });
-    const device = await colours();
-    // Picked on a device set the other way, so only the pick can give these colours.
+    const device = await colors();
+    // Picked on a device set the other way, so only the pick can give these colors.
     await page.emulateMedia({ colorScheme: other });
-    expect(await colours()).not.toEqual(device);
+    expect(await colors()).not.toEqual(device);
     await page.getByRole('button', { name, exact: true }).click();
-    expect(await colours()).toEqual(device);
+    expect(await colors()).toEqual(device);
   }
   await context.close();
 });

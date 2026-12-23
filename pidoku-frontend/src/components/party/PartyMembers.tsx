@@ -234,10 +234,10 @@ function CoopResults({ party }: { party: PartyState }) {
 
 function RankLabel({ rank }: { rank: number }) {
   if (rank > 3) return <>{rank}</>;
-  const colour = ['text-yellow-500', 'text-slate-400', 'text-amber-700'][rank - 1];
+  const color = ['text-yellow-500', 'text-slate-400', 'text-amber-700'][rank - 1];
   return (
     <span className="flex items-center gap-0.5" title={`${rank}${['st', 'nd', 'rd'][rank - 1]} place`}>
-      <Medal className={`size-4 ${colour}`} aria-hidden="true" /> {rank}
+      <Medal className={`size-4 ${color}`} aria-hidden="true" /> {rank}
     </span>
   );
 }

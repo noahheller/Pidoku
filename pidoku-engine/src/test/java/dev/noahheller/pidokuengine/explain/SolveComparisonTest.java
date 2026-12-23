@@ -4,7 +4,7 @@ import dev.noahheller.pidokuengine.DifficultyProfile;
 import dev.noahheller.pidokuengine.PidokuBuilder;
 import dev.noahheller.pidokuengine.PidokuPuzzle;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Analysed;
+import dev.noahheller.pidokuengine.explain.SolveComparison.Analyzed;
 import dev.noahheller.pidokuengine.explain.SolveComparison.Mistake;
 import dev.noahheller.pidokuengine.explain.SolveComparison.NoteEdit;
 import dev.noahheller.pidokuengine.explain.SolveComparison.NotesCheck;
@@ -78,7 +78,7 @@ class SolveComparisonTest {
         assertEquals(steps.size(), comparison.moves().size());
         boolean sawIndirect = false;
         for (int i = 0; i < steps.size(); i++) {
-            Analysed move = comparison.moves().get(i);
+            Analyzed move = comparison.moves().get(i);
             assertTrue(move.correct());
             assertNotNull(move.technique());
             assertEquals(10_000, move.thinkMs());
@@ -92,11 +92,11 @@ class SolveComparisonTest {
         }
         assertTrue(sawIndirect, "a hard puzzle has digits that need an elimination first");
         assertTrue(comparison.moves().stream().filter(m -> !m.direct()).anyMatch(m -> !m.technique().placesDigits()),
-                "some digit is labelled with the elimination it needed");
+                "some digit is labeled with the elimination it needed");
     }
 
     @Test
-    void aWrongDigitIsLabelledWithTheMoveTheBoardNeeded() {
+    void aWrongDigitIsLabeledWithTheMoveTheBoardNeeded() {
         int[][] givens = hard.getPuzzle();
         int cell = firstEmpty(givens);
         int right = hard.getSolution()[cell / 9][cell % 9];
@@ -104,10 +104,10 @@ class SolveComparisonTest {
         SolveComparison comparison = SolveComparison.of(RULES, givens, hard.getSolution(),
                 List.of(new Placement(5_000, cell, wrong), new Placement(8_000, cell, 0), new Placement(20_000, cell, right)), BUDGET);
 
-        Analysed mistake = comparison.moves().get(0);
+        Analyzed mistake = comparison.moves().get(0);
         assertFalse(mistake.correct());
         assertEquals(HumanPidokuSolver.nextMove(SolverSearchState.from(RULES, givens)).orElseThrow().strategy(), mistake.technique());
-        Analysed erase = comparison.moves().get(1);
+        Analyzed erase = comparison.moves().get(1);
         assertTrue(erase.placement().isErase());
         assertNull(erase.technique());
         assertEquals(3_000, erase.thinkMs());
@@ -137,7 +137,7 @@ class SolveComparisonTest {
         SolveComparison comparison = SolveComparison.of(RULES, givens, hard.getSolution(),
                 List.of(new Placement(5_000, cell, right), new Placement(8_000, cell, wrong), new Placement(20_000, cell, right)), BUDGET);
 
-        Analysed again = comparison.moves().get(2);
+        Analyzed again = comparison.moves().get(2);
         assertTrue(again.correct());
         // Judged afresh, not taken for the same digit written twice.
         assertNotNull(again.technique());
@@ -150,8 +150,8 @@ class SolveComparisonTest {
         SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), solversRoute(hard, steps), Duration.ZERO);
 
         assertFalse(comparison.withinBudget());
-        for (Analysed move : comparison.moves()) {
-            // Singles need no solver run, so they're labelled whatever the budget.
+        for (Analyzed move : comparison.moves()) {
+            // Singles need no solver run, so they're labeled whatever the budget.
             if (move.direct()) assertNotNull(move.technique());
             else assertNull(move.technique());
         }
@@ -167,7 +167,7 @@ class SolveComparisonTest {
         // it, so the digits after it are the singles they are.
         Map<StrategyEnum, Integer> yours = new EnumMap<>(StrategyEnum.class);
         int singles = 0;
-        for (Analysed move : comparison.moves()) {
+        for (Analyzed move : comparison.moves()) {
             yours.merge(move.placedBy(), 1, Integer::sum);
             singles++;
             for (StrategyEnum found : move.found()) yours.merge(found, 1, Integer::sum);
@@ -215,7 +215,7 @@ class SolveComparisonTest {
         SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), solversRoute(hard, placing), BUDGET);
 
         boolean pastElimination = false;
-        for (Analysed move : comparison.moves()) {
+        for (Analyzed move : comparison.moves()) {
             assertNotNull(move.before());
             assertNotNull(move.before().easiest());
             if (move.direct()) {
@@ -259,7 +259,7 @@ class SolveComparisonTest {
             Explanation e = steps.get(i).explanation();
             log.add(new Placement(t += 10_000, e.cell().getRow() * 9 + e.cell().getCol(), e.digit()));
         }
-        Analysed without = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, BUDGET).moves().getLast();
+        Analyzed without = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, BUDGET).moves().getLast();
         assertFalse(without.direct(), "on the digits alone it needs the elimination");
         assertFalse(without.found().isEmpty());
 
@@ -270,7 +270,7 @@ class SolveComparisonTest {
         List<SolveComparison.NoteEdit> notes = new ArrayList<>();
         long noteAt = log.getLast().t() - 1_000;
         for (int cell = 0; cell < 81; cell++) if (candidates[cell] != 0) notes.add(new SolveComparison.NoteEdit(noteAt, cell, candidates[cell]));
-        Analysed with = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, List.of(), notes, BUDGET).moves().getLast();
+        Analyzed with = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, List.of(), notes, BUDGET).moves().getLast();
         assertTrue(with.direct());
         assertTrue(with.before().options() > 0);
         assertEquals(without.found(), with.found());
@@ -280,7 +280,7 @@ class SolveComparisonTest {
         Placement last = log.getLast();
         int cell = last.cell();
         List<SolveComparison.NoteEdit> wrong = List.of(new SolveComparison.NoteEdit(noteAt, cell, (1 << 9) | (1 << 6) & ~(1 << last.digit())));
-        Analysed ignored = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, List.of(), wrong, BUDGET).moves().getLast();
+        Analyzed ignored = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, List.of(), wrong, BUDGET).moves().getLast();
         assertFalse(ignored.direct());
     }
 
@@ -837,9 +837,9 @@ class SolveComparisonTest {
     private static Needing needing() {
         List<WalkStep> placing = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps().stream().filter(WalkStep::isPlacement).toList();
         List<Placement> log = solversRoute(hard, placing);
-        List<Analysed> moves = compare(log, List.of(), List.of()).moves();
+        List<Analyzed> moves = compare(log, List.of(), List.of()).moves();
         for (int i = 0; i < moves.size(); i++) {
-            Analysed m = moves.get(i);
+            Analyzed m = moves.get(i);
             if (m.found().equals(List.of(StrategyEnum.INTERSECTION_REMOVAL)) && m.technique() == StrategyEnum.INTERSECTION_REMOVAL) {
                 return new Needing(log, i, m.removed().getFirst());
             }
@@ -867,7 +867,7 @@ class SolveComparisonTest {
         List<NoteEdit> later = new ArrayList<>(holding);
         int next = n.at() + 1;
         for (NoteEdit e : holding) later.add(new NoteEdit(n.log().get(next).t() - 1_000, e.cell(), e.mask() & ~n.cleared(e.cell())));
-        List<Analysed> moves = compare(n.log(), List.of(), later).moves();
+        List<Analyzed> moves = compare(n.log(), List.of(), later).moves();
         assertEquals(StrategyEnum.INTERSECTION_REMOVAL, moves.get(n.at()).check().unshown());
         assertEquals(CREDITED, moves.get(next).check());
     }
@@ -883,7 +883,7 @@ class SolveComparisonTest {
         assertEquals(NOTHING, checkOf(n, n.notes((cell, mask) -> 0)));
         assertEquals(NOTHING, checkOf(n, List.of(new NoteEdit(before, elsewhere, 1 << hard.getSolution()[elsewhere / 9][elsewhere % 9]))));
         // Past the budget there's no telling either.
-        for (Analysed m : SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), n.log(), List.of(), n.notes((cell, mask) -> mask), Duration.ZERO).moves()) {
+        for (Analyzed m : SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), n.log(), List.of(), n.notes((cell, mask) -> mask), Duration.ZERO).moves()) {
             assertEquals(NOTHING, m.check());
         }
     }
@@ -893,7 +893,7 @@ class SolveComparisonTest {
         Needing n = needing();
         long hint = n.log().get(n.at()).t() - 2_000;
         for (List<NoteEdit> notes : List.of(n.notes((cell, mask) -> mask), n.notes((cell, mask) -> mask & ~n.cleared(cell)))) {
-            Analysed helped = compare(n.log(), List.of(hint), notes).moves().get(n.at());
+            Analyzed helped = compare(n.log(), List.of(hint), notes).moves().get(n.at());
             assertEquals(1, helped.hintSteps());
             assertEquals(NOTHING, helped.check());
         }
@@ -924,7 +924,7 @@ class SolveComparisonTest {
         for (int r = 0; r < 9; r++) if (r != cell / 9 && board[r][cell % 9] == c.value()) have++;
         assertTrue(have >= RULES.getDigitFrequency(c.value()), "the column holds every copy now");
         log.add(n.log().get(n.at()));
-        Analysed digit = compare(log, List.of(), notes).moves().getLast();
+        Analyzed digit = compare(log, List.of(), notes).moves().getLast();
         assertEquals(List.of(StrategyEnum.INTERSECTION_REMOVAL), digit.found(), "wrong digits don't change what it needed");
         assertEquals(NOTHING, digit.check());
     }

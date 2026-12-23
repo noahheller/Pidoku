@@ -75,7 +75,7 @@ public final class PracticeResponses {
     }
 
     /**
-     * A hint on a drill: the move it points towards, which the app reveals a level at a time.
+     * A hint on a drill: the move it points toward, which the app reveals a level at a time.
      *
      * @param hintsUsed   the most hints looked at on this drill
      * @param explanation the move the solver would make

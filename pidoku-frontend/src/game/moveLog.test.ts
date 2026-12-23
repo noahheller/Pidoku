@@ -80,7 +80,7 @@ describe('placementsOf', () => {
     expect(placementsOf(events.slice(1)).placements).toHaveLength(MAX_SENT_PLACEMENTS);
   });
 
-  it('never lets time run backwards', () => {
+  it('never lets time run backward', () => {
     expect(placementsOf([[900, 1, DIGIT, 5], [400, 2, DIGIT, 4]]).placements).toEqual([[900, 1, 5], [900, 2, 4]]);
   });
 });

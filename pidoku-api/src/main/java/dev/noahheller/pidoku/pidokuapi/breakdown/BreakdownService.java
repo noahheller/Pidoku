@@ -27,7 +27,7 @@ import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService;
 import dev.noahheller.pidoku.pidokuapi.web.ApiException;
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.explain.SolveComparison;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Analysed;
+import dev.noahheller.pidokuengine.explain.SolveComparison.Analyzed;
 import dev.noahheller.pidokuengine.explain.SolveComparison.NoteEdit;
 import dev.noahheller.pidokuengine.explain.SolveComparison.NotesSpan;
 import dev.noahheller.pidokuengine.explain.SolveComparison.Placement;
@@ -70,7 +70,7 @@ import java.util.stream.Stream;
 @Service
 public class BreakdownService {
 
-    /** Time allowed for labelling the player's harder digits; the singles are always labelled. */
+    /** Time allowed for labeling the player's harder digits; the singles are always labeled. */
     static final Duration COMPARISON_BUDGET = Duration.ofMillis(300);
 
     private final PuzzleService puzzleService;
@@ -171,8 +171,8 @@ public class BreakdownService {
         if (isKept && (spans != null || !added.isEmpty() || !removed.isEmpty())) isKept = solveLogs.mark(player, puzzle, log.get(), spans, added, removed);
 
         Set<Integer> covered = new HashSet<>();
-        Analysed longest = null;
-        for (Analysed move : comparison.moves()) {
+        Analyzed longest = null;
+        for (Analyzed move : comparison.moves()) {
             if (!move.correct()) continue;
             covered.add(move.placement().cell());
             // A digit after a hint isn't a think of the player's own.
@@ -249,7 +249,7 @@ public class BreakdownService {
                 context.cell() < 0 ? null : context.digit(), context.options());
     }
 
-    private static Check check(Analysed move) {
+    private static Check check(Analyzed move) {
         if (!move.correct() || move.placement().isErase()) return null;
         SolveComparison.NotesCheck check = move.check();
         return new Check(check.credited().stream().map(StrategyEnum::name).toList(), name(check.unshown()),

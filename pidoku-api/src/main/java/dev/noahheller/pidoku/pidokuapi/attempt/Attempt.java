@@ -223,7 +223,7 @@ public class Attempt {
      * @param mistakes wrong digits entered, as counted by the client
      * @param activeMs the client's own timer, or null if it didn't send one; capped at the elapsed time
      * @param lateBy   how long before {@code now} the puzzle was really solved, as the client claims;
-     *                 null or zero for a completion sent straight away. The solve is then recorded at
+     *                 null or zero for a completion sent right away. The solve is then recorded at
      *                 {@code now - lateBy}, but never before the attempt started.
      * @param autoNotesUsed the player used Auto notes (also kept if a progress save said so)
      * @throws IllegalStateException if the attempt is already complete

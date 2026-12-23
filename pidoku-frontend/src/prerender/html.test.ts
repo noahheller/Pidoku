@@ -28,7 +28,7 @@ describe('pageHtml', () => {
     expect(pageHtml(template, '/', "<p>$& $1 $'</p>")).toContain("<p>$& $1 $'</p>");
   });
 
-  it('fails on a template it does not recognise', () => {
+  it('fails on a template it does not recognize', () => {
     expect(() => pageHtml(template.replace(/<title>/, '<title data-x>'), '/', '')).toThrow(/exactly one match/);
   });
 });

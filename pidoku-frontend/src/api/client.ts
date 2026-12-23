@@ -691,7 +691,7 @@ export interface YourMove {
   correct: boolean;
   /** For a correct digit, the technique that placed it (or the hardest needed to get there); for a wrong one, the move the board needed. Null if unknown, and for an erase. */
   strategy: string | null;
-  /** A single placed it straight away; otherwise `strategy` is what the solver needed first. */
+  /** A single placed it right away; otherwise `strategy` is what the solver needed first. */
   direct: boolean;
   /** Since the previous digit or erase. */
   thinkMs: number;
@@ -790,7 +790,7 @@ export interface YourSolveBreakdown {
   source: 'device' | 'account';
   /** The log doesn't cover every cell: part of the solve was on another device. */
   partial: boolean;
-  /** Every digit was analysed in the time allowed. */
+  /** Every digit was analyzed in the time allowed. */
   complete: boolean;
   longestThink: { t: number; thinkMs: number; cell: number; strategy: string | null; direct: boolean } | null;
   /** Where the player got stuck: how often and the longest for anyone, every time for a supporter. Missing from an older API. */
@@ -1389,7 +1389,7 @@ export interface CoopBoard {
   /** Goes up with every digit placed. */
   version: number;
   completedAt: string | null;
-  /** The team's notes when the party shares them (bit d: digit d pencilled in); null otherwise. */
+  /** The team's notes when the party shares them (bit d: digit d penciled in); null otherwise. */
   notes: number[] | null;
   /** Goes up with every change to the shared notes. */
   notesVersion: number;

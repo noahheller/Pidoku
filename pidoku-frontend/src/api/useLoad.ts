@@ -12,7 +12,7 @@ const LOADING = { status: 'loading' } as const;
 /**
  * Loads data for `key` with `load`: on mount, again whenever the key changes, and on `reload`.
  * A load that's no longer wanted is aborted. Each result is kept with the key it was loaded for,
- * so a new key shows `loading` straight away rather than the old key's data. A null key loads
+ * so a new key shows `loading` right away rather than the old key's data. A null key loads
  * nothing (and stays `loading`).
  *
  * `load` may change on every render; only a new key starts a new load. `update` changes the

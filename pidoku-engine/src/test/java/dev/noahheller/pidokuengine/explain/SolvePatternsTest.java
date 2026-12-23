@@ -4,7 +4,7 @@ import dev.noahheller.pidokuengine.DifficultyProfile;
 import dev.noahheller.pidokuengine.PidokuBuilder;
 import dev.noahheller.pidokuengine.PidokuPuzzle;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Analysed;
+import dev.noahheller.pidokuengine.explain.SolveComparison.Analyzed;
 import dev.noahheller.pidokuengine.explain.SolveComparison.Context;
 import dev.noahheller.pidokuengine.explain.SolveComparison.Placement;
 import dev.noahheller.pidokuengine.explain.SolveComparison.Stuck;
@@ -54,7 +54,7 @@ class SolvePatternsTest {
         private static final long STUCK_AT = 30_000;
         private static final long CLEARLY = SolvePatterns.HELD_UP_FACTOR * STUCK_AT;
 
-        private final List<Analysed> moves = new ArrayList<>();
+        private final List<Analyzed> moves = new ArrayList<>();
         private final List<Placement> log = new ArrayList<>();
         private final List<Stuck> stuck = new ArrayList<>();
         private boolean withinBudget = true;
@@ -66,24 +66,24 @@ class SolvePatternsTest {
         }
 
         private void single(int cell) {
-            moves.add(new Analysed(place(cell, 3), true, HIDDEN_SINGLE_BOX, true, 5_000, HIDDEN_SINGLE_BOX, List.of(), List.of(), 0,
+            moves.add(new Analyzed(place(cell, 3), true, HIDDEN_SINGLE_BOX, true, 5_000, HIDDEN_SINGLE_BOX, List.of(), List.of(), 0,
                     new Context(HIDDEN_SINGLE_BOX, cell, 3, 4), true));
         }
 
         /** A digit that needed eliminations, on a board whose easiest way on was {@code easiest}. */
         private void needed(int cell, StrategyEnum easiest, int hintSteps, StrategyEnum... found) {
             StrategyEnum hardest = Collections.max(List.of(found));
-            moves.add(new Analysed(place(cell, 4), true, hardest, false, 5_000, NAKED_SINGLE, List.of(found),
+            moves.add(new Analyzed(place(cell, 4), true, hardest, false, 5_000, NAKED_SINGLE, List.of(found),
                     Collections.nCopies(found.length, List.of()), hintSteps, new Context(easiest, -1, 0, 0), false));
         }
 
         private void wrong(int cell) {
-            moves.add(new Analysed(place(cell, 9), false, NAKED_PAIR, false, 5_000, null, List.of(), List.of(), 0,
+            moves.add(new Analyzed(place(cell, 9), false, NAKED_PAIR, false, 5_000, null, List.of(), List.of(), 0,
                     new Context(NAKED_PAIR, -1, 0, 0), false));
         }
 
         private void erase(int cell) {
-            moves.add(Analysed.unjudged(place(cell, 0), false, false, 1_000, 0));
+            moves.add(Analyzed.unjudged(place(cell, 0), false, false, 1_000, 0));
         }
 
         /** The last move was a stuck moment. */
@@ -132,7 +132,7 @@ class SolvePatternsTest {
 
         @Test
         void withASingleOpenNothingNeededATechnique() {
-            moves.add(new Analysed(place(1, 4), true, NAKED_PAIR, false, 90_000, NAKED_SINGLE, List.of(NAKED_PAIR), List.of(List.of()), 0,
+            moves.add(new Analyzed(place(1, 4), true, NAKED_PAIR, false, 90_000, NAKED_SINGLE, List.of(NAKED_PAIR), List.of(List.of()), 0,
                     new Context(HIDDEN_SINGLE_BOX, 7, 3, 1), false));
             stuck(Unstuck.FOUND, 90_000, 1);
             assertMoments();
@@ -140,10 +140,10 @@ class SolvePatternsTest {
 
         @Test
         void twinSplitsArentPatterns() {
-            // One placed straight away, and an elimination whose digit a twin split then placed.
-            moves.add(new Analysed(place(1, 5), true, TWIN_SPLIT, true, 5_000, TWIN_SPLIT, List.of(), List.of(), 0,
+            // One placed right away, and an elimination whose digit a twin split then placed.
+            moves.add(new Analyzed(place(1, 5), true, TWIN_SPLIT, true, 5_000, TWIN_SPLIT, List.of(), List.of(), 0,
                     new Context(TWIN_SPLIT, 1, 5, 1), true));
-            moves.add(new Analysed(place(2, 5), true, INTERSECTION_REMOVAL, false, 5_000, TWIN_SPLIT, List.of(INTERSECTION_REMOVAL), List.of(List.of()), 0,
+            moves.add(new Analyzed(place(2, 5), true, INTERSECTION_REMOVAL, false, 5_000, TWIN_SPLIT, List.of(INTERSECTION_REMOVAL), List.of(List.of()), 0,
                     new Context(INTERSECTION_REMOVAL, -1, 0, 0), false));
             assertMoments();
         }
@@ -279,14 +279,14 @@ class SolvePatternsTest {
             needed(1, NAKED_PAIR, 0, NAKED_PAIR);
             needed(2, INTERSECTION_REMOVAL, 0, INTERSECTION_REMOVAL);
             single(3);
-            moves.add(Analysed.unjudged(place(4, 4), true, false, 5_000, 0));
+            moves.add(Analyzed.unjudged(place(4, 4), true, false, 5_000, 0));
             withinBudget = false;
             assertMoments(new Moment(NAKED_PAIR, OWN));
         }
 
         @Test
-        void outOfTimeStraightAwayThereIsNothing() {
-            moves.add(Analysed.unjudged(place(4, 4), true, false, 5_000, 0));
+        void outOfTimeRightAwayThereIsNothing() {
+            moves.add(Analyzed.unjudged(place(4, 4), true, false, 5_000, 0));
             withinBudget = false;
             assertMoments();
         }
@@ -515,7 +515,7 @@ class SolvePatternsTest {
         SolvePatterns p = SolvePatterns.of(against(X_WING, NAKED_PAIR, 0, all));
         assertEquals(List.of(), p.heldUpBy());
         assertEquals(List.of(NAKED_PAIR), names(p.wins()));
-        // The other way round, it can't be how hard they are.
+        // The other way around, it can't be how hard they are.
         assertEquals(List.of(NAKED_PAIR), names(SolvePatterns.of(against(NAKED_PAIR, X_WING, 0, all)).heldUpBy()));
     }
 

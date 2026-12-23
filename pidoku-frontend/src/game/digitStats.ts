@@ -2,7 +2,7 @@ import type { DigitSolve } from '../api/client';
 import { rulesFor } from './rules';
 import { median, quantile } from './tuning';
 
-/** The Lab's maths on a supporter's kept solves, digit by digit. It describes how they solve, and gives no advice. */
+/** The Lab's math on a supporter's kept solves, digit by digit. It describes how they solve, and gives no advice. */
 
 export const MIN_FOR_CURVE = 5;
 /** Points along the curve: every 5% of the solve's time. */

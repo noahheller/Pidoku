@@ -20,7 +20,7 @@ public final class TestPuzzles {
     private TestPuzzles() {
     }
 
-    /** The fixture puzzle, labelled with any difficulty. */
+    /** The fixture puzzle, labeled with any difficulty. */
     public static GeneratedPuzzle generated(Difficulty difficulty) {
         return generated(difficulty, 42);
     }

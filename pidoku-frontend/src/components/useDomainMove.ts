@@ -11,7 +11,7 @@ let arrival: Moved | null = null;
 
 /**
  * Before the app renders: sends a browser with no account on the old address straight on to
- * pidoku.com (it has nothing to lose, and Firebase needn't even load), and on any address takes the
+ * pidoku.com (it has nothing to lose, and Firebase doesn't even need to load), and on any address takes the
  * `moved` marker off the URL, so the router never sees it and a reload or copied link doesn't repeat it.
  *
  * @returns true when leaving for pidoku.com, so nothing else needs to start
@@ -49,14 +49,14 @@ export function useDomainMove(): 'none' | 'ask' {
   const [state, setState] = useState<'none' | 'ask'>('none');
   useEffect(() => {
     if (!isOldHost(location.hostname)) return;
-    let cancelled = false;
+    let canceled = false;
     void existingAccount().then((account) => {
-      if (cancelled) return;
+      if (canceled) return;
       if (moveDecision(account) === 'ask') setState('ask');
       else void flushThenLeave('moved');
     });
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, []);
   return state;

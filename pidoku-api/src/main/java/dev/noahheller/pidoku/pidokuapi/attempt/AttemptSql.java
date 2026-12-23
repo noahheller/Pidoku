@@ -18,7 +18,7 @@ public final class AttemptSql {
 
     /**
      * True unless the attempt belongs to a party race that isn't over: those puzzles are played only
-     * on the race's page, and their share codes are kept back till it ends (RaceService), so lists
+     * on the race's page, and their share codes are kept back until it ends (RaceService), so lists
      * that link to a puzzle leave them out until then.
      */
     public static final String NOT_IN_RUNNING_RACE = """

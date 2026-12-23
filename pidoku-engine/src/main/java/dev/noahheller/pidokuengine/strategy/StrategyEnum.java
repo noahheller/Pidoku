@@ -64,7 +64,7 @@ public enum StrategyEnum {
 
     /**
      * True for the singles: one cell or one spot left for a digit. The combo lessons' second step
-     * is a single, so it's what an elimination opens up straight away, not a twin split.
+     * is a single, so it's what an elimination opens up right away, not a twin split.
      */
     public boolean isSingle() {
         return this == HIDDEN_SINGLE_BOX || this == HIDDEN_SINGLE_LINE || this == NAKED_SINGLE;

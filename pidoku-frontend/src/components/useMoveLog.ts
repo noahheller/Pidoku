@@ -3,7 +3,7 @@ import type { GameState } from '../game/game';
 import { appendEvents, diffEvents, emptyLog, hintEvent, isUntouched, lastBoard, RESTART, type Board, type LogEvent, type MoveLog } from '../game/moveLog';
 import { discardOpenSolve, finishSolve, loadOpenSolve, saveOpenSolve } from '../game/solveHistory';
 
-/** Unsaved events past this are written to IndexedDB straight away. */
+/** Unsaved events past this are written to IndexedDB right away. */
 const SAVE_EVERY = 20;
 
 export interface MoveLogControls {

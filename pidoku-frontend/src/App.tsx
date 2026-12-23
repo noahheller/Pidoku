@@ -153,7 +153,7 @@ function App() {
 }
 
 /**
- * A practice page: straight away once practice has loaded, otherwise on demand with a spinner.
+ * A practice page: right away once practice has loaded, otherwise on demand with a spinner.
  * Which of the two is picked once, when the page opens, so it isn't remounted (losing a lesson's
  * place) when practice finishes loading.
  */
@@ -211,7 +211,7 @@ function TutorialPage() {
 
 /**
  * Supporter-only looks (game/cosmetics.ts) show from what this browser last heard, so they're
- * there straight away and offline. When some are chosen, asks the API once a visit whether the
+ * there right away and offline. When some are chosen, asks the API once a visit whether the
  * badge is still there (it isn't for another player signed in here, say). Nobody else is asked:
  * a supporter picks their looks on /me/look, which says so itself.
  */

@@ -48,7 +48,7 @@ export function nearest(values: readonly number[], target: number): number {
   return best;
 }
 
-/** A tint of the theme's main colour, `strength` from 0 (the card) to 1 (the colour itself). */
+/** A tint of the theme's main color, `strength` from 0 (the card) to 1 (the color itself). */
 export function tint(strength: number): string {
   return `color-mix(in oklab, var(--color-primary) ${Math.round(strength * 100)}%, var(--color-base-100))`;
 }

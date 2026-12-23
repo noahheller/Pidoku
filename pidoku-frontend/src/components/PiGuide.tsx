@@ -10,7 +10,7 @@ const MOUTH = INK;
 /** Where the pupils look, per mood: ahead, up and away to think, down when it's gone wrong, up when it's right. */
 const LOOK: Record<PiMood, [number, number]> = { talk: [0, 0.5], think: [1.2, -1.2], oops: [0, 1.3], happy: [0, -0.5] };
 
-/** The eyes' centres, inside the glasses' lenses. */
+/** The eyes' centers, inside the glasses' lenses. */
 const EYES = [23.5, 40.5];
 const EYE_Y = 20.5;
 const LENS = 5.5;
@@ -42,7 +42,7 @@ function Brows({ mood }: { mood: PiMood }) {
   );
 }
 
-/** A four-pointed sparkle centred on (x, y). */
+/** A four-pointed sparkle centered on (x, y). */
 function Sparkle({ x, y, size }: { x: number; y: number; size: number }) {
   return <path d={`M${x} ${y - size} Q${x} ${y} ${x + size} ${y} Q${x} ${y} ${x} ${y + size} Q${x} ${y} ${x - size} ${y} Q${x} ${y} ${x} ${y - size} Z`} fill={GOLD} />;
 }
@@ -55,7 +55,7 @@ interface PiFaceProps {
 }
 
 /**
- * Pi: a chunky π in the theme's primary colour, with round glasses and a hat (the professor's
+ * Pi: a chunky π in the theme's primary color, with round glasses and a hat (the professor's
  * mortarboard unless told otherwise). Decoration only (hidden from screen readers): what Pi says
  * is in the bubble beside it. On happy it grins and hops once, motion allowing; the hat may react
  * too, drawn past the top of the box if it likes (the svg overflows).

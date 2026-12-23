@@ -88,7 +88,7 @@ export function lessonLink(strategy: string): { to: string; label: string } | nu
   return { to: `/practice/${strategy}`, label: `Practice ${techniques(strategy)}` };
 }
 
-/** An example solve's link: "Hard, 12 Dec". */
+/** An example solve's link: "Hard, Dec 12". */
 export function exampleLabel(example: PatternExample): string {
   return `${capitalize(example.difficulty)}, ${new Date(example.completedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
 }

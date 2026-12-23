@@ -101,7 +101,7 @@ describe('gapLine', () => {
 });
 
 describe('photoFinishes', () => {
-  it('marks neighbours less than a second apart', () => {
+  it('marks neighbors less than a second apart', () => {
     const entries = [entry(1, 'A', 100), entry(2, 'B', 100.5), entry(3, 'C', 110)];
     expect([...photoFinishes(entries)]).toEqual([0, 1]);
   });

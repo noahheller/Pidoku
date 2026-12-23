@@ -11,7 +11,7 @@ import {
   mostPlayed,
   odometer,
   playTime,
-  summarise,
+  summarize,
   timeSplit,
   timeTicks,
   whenPlayed,
@@ -22,7 +22,7 @@ const NOW = new Date(2026, 11, 23, 15, 0);
 /** A local time, as the server would send it. */
 const at = (month: number, day: number, hour = 12) => new Date(2026, month - 1, day, hour).toISOString();
 
-describe('summarise', () => {
+describe('summarize', () => {
   // The same cases as the API's StatsControllerTest: the two must agree.
   it('sums up each difficulty, easiest first, with penalties', () => {
     const solves = [
@@ -31,7 +31,7 @@ describe('summarise', () => {
       solve({ gameMs: 300_000, mistakes: 2, mistakePenaltyMs: 48_000 }),
       solve({ gameMs: 200_000 }),
     ].map((s) => ({ ...s, completedAt: at(12, 20) }));
-    const stats = summarise(solves, 'all', false, NOW);
+    const stats = summarize(solves, 'all', false, NOW);
     expect(stats.map((d) => d.difficulty)).toEqual(['easy', 'hard']);
     expect(stats[0]).toEqual({
       difficulty: 'easy',
@@ -47,20 +47,26 @@ describe('summarise', () => {
     });
   });
 
+  it('goes by the raw time when asked, penalties left out', () => {
+    const solves = [solve({ gameMs: 100_000, completedAt: at(12, 20) }), solve({ gameMs: 200_000, mistakes: 1, mistakePenaltyMs: 30_000, hintsUsed: 1, hintPenaltyMs: 90_000, completedAt: at(12, 20) })];
+    expect(summarize(solves, 'all', true, NOW, 'raw')[0]).toMatchObject({ averageMs: 150_000, medianMs: 150_000, bestMs: 100_000, recentAverageMs: 150_000 });
+    expect(summarize(solves, 'all', true, NOW, 'total')[0]).toMatchObject({ averageMs: 210_000, medianMs: 210_000, recentAverageMs: 210_000 });
+  });
+
   it('leaves assisted solves out unless asked, and says how many', () => {
     const solves = [solve({ gameMs: 300_000 }), solve({ gameMs: 100_000, hintsUsed: 2, hintPenaltyMs: 20_000 }), solve({ gameMs: 150_000, autoNotes: true })];
-    expect(summarise(solves, 'all', false, NOW)[0]).toMatchObject({ solved: 1, assisted: 2, bestMs: 300_000 });
+    expect(summarize(solves, 'all', false, NOW)[0]).toMatchObject({ solved: 1, assisted: 2, bestMs: 300_000 });
     // A hint makes a solve not clean; auto notes don't.
-    expect(summarise(solves, 'all', true, NOW)[0]).toMatchObject({ solved: 3, bestMs: 120_000, cleanSolves: 2 });
+    expect(summarize(solves, 'all', true, NOW)[0]).toMatchObject({ solved: 3, bestMs: 120_000, cleanSolves: 2 });
   });
 
   it('shows a difficulty with only assisted solves, with no times', () => {
-    expect(summarise([solve({ hintsUsed: 1 })], 'all', false, NOW)[0]).toMatchObject({ solved: 0, assisted: 1, averageMs: null, medianMs: null, bestMs: null, averageMistakes: 0 });
+    expect(summarize([solve({ hintsUsed: 1 })], 'all', false, NOW)[0]).toMatchObject({ solved: 0, assisted: 1, averageMs: null, medianMs: null, bestMs: null, averageMistakes: 0 });
   });
 
   it('only counts the last 30 days as recent', () => {
     const solves = [solve({ gameMs: 600_000, completedAt: at(11, 1) }), solve({ gameMs: 300_000, completedAt: at(12, 20) })];
-    expect(summarise(solves, 'all', false, NOW)[0]).toMatchObject({ averageMs: 450_000, recentSolved: 1, recentAverageMs: 300_000 });
+    expect(summarize(solves, 'all', false, NOW)[0]).toMatchObject({ averageMs: 450_000, recentSolved: 1, recentAverageMs: 300_000 });
   });
 
   it('goes by first solves from the source', () => {
@@ -102,7 +108,7 @@ describe('the calendar', () => {
     const weeks = calendar([solve({ completedAt: at(12, 23, 0), gameMs: 1000 }), solve({ completedAt: at(12, 23, 14), gameMs: 2000 }), solve({ completedAt: at(1, 1) })], NOW, 26);
     expect(weeks).toHaveLength(26);
     expect(weeks.slice(0, -1).every((w) => w.length === 7)).toBe(true);
-    // 23 December 2026 is a Wednesday.
+    // December 23, 2026 is a Wednesday.
     expect(weeks[25]).toEqual([
       { date: '2026-12-21', ms: 0, solves: 0 },
       { date: '2026-12-22', ms: 0, solves: 0 },
@@ -124,7 +130,7 @@ describe('the calendar', () => {
 });
 
 describe('the odometer', () => {
-  it('counts digits towards the next stretch of π', () => {
+  it('counts digits toward the next stretch of π', () => {
     const solves = Array.from({ length: 41 }, (_, i) => solve({ digits: 45, completedAt: at(12, 1 + (i % 20)) }));
     const o = odometer(solves, NOW);
     expect(o).toMatchObject({ digits: 1845, places: 1844, milestone: 3141 });

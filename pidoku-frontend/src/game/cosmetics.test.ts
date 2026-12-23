@@ -66,7 +66,7 @@ describe('options', () => {
     }
   });
 
-  it('turns an ink into a colour for light and dark themes', () => {
+  it('turns an ink into a color for light and dark themes', () => {
     expect(inkColor(inkOption('default'))).toBeNull();
     expect(inkColor(inkOption('teal'))).toBe('light-dark(#0b7285, #66d9e8)');
   });

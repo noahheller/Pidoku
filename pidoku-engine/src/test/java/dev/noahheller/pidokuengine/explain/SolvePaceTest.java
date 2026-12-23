@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Paces on a made-up strip of cells: no solver is involved, so it needn't be a real board. */
+/** Paces on a made-up strip of cells: no solver is involved, so it doesn't need to be a real board. */
 class SolvePaceTest {
 
     private static final int[] GIVENS = {3, 0, 0, 0, 0, 0};

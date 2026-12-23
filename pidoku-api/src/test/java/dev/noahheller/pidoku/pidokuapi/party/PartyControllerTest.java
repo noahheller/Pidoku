@@ -594,7 +594,7 @@ class PartyControllerTest extends IntegrationTest {
             assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.board.notes[" + cell + "]").isEqualTo((1 << 4) | (1 << 6));
             assertThat(board(player("bob"), code, 1)).bodyJson().extractingPath("$.board.notesVersion").isEqualTo(2);
 
-            // Filling the cell clears its notes, and a note there afterwards is left out.
+            // Filling the cell clears its notes, and a note there afterward is left out.
             MvcTestResult filled = move(google("host"), code, 1, cell, SOLUTION[cell]);
             assertThat(filled).hasStatusOk().bodyJson().extractingPath("$.board.notes[" + cell + "]").isEqualTo(0);
             assertThat(notes(player("bob"), code, 1, change(cell, 1 << 3, 0))).hasStatusOk()

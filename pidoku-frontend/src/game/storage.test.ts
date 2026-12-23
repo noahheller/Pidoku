@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearAllLocalData, loadHint, loadStatsIncludeAssisted, loadStatsSource, saveHint, saveStatsIncludeAssisted, saveStatsSource } from './storage';
+import { clearAllLocalData, loadHint, loadStatsFrame, loadStatsIncludeAssisted, loadStatsSource, loadStatsTime, saveHint, saveStatsFrame, saveStatsIncludeAssisted, saveStatsSource, saveStatsTime } from './storage';
 
 describe('clearAllLocalData', () => {
   let store: Map<string, string>;
@@ -34,6 +34,12 @@ describe('clearAllLocalData', () => {
     saveStatsIncludeAssisted(true);
     expect(loadStatsSource()).toBe('random');
     expect(loadStatsIncludeAssisted()).toBe(true);
+    expect([loadStatsTime(), loadStatsFrame()]).toEqual(['total', 'all']);
+    saveStatsTime('raw');
+    saveStatsFrame('90');
+    expect([loadStatsTime(), loadStatsFrame()]).toEqual(['raw', '90']);
+    store.set('pidoku:stats-frame', JSON.stringify('7'));
+    expect(loadStatsFrame()).toBe('all');
     store.set('pidoku:stats-source', JSON.stringify('campaign'));
     expect(loadStatsSource()).toBe('all');
   });

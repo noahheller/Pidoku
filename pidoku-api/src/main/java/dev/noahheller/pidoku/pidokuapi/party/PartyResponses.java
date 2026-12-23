@@ -64,7 +64,7 @@ public final class PartyResponses {
      * @param values       the digits placed, givens included, flat and row-major; 0 for empty
      * @param version      goes up with every digit placed, so a poll can tell if anything changed
      * @param notes        the team's notes when the party shares them, one bitmask per cell (bit d:
-     *                     digit d pencilled in); null when each player keeps their own
+     *                     digit d penciled in); null when each player keeps their own
      * @param notesVersion goes up with every change to the shared notes, so an older answer can be
      *                     told from a newer one
      */

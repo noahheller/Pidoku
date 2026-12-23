@@ -171,9 +171,9 @@ export async function existingAccount(): Promise<Account | null> {
  * - `linked`: the anonymous account is now a Google account, with the same player.
  * - `switched`: that Google account was already a player (signed in on another device), so this
  *   browser now uses it. The anonymous account's games are moved into it (see `afterSwitch`).
- * - `cancelled`: the player closed the Google window.
+ * - `canceled`: the player closed the Google window.
  */
-export type GoogleSignIn = 'linked' | 'switched' | 'cancelled';
+export type GoogleSignIn = 'linked' | 'switched' | 'canceled';
 
 /** A failed sign-in, with a message fit to show the player. */
 export class SignInError extends Error {
@@ -229,12 +229,12 @@ export async function signInWithGoogle(
       return 'switched';
     }
   } catch (e) {
-    if (isCancelled(e)) return 'cancelled';
+    if (isCanceled(e)) return 'canceled';
     throw googleError(e);
   }
 }
 
-function isCancelled(e: unknown): boolean {
+function isCanceled(e: unknown): boolean {
   const code = errorCode(e);
   return code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || code === 'auth/user-cancelled';
 }
@@ -258,10 +258,10 @@ function googleError(e: unknown): SignInError {
  * If Firebase still refuses to delete the sign-in, the browser is signed out instead: the data
  * is gone either way, and signing in again starts a new, empty player.
  *
- * @returns `cancelled` if the player closed the Google popup
+ * @returns `canceled` if the player closed the Google popup
  * @throws SignInError if the popup didn't work; whatever `deleteData` throws, with nothing deleted
  */
-export async function deleteAccount(deleteData: () => Promise<void>): Promise<'deleted' | 'cancelled'> {
+export async function deleteAccount(deleteData: () => Promise<void>): Promise<'deleted' | 'canceled'> {
   if (E2E_AUTH) {
     await deleteData();
     forgetE2eUid();
@@ -277,7 +277,7 @@ export async function deleteAccount(deleteData: () => Promise<void>): Promise<'d
     try {
       await reauthenticateWithPopup(user, new GoogleAuthProvider());
     } catch (e) {
-      if (isCancelled(e)) return 'cancelled';
+      if (isCanceled(e)) return 'canceled';
       throw googleError(e);
     }
   }

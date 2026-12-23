@@ -160,7 +160,7 @@ const Cell = memo(function Cell(props: CellProps) {
         : cleared
           ? 'outline-2 -outline-offset-3 outline-dashed outline-warning'
           : clash && 'outline-2 -outline-offset-3 outline-error/60';
-  // The player's own digits are in their ink: the theme's pen colour unless they picked another (--ink).
+  // The player's own digits are in their ink: the theme's pen color unless they picked another (--ink).
   const color = error ? 'text-error' : given ? 'text-base-content' : 'text-[color:var(--ink,var(--color-primary))]';
   const right = lastCol ? 'border-r-0' : boxRight ? 'border-r-2 border-r-base-content' : 'border-r border-r-base-300';
   const bottom = lastRow ? 'border-b-0' : boxBottom ? 'border-b-2 border-b-base-content' : 'border-b border-b-base-300';
@@ -168,7 +168,7 @@ const Cell = memo(function Cell(props: CellProps) {
     'relative grid aspect-square cursor-pointer place-items-center p-0',
     'text-[length:calc(100cqi/var(--size)*0.55)]',
     'focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-(--hl-line)',
-    // Hover is a neutral grey wash drawn as an inset shadow, so it shows where the pointer is without
+    // Hover is a neutral gray wash drawn as an inset shadow, so it shows where the pointer is without
     // looking like a selection and without replacing the peer/same-digit tint underneath.
     !selected && 'hover:shadow-[inset_0_0_0_100vmax_color-mix(in_oklab,var(--color-base-content)_9%,transparent)]',
     // Clues are printed; digits the player writes use the handwritten font.

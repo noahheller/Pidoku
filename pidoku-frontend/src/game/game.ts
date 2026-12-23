@@ -1,7 +1,7 @@
 import type { PuzzleDef } from './puzzleFile';
 import { candidateMask, EMPTY, isPlayable, isSolved, rulesFor, unitIsFullFor, type Rules } from './rules';
 
-/** notes[i] is a bitmask: bit (1 << d) set means digit d is pencilled into cell i. */
+/** notes[i] is a bitmask: bit (1 << d) set means digit d is penciled into cell i. */
 export interface GameState {
   puzzle: PuzzleDef;
   rules: Rules;
@@ -219,7 +219,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
 /**
  * Auto notes: every empty cell with no notes gets all its candidates, and cells the player has
- * pencilled keep their notes minus any that are no longer possible, so digits they ruled out stay
+ * penciled keep their notes minus any that are no longer possible, so digits they ruled out stay
  * ruled out. Wrong digits on the board don't count, so a mistake can't clear a true candidate.
  * One step on the undo stack.
  */

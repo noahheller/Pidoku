@@ -199,7 +199,7 @@ class AttemptControllerTest extends IntegrationTest {
         }
 
         @Test
-        void aCompletionSentStraightAwayIsNotLate() {
+        void aCompletionSentRightAwayIsNotLate() {
             long id = started("alice");
 
             var json = assertThat(complete("alice", id, SOLVED, 0)).hasStatusOk().bodyJson();
@@ -317,7 +317,7 @@ class AttemptControllerTest extends IntegrationTest {
         }
     }
 
-    /** A board: the givens with the first empty cell filled in, and a note pencilled in the next. */
+    /** A board: the givens with the first empty cell filled in, and a note penciled in the next. */
     private static String progressJson(int mistakes, long activeMs, boolean autoNotes) {
         int[] values = Grids.toCells(TestPuzzles.GIVENS);
         int[] notes = new int[values.length];

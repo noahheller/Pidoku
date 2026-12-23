@@ -44,7 +44,7 @@ public class PuzzleBatchGenerator {
             return 0;
         }
         // Daemon threads: generation can't be interrupted, so if the caller fails partway through,
-        // leftover attempts mustn't keep the JVM alive after the job exits.
+        // leftover attempts must not keep the JVM alive after the job exits.
         ExecutorService executor = Executors.newFixedThreadPool(Math.min(parallelism, count),
                 Thread.ofPlatform().name("puzzle-generator-", 1).daemon(true).factory());
         try {

@@ -82,7 +82,7 @@ public class AttemptService {
      * @param activeMs the client's own timer, paused while the tab was hidden; null if not sent.
      *                 Ignored for a party race, which is timed by the wall clock.
      * @param lateByMs how long ago the puzzle was solved, for a completion the client couldn't send
-     *                 at the time; null if sent straight away. Taken off the recorded time, except
+     *                 at the time; null if sent right away. Taken off the recorded time, except
      *                 in a party race.
      * @param autoNotesUsed the player used Auto notes
      * @throws AttemptNotFoundException if the player has no attempt with the id

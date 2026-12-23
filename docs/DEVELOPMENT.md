@@ -69,7 +69,7 @@ when the application starts. Hibernate only checks that the entities match the s
 (`ddl-auto=validate`), so a schema change always needs a migration.
 
 - **Never edit a migration that has run on a shared database.** Flyway stores a checksum of each
-  migration it applies, and refuses to start if a file changed afterwards. To change the schema,
+  migration it applies, and refuses to start if a file changed afterward. To change the schema,
   add the next version instead, e.g. `V3__create_players.sql`, even for a one-line fix.
 - Don't use `flyway repair` to get past a checksum mismatch. It only updates the stored checksum,
   so the database keeps the old schema while Flyway believes it has the new one.
@@ -97,7 +97,7 @@ production.
 
 To start over on `dev`, for example after a migration you were still editing has run there, use
 **Reset from parent** on the branch. It goes back to a copy of `main`, and the next startup
-re-applies your migrations. Run the generator job afterwards if you need puzzles in it.
+re-applies your migrations. Run the generator job afterward if you need puzzles in it.
 
 ### Container image
 

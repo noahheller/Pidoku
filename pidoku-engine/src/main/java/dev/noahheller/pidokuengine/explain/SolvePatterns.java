@@ -1,6 +1,6 @@
 package dev.noahheller.pidokuengine.explain;
 
-import dev.noahheller.pidokuengine.explain.SolveComparison.Analysed;
+import dev.noahheller.pidokuengine.explain.SolveComparison.Analyzed;
 import dev.noahheller.pidokuengine.explain.SolveComparison.Placement;
 import dev.noahheller.pidokuengine.explain.SolveComparison.Stuck;
 import dev.noahheller.pidokuengine.explain.SolveComparison.Unstuck;
@@ -160,7 +160,7 @@ public record SolvePatterns(boolean enough, List<Technique> wins, List<Technique
          *                   said they weren't stuck before
          */
         public static Solve of(Group group, List<Placement> log, SolveComparison comparison) {
-            List<Analysed> moves = comparison.moves();
+            List<Analyzed> moves = comparison.moves();
             int end = 0;
             while (end < log.size() && !log.get(end).isResumed()) end++;
             if (!comparison.withinBudget()) {
@@ -182,7 +182,7 @@ public record SolvePatterns(boolean enough, List<Technique> wins, List<Technique
             // The first move since the last correct digit new to the board.
             int since = 0;
             for (int i = 0; i < Math.min(end, moves.size()); i++) {
-                Analysed m = moves.get(i);
+                Analyzed m = moves.get(i);
                 if (!m.correct() || m.placement().isErase() || (m.direct() && m.technique() == null)) continue;
                 StrategyEnum technique = mixedFinds.contains(i) ? null : technique(m);
                 Outcome outcome = technique == null ? null : outcome(moves, since, i, stuckAt, HELD_UP_FACTOR * comparison.stuckAtMs());
@@ -193,12 +193,12 @@ public record SolvePatterns(boolean enough, List<Technique> wins, List<Technique
         }
 
         /** The digit wasn't there for a single to place: the solver worked out (or tried to) what it needed. */
-        private static boolean neededElimination(Analysed m) {
+        private static boolean neededElimination(Analyzed m) {
             return m.correct() && !m.direct() && m.technique() != null;
         }
 
         /** The one technique a digit is evidence of, or null (see {@link Moment}). */
-        private static StrategyEnum technique(Analysed m) {
+        private static StrategyEnum technique(Analyzed m) {
             if (!neededElimination(m) || m.before() == null || m.before().options() > 0) return null;
             StrategyEnum technique = m.technique();
             if (technique.placesDigits() || m.placedBy() == StrategyEnum.TWIN_SPLIT || m.before().easiest() != technique) return null;
@@ -206,7 +206,7 @@ public record SolvePatterns(boolean enough, List<Technique> wins, List<Technique
         }
 
         /** How digit {@code i} went, given the moves from {@code since} on (wrong digits and erases) before it; null if that isn't clear. */
-        private static Outcome outcome(List<Analysed> moves, int since, int i, Map<Integer, Stuck> stuckAt, long clearlyMs) {
+        private static Outcome outcome(List<Analyzed> moves, int since, int i, Map<Integer, Stuck> stuckAt, long clearlyMs) {
             Stuck stuck = stuckAt.get(i);
             if (stuck != null && clearly(stuck, clearlyMs)) return Outcome.HELD_UP;
             // A hint they said they weren't stuck at: not a stall, and not their own.

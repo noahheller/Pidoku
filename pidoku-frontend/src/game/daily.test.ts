@@ -65,7 +65,7 @@ describe('nextUnsolved', () => {
     expect(nextUnsolved(dailies, 'easy', solved('easy', 'medium'))?.id).toBe('hard');
   });
 
-  it('wraps round to an easier one after the hardest', () => {
+  it('wraps around to an easier one after the hardest', () => {
     expect(nextUnsolved(dailies, 'hard', solved('hard', 'easy'))?.id).toBe('medium');
   });
 

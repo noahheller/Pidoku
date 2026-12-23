@@ -71,7 +71,7 @@ test('patterns: wins first, then what holds them up, with its lesson and the sol
   await expect(page.getByText('You got past 12 of 14 on your own, across 11 puzzles.')).toBeVisible();
   const pairs = page.getByRole('list', { name: 'What keeps holding you up' }).getByRole('listitem');
   await expect(pairs).toContainText('Naked pairs held you up at 7 of 9, across 7 puzzles. On puzzles like these, techniques about as hard or harder held you up about 1 time in 10.');
-  await expect(pairs.getByRole('link', { name: 'Hard, 12 Dec' })).toHaveAttribute('href', '/p/ABCD2345/breakdown');
+  await expect(pairs.getByRole('link', { name: 'Hard, Dec 12' })).toHaveAttribute('href', '/p/ABCD2345/breakdown');
   await expect(page.getByText("12 solves aren't counted: we don't know when you filled in notes on them, and that can look like being stuck.")).toBeVisible();
   // Few solves: an early read. With more, it isn't said.
   await expect(page.getByText('Early days: this is from 12 solves, so it may change as you solve more.')).toBeVisible();

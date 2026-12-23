@@ -129,7 +129,7 @@ class PuzzleAnalysisTest {
             assertTrue(Files.exists(out.resolve(file)), file);
         }
         List<Map<String, String>> stuck = Csv.read(out.resolve("stuck.csv"));
-        assertTrue(!stuck.isEmpty(), "unfinished attempts should be analysed");
+        assertTrue(!stuck.isEmpty(), "unfinished attempts should be analyzed");
     }
 
     private static List<JsonNode> golden() throws IOException {

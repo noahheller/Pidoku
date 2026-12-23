@@ -1,10 +1,10 @@
 /**
- * How the game looks to this player: board theme, ink colour, digit style and what plays on a
+ * How the game looks to this player: board theme, ink color, digit style and what plays on a
  * solve. Only the player who picked them ever sees them, so nothing here reaches the API. Most
  * options are a thank-you for supporters on Ko-fi; a few are free for everyone.
  *
  * Locked options are gated in the browser on the player's supporter badge (`supporterSince`
- * from `/api/players/me`). Getting around that only changes colours on one's own screen, so
+ * from `/api/players/me`). Getting around that only changes colors on one's own screen, so
  * the server doesn't need to know. Anything other players would see (a badge choice, say) would
  * need checking on the server instead.
  */
@@ -33,7 +33,7 @@ export interface ThemeOption extends CosmeticOption<ThemeId> {
 }
 
 export interface InkOption extends CosmeticOption<InkId> {
-  /** The colour on light themes and on dark ones; null keeps the theme's own pen colour. */
+  /** The color on light themes and on dark ones; null keeps the theme's own pen color. */
   color: { light: string; dark: string } | null;
 }
 
@@ -52,7 +52,7 @@ export const THEMES: readonly ThemeOption[] = [
 
 /**
  * No red, violet or amber: red marks mistakes, violet is notes mode and amber is a hint's
- * highlight, and a player's own digits mustn't look like any of them.
+ * highlight, and a player's own digits must not look like any of them.
  */
 export const INKS: readonly InkOption[] = [
   { id: 'default', label: 'Theme blue', supporterOnly: false, color: null },
@@ -129,7 +129,7 @@ export function inkOption(id: InkId): InkOption {
   return INKS.find((i) => i.id === id) ?? INKS[0];
 }
 
-/** An ink as a CSS colour that follows the theme's light or dark scheme; null for the theme's own. */
+/** An ink as a CSS color that follows the theme's light or dark scheme; null for the theme's own. */
 export function inkColor(ink: InkOption): string | null {
   return ink.color && `light-dark(${ink.color.light}, ${ink.color.dark})`;
 }

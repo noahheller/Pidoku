@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { BackLink } from './SubPage';
 
 const CONTACT = 'pidoku@googlegroups.com';
-const UPDATED = '23 December 2026';
+const UPDATED = 'December 23, 2026';
 
 /** `/privacy`: what Pidoku keeps about players, who sees it, and how to delete it. */
 export function PrivacyPage() {
@@ -53,7 +53,7 @@ export function PrivacyPage() {
         </Item>
         <Item name="How supporters solved a puzzle">
           If you're a supporter when you finish a puzzle, the digits you wrote and erased, and when, are kept with your account, so you can compare your solve with the solver's
-          on any device, and see your patterns and the Lab&apos;s maths across your solves. Two more things are kept with it, so that a pause isn't taken for being stuck: when you filled in notes across the board (the times you started and finished, not what you
+          on any device, and see your patterns and the Lab&apos;s math across your solves. Two more things are kept with it, so that a pause isn't taken for being stuck: when you filled in notes across the board (the times you started and finished, not what you
           noted), and the moments you mark &quot;I wasn&apos;t stuck&quot;. Your notes themselves aren't kept. Only your latest solve of each puzzle is kept, for up to a year, or 90 days once you're no
           longer a supporter.
         </Item>
@@ -91,7 +91,7 @@ export function PrivacyPage() {
             People you may know: players signed in with Google may be shown you as a suggestion if you share a friend, with the names of up to two of those friends, unless your profile
             is private.
           </li>
-          <li>The people in a party you join: your name, and while it runs, how far you've got (not your digits, except on a co-op party's shared boards).</li>
+          <li>The people in a party you join: your name, and while it runs, how far you've gotten (not your digits, except on a co-op party's shared boards).</li>
           <li>Nobody else sees your email, and no one but you sees your unfinished games.</li>
         </ul>
         <p>
@@ -105,7 +105,7 @@ export function PrivacyPage() {
           <Link to="/me/account" className="link link-primary">
             You › Account &amp; privacy
           </Link>
-          , choose <strong>Delete my account</strong>. It deletes straight away and for good your name, friends and friend requests, every solve and game in progress (so your times leave the leaderboards), your
+          , choose <strong>Delete my account</strong>. It deletes right away and for good your name, friends and friend requests, every solve and game in progress (so your times leave the leaderboards), your
           place in parties, your game events, the record of how you solved puzzles, your supporter code and tip records, your sign-in, and
           Pidoku's data in that browser. Database backups can hold a copy for a short while until they expire.
         </p>

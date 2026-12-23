@@ -6,7 +6,7 @@ import { loadCosmetics, loadSupporterFlag, saveCosmetics, saveSupporterFlag } fr
 /**
  * The player's cosmetics for the whole app: what they chose (kept in localStorage), whether
  * they're a supporter (as the API last said), and the result applied to `<html>`. The theme is
- * `data-theme`, the digit style `data-digits` (see index.css), and the ink colour the `--ink`
+ * `data-theme`, the digit style `data-digits` (see index.css), and the ink color the `--ink`
  * variable the board reads.
  */
 interface CosmeticsState {

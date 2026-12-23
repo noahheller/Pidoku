@@ -28,7 +28,7 @@ interface DrillBoardProps {
    * Singles don't use it: their boards are just digits, as in a game.
    */
   area?: readonly UnitRef[] | null;
-  /** Hint `level` (1 or 2): the move to hint towards. Locally for a lesson; the server records it for a drill. */
+  /** Hint `level` (1 or 2): the move to hint toward. Locally for a lesson; the server records it for a drill. */
   hint: (level: number) => Promise<ExplainedMove>;
   /** Hints shown from the start: those already looked at, for a drill picked up again, or a lesson's free first one. */
   initialHints?: number;
@@ -54,7 +54,7 @@ function doneName(move: ExplainedMove | null, fallback: string): string {
 
 /**
  * A "find the move" board: the digits are fixed, and the player finds one move the technique makes.
- * A single's board is just digits (written with Notes off, answered straight away); the other
+ * A single's board is just digits (written with Notes off, answered right away); the other
  * techniques' boards have the solver's notes, the area to look in shaded, and candidates taken out
  * with Notes on and sent with Check. A wrong answer puts the board back as it was, so the player
  * can try again or give up with Show me.
