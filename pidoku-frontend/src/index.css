@@ -2,13 +2,15 @@
 @import '@fontsource-variable/recursive/casl.css';
 @import 'tailwindcss';
 
+/*
+ * No stock themes: every theme is defined below, and light and dark take what they don't set from
+ * daisyUI's own. Its stock light theme would win over ours when Light is picked in Look & feel.
+ */
 @plugin 'daisyui' {
-  themes:
-    light --default,
-    dark --prefersdark;
+  themes: false;
 }
 
-/* Pidoku's colours on top of daisyUI's stock themes: blue for pen, violet (secondary) for notes mode. */
+/* Pidoku's colours on top of daisyUI's light and dark: blue for pen, violet (secondary) for notes mode. */
 @plugin 'daisyui/theme' {
   name: 'light';
   default: true;
