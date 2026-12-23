@@ -64,7 +64,7 @@ export function PrivacyPage() {
 
       <Section title="What stays in your browser">
         <p>
-          Games in progress, your results, your recent puzzles and settings like the leaderboard filters are saved in this browser's storage. They stay on your device, apart from
+          Games in progress, your results, your recent puzzles, the current daily puzzles and settings like the leaderboard filters are saved in this browser's storage. They stay on your device, apart from
           solves and games in progress on Pidoku's puzzles, which are sent to the server as above.
         </p>
         <p>

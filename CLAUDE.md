@@ -164,6 +164,7 @@ API tests extend `support/IntegrationTest` (full app + Testcontainers Postgres, 
   `seo.test.ts` fails until it has one. Prerendering runs the app in Node with no storage and no effects,
   so code that runs during render must cope with `localStorage` being missing.
 - Complete daily responses are CDN-cached by Firebase Hosting, so an API change that alters them needs
-  a hosting deploy to clear the cache.
+  a hosting deploy to clear the cache. The CDN often misses at this traffic, so the browser also keeps
+  today's and tomorrow's dailies (`src/api/dailies.ts`), shown at once and refreshed in the background.
 - "Today" is the player's local date. The API only serves dates that are today somewhere (UTC yesterday
   to tomorrow). The e2e tests run in UTC.

@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { fetchDailyOn, localDate, type DailyPuzzles } from './client';
+import { useEffect, useMemo, useState } from 'react';
+import { loadDailies } from '../game/storage';
+import { localDate, type DailyPuzzles } from './client';
+import { fetchTodaysDailies, keepTomorrowsDailies } from './dailies';
 import { useLoad, type Load } from './useLoad';
 
 /** How often an open page checks whether the player's date has changed. */
@@ -9,6 +11,10 @@ const DATE_CHECK_MS = 60_000;
  * Loads today's daily puzzles on mount, and again when the player's local date changes while the
  * page is open (left open past midnight), so it never keeps showing yesterday's. `retry` loads
  * them again.
+ *
+ * Dailies this browser already has (from an earlier visit, or fetched the day before) show straight
+ * away, and stay if the API can't be reached; the fetched ones replace them when they arrive. On a
+ * cold start that's several seconds sooner, as the CDN often doesn't have the day's dailies.
  */
 export function useDaily(): { state: Load<DailyPuzzles>; retry: () => void } {
   const [today, setToday] = useState(() => localDate(new Date()));
@@ -26,6 +32,14 @@ export function useDaily(): { state: Load<DailyPuzzles>; retry: () => void } {
   }, []);
 
   // Keyed by the date, so yesterday's puzzles give way to the loading state until today's arrive.
-  const { state, reload } = useLoad(today, (signal) => fetchDailyOn(today, signal));
-  return { state, retry: reload };
+  const { state, reload } = useLoad(today, (signal) => fetchTodaysDailies(today, signal));
+  const saved = useMemo(() => loadDailies(today), [today]);
+
+  // After today's have arrived, so it never competes with them for a starting API.
+  const arrived = state.status === 'loaded';
+  useEffect(() => {
+    if (arrived) void keepTomorrowsDailies(new Date());
+  }, [arrived, today]);
+
+  return { state: !arrived && saved ? { status: 'loaded', value: saved } : state, retry: reload };
 }

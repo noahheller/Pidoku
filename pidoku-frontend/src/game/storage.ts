@@ -1,4 +1,4 @@
-import type { Hint, StatsSource, Streak } from '../api/client';
+import type { DailyPuzzles, Hint, StatsSource, Streak } from '../api/client';
 import { clearSolves } from './solveHistory';
 import type { Cosmetics } from './cosmetics';
 import type { SavedProgress } from './game';
@@ -7,6 +7,7 @@ import { parseTuning, type Tuning } from './tuning';
 
 const PROGRESS_PREFIX = 'pidoku:progress:';
 const CUSTOM_PUZZLES_KEY = 'pidoku:custom-puzzles';
+const DAILIES_KEY = 'pidoku:dailies';
 const PENDING_COMPLETIONS_KEY = 'pidoku:pending-completions';
 const RESULT_PREFIX = 'pidoku:result:';
 const HINT_PREFIX = 'pidoku:hint:';
@@ -77,6 +78,22 @@ export function loadRecentPuzzles(): PuzzleDef[] {
 
 export function saveRecentPuzzles(puzzles: PuzzleDef[]): void {
   write(CUSTOM_PUZZLES_KEY, puzzles);
+}
+
+function savedDailies(): DailyPuzzles[] {
+  const saved = read<DailyPuzzles[]>(DAILIES_KEY);
+  if (!Array.isArray(saved)) return [];
+  return saved.filter((d) => typeof d?.date === 'string' && Array.isArray(d.puzzles) && d.puzzles.length > 0 && d.puzzles.every((p) => Array.isArray(p?.givens)));
+}
+
+/** A date's dailies as this browser last fetched them (see api/dailies.ts), or null if it hasn't. */
+export function loadDailies(date: string): DailyPuzzles | null {
+  return savedDailies().find((d) => d.date === date) ?? null;
+}
+
+/** Keeps a date's dailies, and forgets those from before `today`. */
+export function saveDailies(dailies: DailyPuzzles, today: string): void {
+  write(DAILIES_KEY, [...savedDailies().filter((d) => d.date !== dailies.date && d.date >= today), dailies]);
 }
 
 /** A solved puzzle the API hasn't been told about yet (see api/completions.ts). */

@@ -79,3 +79,16 @@ test('opening a share link counts the visit, then drops ?ref=share from the addr
   await expect.poll(() => events.find((e) => e.type === 'share_arrival')?.detail).toEqual({ shareCode: hard.shareCode, newVisitor: true });
   await context.close();
 });
+
+test("today's dailies show straight away on the next visit, before the API answers", async ({ browser, request }) => {
+  await dailies(request);
+  const { page, context } = await newPlayer(browser);
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: /^Daily Easy/ }).first()).toBeVisible();
+
+  // The API never answers: as on a cold start, only for good.
+  await page.route('**/api/puzzles/daily/*', () => {});
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Today' }).getByRole('button', { name: /Daily Easy/ })).toBeVisible();
+  await context.close();
+});
