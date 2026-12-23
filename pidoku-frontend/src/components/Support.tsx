@@ -26,7 +26,7 @@ export function SupportPage() {
 
 /**
  * A tip on Ko-fi with the player's single-use code in its message gives them a supporter badge on
- * leaderboards, unlimited practice drills, the combo lessons and the supporter looks (LookAndFeel). The code is how the tip finds the
+ * leaderboards, unlimited practice drills, the combo lessons, the Lab and the supporter looks (LookAndFeel). The code is how the tip finds the
  * player: Ko-fi's details about the payer (name, email) are never kept.
  */
 export function SupportSection({ player, account, kofiUrl = KOFI_URL }: { player: Player; account: Account | null; kofiUrl?: string | null }) {
@@ -40,7 +40,11 @@ export function SupportSection({ player, account, kofiUrl = KOFI_URL }: { player
           <Link to="/practice" className="link link-primary">
             practice drills
           </Link>{' '}
-          and the combo lessons, and every theme, ink, digit style and celebration under{' '}
+          and the combo lessons,{' '}
+          <Link to="/me/stats/lab" className="link link-primary">
+            the Lab
+          </Link>
+          , and every theme, ink, digit style and celebration under{' '}
           <Link to="/me/look" className="link link-primary">
             Look &amp; feel
           </Link>{' '}
@@ -101,7 +105,7 @@ function SupportSteps({ kofiUrl, anonymous }: { kofiUrl: string; anonymous: bool
         <Link to="/practice" className="link link-primary">
           practice drills
         </Link>{' '}
-        (everyone gets {FREE_DRILLS} a day, and the lessons are free), the combo lessons (a technique, then the single it leaves), and all the board themes, inks, digit styles and solve celebrations under{' '}
+        (everyone gets {FREE_DRILLS} a day, and the lessons are free), the combo lessons (a technique, then the single it leaves), controls for your stats and the Lab (maths on your own solves), and all the board themes, inks, digit styles and solve celebrations under{' '}
         <Link to="/me/look" className="link link-primary">
           Look &amp; feel
         </Link>

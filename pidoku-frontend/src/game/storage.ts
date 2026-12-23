@@ -3,6 +3,7 @@ import { clearSolves } from './solveHistory';
 import type { Cosmetics } from './cosmetics';
 import type { SavedProgress } from './game';
 import type { PuzzleDef } from './puzzleFile';
+import { parseTuning, type Tuning } from './tuning';
 
 const PROGRESS_PREFIX = 'pidoku:progress:';
 const CUSTOM_PUZZLES_KEY = 'pidoku:custom-puzzles';
@@ -17,6 +18,7 @@ const LEADERBOARD_RANKING_KEY = 'pidoku:leaderboard-ranking';
 const LEADERBOARD_AUTO_NOTES_KEY = 'pidoku:leaderboard-auto-notes';
 const STATS_SOURCE_KEY = 'pidoku:stats-source';
 const STATS_ASSISTED_KEY = 'pidoku:stats-assisted';
+const STATS_TUNING_KEY = 'pidoku:stats-tuning';
 const BREAKDOWN_ALL_STEPS_KEY = 'pidoku:breakdown-all-steps';
 const NOT_STUCK_PREFIX = 'pidoku:not-stuck:';
 const HAS_ACCOUNT_KEY = 'pidoku:has-account';
@@ -255,6 +257,15 @@ export function loadStatsIncludeAssisted(): boolean {
 
 export function saveStatsIncludeAssisted(include: boolean): void {
   write(STATS_ASSISTED_KEY, include);
+}
+
+/** How a supporter last tuned the stats page's times (game/tuning.ts), checked as it's read. */
+export function loadTuning(): Tuning {
+  return parseTuning(read<unknown>(STATS_TUNING_KEY));
+}
+
+export function saveTuning(tuning: Tuning): void {
+  write(STATS_TUNING_KEY, tuning);
 }
 
 /** Whether a puzzle's breakdown last showed every step rather than only the key ones. Off unless turned on. */

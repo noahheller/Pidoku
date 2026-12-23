@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existingIdToken, idToken } from './auth';
-import { acceptFriendRequest, ApiError, sendFriendRequest, createSupporterCode, deletePlayer, fetchProfile, completeAttempt, fetchDailyOn, fetchDailySummary, fetchLeaderboard, fetchPuzzleLeaderboard, fetchRandom, fetchStats, localDate, removeFriend, startAttempt, toPuzzleDef, type ApiPuzzle, type Attempt, type Leaderboard } from './client';
+import { acceptFriendRequest, ApiError, sendFriendRequest, createSupporterCode, deletePlayer, fetchProfile, completeAttempt, fetchDailyOn, fetchDailySummary, fetchLeaderboard, fetchPuzzleLeaderboard, fetchRandom, fetchSolves, localDate, removeFriend, startAttempt, toPuzzleDef, type ApiPuzzle, type Attempt, type Leaderboard } from './client';
 
 // Signed out unless a test signs in: no test talks to Firebase.
 vi.mock('./auth', () => ({ idToken: vi.fn(), existingIdToken: vi.fn() }));
@@ -298,18 +298,14 @@ describe('fetchPuzzleLeaderboard', () => {
   });
 });
 
-describe('fetchStats', () => {
-  it("asks for the player's stats as of their date, with the switches", async () => {
+describe('the stats page', () => {
+  it("asks for the player's solves as of their date", async () => {
     signIn('token-1');
-    const stats = { source: 'daily', includeAssisted: true, currentStreak: 0, bestStreak: 0, dailiesSolved: 0, difficulties: [] };
-    const fetchMock = respond(200, stats);
-    await expect(fetchStats('daily', true, undefined, new Date(2026, 10, 26, 9))).resolves.toEqual(stats);
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/players/me/stats?today=2026-11-26&source=daily&assisted=true');
+    const solves = { supporter: false, currentStreak: 0, bestStreak: 0, unfinishedMs: 0, truncated: false, solves: [] };
+    const fetchMock = respond(200, solves);
+    await expect(fetchSolves(undefined, new Date(2026, 10, 26, 9))).resolves.toEqual(solves);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/players/me/stats/solves?today=2026-11-26');
     expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({ Authorization: 'Bearer token-1' });
-
-    const again = respond(200, { ...stats, source: 'all', includeAssisted: false });
-    await fetchStats('all', false, undefined, new Date(2026, 10, 26, 9));
-    expect(again.mock.calls.at(-1)?.[0]).toBe('/api/players/me/stats?today=2026-11-26&source=all');
   });
 });
 

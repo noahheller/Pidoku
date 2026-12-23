@@ -133,6 +133,10 @@ changes (`notStuck`, `takenBack`), so in the browser go through `src/api/notStuc
 What's kept is listed on the privacy page (`PrivacyPage.tsx`): keep the two in step.
 Prefer sending what the analysis needs in the request over storing new data. The wording, time lost,
 phases and tip retries are computed in the browser (`pidoku-frontend/src/game/breakdown.ts`).
+The stats page and the supporters' Lab (`/me/stats`, `/me/stats/lab`) do their sums in the browser from
+`SolvesService` (every finished puzzle; `counts` marks the one averages go by) and `DigitsService` (kept solves,
+timed by the engine's `SolvePace`). The maths is in `pidoku-frontend/src/game/{solveStats,tuning,lab,digitStats,piDigits}.ts`.
+After changing the Lab's learning curve or odds, run `node scripts/odds-check.mjs` in `pidoku-frontend`.
 Supporters also get `/me/patterns` (`PatternsService`: the latest 100 kept solves in one query, 1.5 s for
 all of them, nothing stored). `pidoku-frontend/src/game/patterns.ts` mirrors `SolvePatterns.MIN_TIMES` and
 `MIN_PUZZLES`, checked by `patterns.test.ts`.
