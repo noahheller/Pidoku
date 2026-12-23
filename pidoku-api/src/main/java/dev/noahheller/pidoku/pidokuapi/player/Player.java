@@ -13,7 +13,7 @@ import java.time.Instant;
 
 /**
  * One Firebase account (table {@code players}, created in V3). Rows are inserted by
- * {@link PlayerRepository#insertIfAbsent}, never through JPA; afterwards JPA only changes the
+ * {@link PlayerRepository#insertIfAbsent}, never through JPA; afterward JPA only changes the
  * display name, the profile and history visibility, and when they signed in with Google. Supporter status is only ever written by
  * SupporterService.
  */

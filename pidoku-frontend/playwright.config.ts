@@ -26,7 +26,7 @@ export default defineConfig({
     baseURL: `http://localhost:${WEB_PORT}`,
     // Dailies are by date; the API's dates and the browser's agree in UTC.
     timezoneId: 'UTC',
-    locale: 'en-GB',
+    locale: 'en-US',
     trace: 'retain-on-failure',
     launchOptions: { executablePath },
   },

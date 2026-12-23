@@ -16,7 +16,7 @@ describe('strategyName', () => {
 
   it('turns a technique it has no name for into words', () => {
     expect(strategyName('SWORDFISH')).toBe('Swordfish');
-    expect(strategyName('SIMPLE_COLOURING')).toBe('Simple colouring');
+    expect(strategyName('SIMPLE_COLORING')).toBe('Simple coloring');
   });
 
   it('has nothing for no technique', () => {

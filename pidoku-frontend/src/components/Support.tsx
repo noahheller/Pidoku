@@ -61,7 +61,7 @@ type CodeState = { status: 'none' } | { status: 'loading' } | { status: 'ready';
 
 /**
  * The tip only finds the player through the code in its message, so "Tip on Ko-fi" waits until
- * they've got the code and copied it (with the button or by hand). Pressed before that, it says
+ * they have the code and copied it (with the button or by hand). Pressed before that, it says
  * which step is missing and points at its button instead of opening Ko-fi.
  */
 function SupportSteps({ kofiUrl, anonymous }: { kofiUrl: string; anonymous: boolean }) {
@@ -105,7 +105,7 @@ function SupportSteps({ kofiUrl, anonymous }: { kofiUrl: string; anonymous: bool
         <Link to="/practice" className="link link-primary">
           practice drills
         </Link>{' '}
-        (everyone gets {FREE_DRILLS} a day, and the lessons are free), the combo lessons (a technique, then the single it leaves), controls for your stats and the Lab (maths on your own solves), and all the board themes, inks, digit styles and solve celebrations under{' '}
+        (everyone gets {FREE_DRILLS} a day, and the lessons are free), the combo lessons (a technique, then the single it leaves), controls for your stats and the Lab (math on your own solves), and all the board themes, inks, digit styles and solve celebrations under{' '}
         <Link to="/me/look" className="link link-primary">
           Look &amp; feel
         </Link>

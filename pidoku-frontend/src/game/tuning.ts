@@ -1,5 +1,5 @@
 /**
- * The maths behind the stats page's "Tune" panel, for supporters: which average, which solves are
+ * The math behind the stats page's "Tune" panel, for supporters: which average, which solves are
  * outliers, and how much to smooth. Everyone else gets DEFAULT_TUNING. Kept in this browser only.
  */
 
@@ -20,13 +20,11 @@ export interface Tuning {
   log: boolean;
   /** Solves in the running average. */
   window: number;
-  /** Times include the leaderboards' penalties. */
-  penalties: boolean;
   /** Leave out party races, whose clock never pauses. */
   noRaces: boolean;
 }
 
-export const DEFAULT_TUNING: Tuning = { outliers: 'off', k: 1.5, trim: 10, average: 'median', log: false, window: 10, penalties: true, noRaces: false };
+export const DEFAULT_TUNING: Tuning = { outliers: 'off', k: 1.5, trim: 10, average: 'median', log: false, window: 10, noRaces: false };
 
 export const K_RANGE = { min: 1, max: 5, step: 0.1 };
 export const TRIM_RANGE = { min: 5, max: 25, step: 5 };
@@ -50,7 +48,6 @@ export function parseTuning(saved: unknown): Tuning {
     average: AVERAGES.find((a) => a === s.average) ?? d.average,
     log: flag(s.log, d.log),
     window: Math.round(within(s.window, WINDOW_RANGE, d.window)),
-    penalties: flag(s.penalties, d.penalties),
     noRaces: flag(s.noRaces, d.noRaces),
   };
 }

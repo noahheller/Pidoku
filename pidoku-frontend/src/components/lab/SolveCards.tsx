@@ -7,7 +7,7 @@ import { MAX_WALK, piDigits, piWalk } from '../../game/piDigits';
 import { digitsWritten } from '../../game/solveStats';
 import { Legend, Numbers, Readout } from '../charts/parts';
 import { Plot } from '../charts/Plot';
-import { linePath, tint, usePick } from '../charts/useChart';
+import { linePath, usePick } from '../charts/useChart';
 import { Card } from '../SubPage';
 
 const CURVE = 'var(--color-base-content)';
@@ -90,7 +90,7 @@ function LearningCard({ fit, own }: { fit: Learning | null; own: number }) {
       </Readout>
       <Legend items={[{ label: 'A solve', color: 'var(--color-primary)' }, { label: 'The curve', color: CURVE }]} />
       <details className="text-xs text-base-content/70">
-        <summary className="w-fit cursor-pointer">The maths</summary>
+        <summary className="w-fit cursor-pointer">The math</summary>
         <p className="mt-1">
           The power law of practice: time = start × solves<sup>b</sup>. On logarithms that&apos;s a straight line, fitted by least squares with a level of its own for each difficulty and one slope for them all.
           Yours is b = {fit.slope.toFixed(3)}, from {fit.low.toFixed(3)} to {fit.high.toFixed(3)} with 95% confidence. It goes by the first time you solved each puzzle, without hints, auto notes or a race, and before penalties.
@@ -172,7 +172,7 @@ function OddsCard({ fit, own }: { fit: Learning | null; own: readonly StatsSolve
         {beaten / past.length < chance && fit.verdict === 'faster' && 'The odds are better than that because you keep getting faster.'}
       </p>
       <details className="text-xs text-base-content/70">
-        <summary className="w-fit cursor-pointer">The maths</summary>
+        <summary className="w-fit cursor-pointer">The math</summary>
         <p className="mt-1">
           The logarithm of your next time, going by your learning curve, follows Student&apos;s t distribution with {fit.df} degrees of freedom. It&apos;s the game&apos;s time before penalties, on a puzzle of
           middling hardness for its difficulty, solved on your own. It&apos;s an estimate: a hard board or an interrupted evening isn&apos;t in it.
@@ -218,7 +218,7 @@ export function PiFromSolvesCard({ solves }: { solves: readonly StatsSolve[] }) 
         </p>
       )}
       <details className="text-xs text-base-content/70">
-        <summary className="w-fit cursor-pointer">The maths</summary>
+        <summary className="w-fit cursor-pointer">The math</summary>
         <p className="mt-1">
           Pick two whole numbers at random and the chance they share no factor is 6/π². Your solve times in milliseconds are random enough. Of the {pairs.toLocaleString()} pairs they make, {coprime.toLocaleString()} share no
           factor, so π ≈ √(6 × {pairs.toLocaleString()} / {coprime.toLocaleString()}) = {pi.toFixed(4)}.
@@ -228,8 +228,18 @@ export function PiFromSolvesCard({ solves }: { solves: readonly StatsSolve[] }) 
   );
 }
 
-/** Easy to fiendish, light to dark. */
-const SHADES = Object.fromEntries(DIFFICULTIES.map((d, i) => [d, tint(0.35 + (0.65 * i) / (DIFFICULTIES.length - 1))])) as Record<Difficulty, string>;
+/**
+ * A color of its own per difficulty, for light and dark themes. Any two can meet on the walk, so they
+ * were picked by computer to keep every pair apart, for color-blind players too, on every theme's page.
+ */
+const WALK_COLORS: Record<Difficulty, string> = {
+  trivial: 'light-dark(#3fa66b, #56a700)',
+  easy: 'light-dark(#1096e9, #37dfe7)',
+  medium: 'light-dark(#6a5d00, #faec25)',
+  hard: 'light-dark(#f1660b, #f4a988)',
+  expert: 'light-dark(#a20f6b, #fb55b1)',
+  fiendish: 'light-dark(#4843aa, #8d90ff)',
+};
 
 export function PiWalkCard({ solves }: { solves: readonly StatsSolve[] }) {
   const written = digitsWritten(solves);
@@ -259,17 +269,17 @@ export function PiWalkCard({ solves }: { solves: readonly StatsSolve[] }) {
   return (
     <Card title={title}>
       <p className="text-sm">
-        One step for each of the {written.toLocaleString()} digits you&apos;ve written, following π&apos;s own: a 0 goes right, and each digit after it turns 36° further round.
+        One step for each of the {written.toLocaleString()} digits you&apos;ve written, following π&apos;s own: a 0 goes right, and each digit after it turns 36° farther around.
         {written > MAX_WALK && ` It stops at ${MAX_WALK.toLocaleString()}.`}
       </p>
       <svg
         viewBox={`${box.x * 10 - pad} ${box.y * 10 - pad} ${width} ${height}`}
         className="max-h-[28rem] w-full"
         role="img"
-        aria-label={`A drawing of ${(points.length - 1).toLocaleString()} steps along the digits of π, shaded by the difficulty of the puzzle each was written in.`}
+        aria-label={`A drawing of ${(points.length - 1).toLocaleString()} steps along the digits of π, colored by the difficulty of the puzzle each was written in.`}
       >
         {stretches.map((s, i) => (
-          <path key={i} d={s.path} fill="none" stroke={SHADES[s.difficulty]} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+          <path key={i} d={s.path} fill="none" style={{ stroke: WALK_COLORS[s.difficulty] }} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
         ))}
         <circle cx={0} cy={0} r={mark} className="fill-base-100 stroke-base-content" strokeWidth={2} vectorEffect="non-scaling-stroke" />
         <circle cx={end[0] * 10} cy={end[1] * 10} r={mark} className="fill-base-content" />
@@ -278,7 +288,7 @@ export function PiWalkCard({ solves }: { solves: readonly StatsSolve[] }) {
         items={[
           { label: 'Start', color: 'var(--color-base-content)', hollow: true },
           { label: 'You are here', color: 'var(--color-base-content)' },
-          ...used.map((d) => ({ label: capitalize(d), color: SHADES[d] })),
+          ...used.map((d) => ({ label: capitalize(d), color: WALK_COLORS[d] })),
         ]}
       />
     </Card>

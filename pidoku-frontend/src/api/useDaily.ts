@@ -12,7 +12,7 @@ const DATE_CHECK_MS = 60_000;
  * page is open (left open past midnight), so it never keeps showing yesterday's. `retry` loads
  * them again.
  *
- * Dailies this browser already has (from an earlier visit, or fetched the day before) show straight
+ * Dailies this browser already has (from an earlier visit, or fetched the day before) show right
  * away, and stay if the API can't be reached; the fetched ones replace them when they arrive. On a
  * cold start that's several seconds sooner, as the CDN often doesn't have the day's dailies.
  */

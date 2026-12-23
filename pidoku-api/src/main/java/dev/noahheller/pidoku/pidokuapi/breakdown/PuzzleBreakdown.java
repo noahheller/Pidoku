@@ -44,7 +44,7 @@ public record PuzzleBreakdown(
      *
      * @param source       {@code device} (the log the browser sent) or {@code account} (the one kept for a supporter)
      * @param partial      the log doesn't cover every empty cell (part of the solve was on another device)
-     * @param complete     every digit was analysed in the time allowed; if not, the hardest are unlabelled
+     * @param complete     every digit was analyzed in the time allowed; if not, the hardest are unlabeled
      * @param longestThink the correct digit the player took longest over; null if there's none
      * @param stuck        where they got stuck (see {@link Stuck})
      * @param moves        every digit and erase, in order; null without a supporter badge
@@ -156,7 +156,7 @@ public record PuzzleBreakdown(
      * @param t        the game clock when the digit went in
      * @param thinkMs  how long since the previous digit or erase
      * @param strategy what the board needed for it, e.g. {@code NAKED_PAIR}; null if unknown
-     * @param direct   a single placed it straight away; otherwise {@code strategy} is the hardest
+     * @param direct   a single placed it right away; otherwise {@code strategy} is the hardest
      *                 technique the solver needed to get there
      */
     public record Think(long t, long thinkMs, int cell, String strategy, boolean direct) {

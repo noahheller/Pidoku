@@ -26,7 +26,7 @@ own difficulty and the puzzle has to be generated on demand.
 - At each step the solver takes the easiest available move.
 - "Open moves" is Pelánek's dependency metric: the average number of cells fillable with a
   single over the first 25 steps. The reference is `min(15, empty cells at start ÷ 2)`, a
-  tweak so near-full boards aren't penalised.
+  tweak so near-full boards aren't penalized.
 - All weights are hand-picked and meant to be fitted later to real solve times. Pelánek's
   research supports the ingredients (hardest step plus summed difficulty plus open moves),
   but not these exact numbers.
@@ -40,7 +40,7 @@ own difficulty and the puzzle has to be generated on demand.
   leaderboard of the date and difficulty its puzzle belongs to, and streaks count consecutive
   local dates. (Changed from 00:00 UTC in milestone 2, which was mid-evening in the US.)
 - Consequences accepted for a game among friends: a date's puzzles are "today's" for about 50
-  hours worldwide, so a friend further east sees them first; a date's leaderboard stays open
+  hours worldwide, so a friend farther east sees them first; a date's leaderboard stays open
   that long; and setting a device clock forward shows the next date a few hours early. The
   API limits that by only serving dates that are today somewhere in the world (yesterday to
   tomorrow in UTC).
@@ -399,7 +399,7 @@ Decisions made while building it:
   - The frontend saves when the puzzle was solved alongside the queued completion, and sends
     how long ago that was (`lateByMs`) when it finally gets through.
   - The server records `elapsed_ms` minus that delay, never below zero, and sets
-    `attempts.late` (false for a completion sent straight away).
+    `attempts.late` (false for a completion sent right away).
   - Leaderboards (milestone 5) show late solves with a marker rather than leaving them off, so
     a dropped connection doesn't cost anyone their result, and they count for streaks.
   - The delay is the client's claim, so it can be faked for a faster time. Accepted like the
@@ -576,7 +576,7 @@ didn't change); hints will use it. A property test explains every move every str
 **Tutorial** (`/tutorial`, "How to play" on the home screen). Shown before the first puzzle a
 browser opens (a browser that had played or signed in before counts as having seen it), before
 any start screen or clock. Eight lessons on a nearly full 9×9 board: the rule, a box single, a
-row needing its second 5, pencilling a 1 into two cells, placing the row's second 1 and watching
+row needing its second 5, penciling a 1 into two cells, placing the row's second 1 and watching
 the other note clear itself, mistakes and undo, then the last cells with a "Show me" that
 highlights the next step. A wrong digit gets its own message. Not timed and not an attempt.
 - The board and the wording come from the engine: `./gradlew :pidoku-engine:exportTutorial`
@@ -687,7 +687,13 @@ detailed about themselves.
 - **Everyone** gets `/me/stats`: play time (a calendar, by difficulty), when they play, times solve by solve
   and how they spread, where the time went, the π odometer (digits written) and curiosities.
 - **Supporters** can tune the times chart (outlier rule and strictness, with a notch at π, which average,
-  log axis, smoothing, penalties, races). Settings stay in the browser, and never change a best or a count.
+  log axis, smoothing, races). Settings stay in the browser, and never change a best or a count.
+- **Total or raw times** (2026-12-23, everyone): one switch under "Your times" for the chart, how they spread
+  and each difficulty's card. Total has the leaderboards' penalties for mistakes and hints; raw is the game's
+  clock alone. It replaced the penalties setting in Tune. Play time, the curiosities and the Lab always go by raw.
+- **Time frame and zoom** (2026-12-23, everyone): the times chart goes back 30 days, 90 days, a year or all the
+  way, and zooms within that by dragging, buttons or + and −. The average and the spread go by the solves shown;
+  outliers and the running average are still worked out over all of them, so a dot never changes when zooming.
 - **The Lab** (`/me/stats/lab`, supporters): π from how many pairs of solve times share no factor, a walk
   along π's digits, the learning curve, the odds machine, and from kept solves, the shape of a solve, digit
   speeds and which cells go in first. It keeps to the "Rules for comparing with the solver" below:
@@ -788,7 +794,7 @@ pool puzzles from the same moment, either racing or on shared boards.
     the polls as a change too, so a note still on its way isn't lost and Undo only takes back the
     player's own. The server clears notes as digits fill cells, as the game does.
   - **Join by code.** A box under Party takes the 8-character code (or a pasted link), and joins
-    straight away. The lobby shows the code next to the link.
+    right away. The lobby shows the code next to the link.
   - **A race solve is the puzzle's solve.** The race board is kept under the party (its share code
     isn't sent until the end). Once the results reveal it, the board, result and move log are filed
     under the puzzle, so opening it (from Recent or the results) shows its result and breakdown.
@@ -936,7 +942,7 @@ real people took.
   So don't fit on per-puzzle medians alone: divide each solve by that player's own typical
   time first (e.g. their median over all their solves), so one solve of a puzzle is still a
   usable data point and fast and slow players don't skew a puzzle that only one of them played.
-- Fit a linear model predicting that normalised solve time from: hardest step
+- Fit a linear model predicting that normalized solve time from: hardest step
   (`max_step_cost`), top-10 step sum, dependency, bottlenecks (`bottleneck_steps`) and
   `clue_count`. Train on half the puzzles and test on the other half.
 - Start when there are a few hundred solves across at least a few dozen puzzles. With five
@@ -951,7 +957,7 @@ real people took.
   tuning starts, drop `pidoku.generator.daily-days-ahead` to about 7, or regenerate the future
   slots nobody has been served yet, as V5 did.
 
-## Monetisation and analytics
+## Monetization and analytics
 
 **Status: planned.** The goal is to break even, not to make a profit. The stack is cheap by
 design (Cloud Run scales to zero; Neon, Firebase Hosting and Auth have free tiers), so the main
@@ -972,12 +978,12 @@ rule is: don't add costs, or ads, before they're needed.
 
 ### Revenue by milestone
 Principles, for every step below:
-- **Break even, not profit.** Monetise only when a cost is above the free tiers or one is coming.
+- **Break even, not profit.** Monetize only when a cost is above the free tiers or one is coming.
 - **Never sell an advantage.** Paying never changes ranking, hints or penalties.
 - **Store the minimum.** No payer names, emails or amounts; supporting is opt-in, and deleting the
   account deletes it.
 
-- **Now, before monetising:** the Google Cloud budget alert ($5 a month) and a monthly look at the
+- **Now, before monetizing:** the Google Cloud budget alert ($5 a month) and a monthly look at the
   cost table above. Ads stay out: they'd earn pennies at this scale and make the daily loop worse
   for the friends it's meant for.
 - **v1: a tip jar.** ~~Ko-fi one-off tips with a supporter badge~~ built 2026-11-26 (below). Link
@@ -989,7 +995,7 @@ Principles, for every step below:
   supporters fund: e.g. everyone gets a few custom puzzles a day, supporters get more or get
   Fiendish, with a per-player rate limit for everyone. If monthly Ko-fi memberships come with it:
   each payment sets `players.supporter_until` about 35 days ahead (Ko-fi says nothing on a
-  cancellation, so the badge just runs out). Renewals carry no code, so they'd be recognised by an
+  cancellation, so the badge just runs out). Renewals carry no code, so they'd be recognized by an
   HMAC (server-side secret) of the Ko-fi email, never the email itself. Check Ko-fi's fee on
   memberships first (believed 5% without Ko-fi Gold). If a perk ever becomes worth forging, move
   to Stripe, whose webhooks are signed.
@@ -1068,13 +1074,13 @@ every move that counts as finding them (`board`, `answers`), so the player can t
 got stuck, graded in the browser as lessons are. The budget stays 300 ms; a solve takes 0 to 6 ms.
 
 In the browser each move gets a verdict (easiest move, another single, found the way on, worked
-ahead, long way round, right after a wrong try, after a hint, slip, wrong guess), shown as the
+ahead, long way around, right after a wrong try, after a hint, slip, wrong guess), shown as the
 replay's badge and caption, with "Show the easier move" when there was one. The headline adds the
 share of digits that were the easiest move there was and the time lost (past the player's usual
 think before the easiest move, on digits taken while an easier move was open; on wrong digits and
 erases; before hinted digits). "Part by part" splits the solve where the solver met its
 eliminations (opening, middle, finish) with time a digit and verdicts for each, and the replay has a
-timeline: a bar per move as tall as its think (cut off at six times the usual), coloured by verdict,
+timeline: a bar per move as tall as its think (cut off at six times the usual), colored by verdict,
 with the middle marked along the top. Trends across solves are for later.
 
 **Built around where the player got stuck (2026-12-19, phase 1 of a redesign).** The log says when
@@ -1237,7 +1243,7 @@ Rules:
 - Analytics rows carry `player_id` only, never emails or display names.
 - Don't log every keystroke; record an event only when it answers a question above.
 - Keep the privacy page (`/privacy`) up to date: it lists the game events (updated 2026-11-21).
-- First steps: the budget alert and share-link tracking. They show whether monetising is
+- First steps: the budget alert and share-link tracking. They show whether monetizing is
   needed at all and whether the game is spreading.
 - Done 2026-11-21: the `events` table, share-link tracking and the `abandoned` event (see "After
   v1"). Still to do: the page-view counter and Sentry.
@@ -1295,7 +1301,7 @@ are done before v1 is called done.
     elimination order depends on. The backtracker's `findNextCell` deliberately doesn't use the
     cache (the board changes at every node, and a full rebuild would lose its early exit); it
     computes each cell's mask directly, without allocating.
-  - *Proof of no behaviour change:* `GoldenTest` compares against `src/test/resources/golden/`:
+  - *Proof of no behavior change:* `GoldenTest` compares against `src/test/resources/golden/`:
     generated puzzles, scores and solve steps for every premade profile (seeds 1 and 2), and a hash per
     strategy of everything `findAll` returns (moves, elimination order, reasons) along the solves of
     200 seeded boards, plus the chosen moves and their explanations. The strategy hashes matter:
@@ -1318,7 +1324,7 @@ are done before v1 is called done.
     updated on `place`/`remove`. `canPlace` and a cell's candidates are now three ANDs, for both
     solvers. Outputs unchanged (`GoldenTest`); `SolverSearchStateTest` checks `canPlace` against the
     old count-based rule. The last-cell rule turns out to be implied by the counts, since no count
-    can exceed its frequency, but it's kept so the behaviour is exactly the old one.
+    can exceed its frequency, but it's kept so the behavior is exactly the old one.
 
     | | Trivial | Easy | Medium | Hard | Expert | Fiendish | all six |
     |---|---|---|---|---|---|---|---|
@@ -1387,7 +1393,7 @@ are done before v1 is called done.
 - **Mistakes on dailies.** Wrong digits always show in red and the Fastest board ignores
   mistakes, so tapping digits until one isn't red beats working a cell out. Decide between a
   time penalty per mistake on the Fastest board (e.g. +10 s, shown as "4:12 +20s") and a limit
-  of three mistakes per daily. Leaning towards the penalty: it keeps every solve and doesn't
+  of three mistakes per daily. Leaning toward the penalty: it keeps every solve and doesn't
   end anyone's streak; a limit could be offered later as an opt-in "hardcore" mode.
 - **Privacy page.** Done (2026-11-20): `/privacy`, linked from the home screen, `/me` and the
   Google sign-in button, with "Delete my account" on `/me` (`DELETE /api/players/me` plus the

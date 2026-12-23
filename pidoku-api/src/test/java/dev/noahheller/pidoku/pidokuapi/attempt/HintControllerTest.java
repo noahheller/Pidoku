@@ -177,7 +177,7 @@ class HintControllerTest extends IntegrationTest {
             long cost = hint.get("hintPenaltyMs").asLong() - penalty;
             penalty = hint.get("hintPenaltyMs").asLong();
             if (step == 3 && !hint.has("cell")) {
-                // In full straight away, for the first step's price.
+                // In full right away, for the first step's price.
                 assertThat(cost).isEqualTo(10_000);
                 assertThat(hint.get("text").asString()).isNotEmpty();
                 afterElimination = true;

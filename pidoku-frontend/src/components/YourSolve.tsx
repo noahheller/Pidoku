@@ -219,7 +219,7 @@ export function YourSolve({
               we know when it was.
             </p>
             <p className="mt-1">
-              We see when each digit went in, not what you were looking at. A way on is one the board offered then, the easiest the solver knows, and not the only one: you may have got there another way.
+              We see when each digit went in, not what you were looking at. A way on is one the board offered then, the easiest the solver knows, and not the only one: you may have gotten there another way.
             </p>
           </details>
         </Card>

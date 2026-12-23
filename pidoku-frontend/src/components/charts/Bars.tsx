@@ -2,7 +2,7 @@ import { Numbers, Readout } from './parts';
 import { nearest, pointIn, usePick, useWidth } from './useChart';
 
 export interface Bar {
-  /** Under the bar; empty to leave it unlabelled. */
+  /** Under the bar; empty to leave it unlabeled. */
   tick: string;
   /** The bar in full, for the line under the chart and the table. */
   name: string;

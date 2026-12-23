@@ -59,7 +59,7 @@ export type Lesson =
   | { kind: 'info'; title: string; body: string; highlight: BoardHighlight | null }
   /** Done once `digit` is in `step.cell`. */
   | { kind: 'place'; title: string; body: string; instruction: string; step: ExplainedStep }
-  /** Done once every one of `cells` has `digit` pencilled in. */
+  /** Done once every one of `cells` has `digit` penciled in. */
   | { kind: 'notes'; title: string; body: string; cells: number[]; digit: number; highlight: BoardHighlight }
   /** Done once the board is solved. */
   | { kind: 'finish'; title: string; body: string };
@@ -126,7 +126,7 @@ export const lessons: Lesson[] = [
   {
     kind: 'info',
     title: 'Notes clear themselves',
-    body: `The ${secondOne.digit} you pencilled beside it is gone: row ${noteRow + 1} now has both its ${secondOne.digit}s, so no other cell in it can be a ${secondOne.digit}. With only one ${secondOne.digit} in a row, the note stays, since the row can still take another.`,
+    body: `The ${secondOne.digit} you penciled beside it is gone: row ${noteRow + 1} now has both its ${secondOne.digit}s, so no other cell in it can be a ${secondOne.digit}. With only one ${secondOne.digit} in a row, the note stays, since the row can still take another.`,
     highlight: { area: rules.units[noteRow], pattern: noteCells.filter((i) => i !== secondOne.cell), blockers: [], target: null },
   },
   {

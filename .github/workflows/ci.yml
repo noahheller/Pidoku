@@ -92,7 +92,7 @@ jobs:
           retention-days: 7
 
   # Runs alongside the tests to save time. It only hands the image to the deploy job, which pushes it
-  # once the tests pass: Artifact Registry keeps the latest 3 images, so a failed run mustn't add one.
+  # once the tests pass: Artifact Registry keeps the latest 3 images, so a failed run must not add one.
   image:
     name: Build the API image
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

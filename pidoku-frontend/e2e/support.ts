@@ -29,7 +29,7 @@ export function today(offsetDays = 0): string {
 
 /**
  * A new player in their own browser context. `uid` makes two contexts the same player on two
- * devices. Unless `tutorial`, they've already seen the tutorial, so a puzzle opens straight away.
+ * devices. Unless `tutorial`, they've already seen the tutorial, so a puzzle opens right away.
  * A `google` player is signed in with Google as far as the API is concerned (its uid starts
  * `e2e-google-`, see the API's E2eConfiguration), which other players' profiles need.
  */

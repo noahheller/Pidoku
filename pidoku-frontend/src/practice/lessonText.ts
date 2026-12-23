@@ -132,7 +132,7 @@ const LESSON_TEXT: Record<string, LessonText> = {
     pi: 'This one only happens in Pidoku: in Sudoku no row, column or box needs a digit twice.',
   },
   INTERSECTION_REMOVAL: {
-    summary: 'A digit’s only places in a box all lie in one row or column, or the other way round.',
+    summary: 'A digit’s only places in a box all lie in one row or column, or the other way around.',
     idea: 'A box and a row (or column) overlap in three cells. If one of them can only put a digit in those three cells, the other can’t have that digit anywhere else.',
     sections: [
       {

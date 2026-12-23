@@ -83,7 +83,7 @@ public class PracticeController {
     }
 
     /**
-     * A hint: records how many the player has looked at and returns the move they point towards. A
+     * A hint: records how many the player has looked at and returns the move they point toward. A
      * drill solved after a hint doesn't count as first try. 409 if finished; 400 for a level other
      * than 1 or 2.
      */

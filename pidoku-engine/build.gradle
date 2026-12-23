@@ -69,7 +69,7 @@ tasks.register('updateGolden', JavaExec) {
 // ./gradlew :pidoku-engine:analyzePuzzles   (or --args="<data dir> <out dir>", relative to the repo root)
 tasks.register('analyzePuzzles', JavaExec) {
     group = 'pidoku'
-    description = 'Analyses exported puzzles and attempts: solve times against the score, stuck points, generator output.'
+    description = 'Analyzes exported puzzles and attempts: solve times against the score, stuck points, generator output.'
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'dev.noahheller.pidokuengine.calibration.PuzzleAnalysis'
     workingDir = rootProject.projectDir

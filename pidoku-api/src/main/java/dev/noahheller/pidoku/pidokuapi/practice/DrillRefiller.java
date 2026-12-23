@@ -20,7 +20,7 @@ import java.util.Map;
 
 /**
  * Cuts practice drills out of pool puzzles (the engine's {@link DrillExtractor}), for the
- * generator job. Only pool puzzles: a daily's board mustn't turn up as a drill before its day. A
+ * generator job. Only pool puzzles: a daily's board must not turn up as a drill before its day. A
  * solve gives dozens of hidden singles and maybe one triple, so at most {@value #PER_STRATEGY}
  * drills of a technique are kept from each puzzle, spread across its solve.
  *
@@ -72,7 +72,7 @@ public class DrillRefiller {
                 transaction.executeWithoutResult(status -> cut(source, fromPuzzle));
                 fromPuzzle.forEach((strategy, n) -> added.merge(strategy, n, Integer::sum));
             } catch (RuntimeException e) {
-                // One puzzle mustn't cost the others theirs; it's tried again next run.
+                // One puzzle must not cost the others theirs; it's tried again next run.
                 failed++;
                 log.warn("Couldn't cut drills from puzzle {}", source.id(), e);
             }

@@ -55,7 +55,7 @@ public final class TutorialExport {
             // The twist: row 4 already has one 5 and needs its second.
             new Guided(3, 6, StrategyEnum.HIDDEN_SINGLE_LINE, Unit.row(3)),
             // After the notes lesson: column 8 needs its second 1, which fills row 3's 1s and
-            // clears the 1 the player pencilled in beside it.
+            // clears the 1 the player penciled in beside it.
             new Guided(2, 7, StrategyEnum.HIDDEN_SINGLE_LINE, Unit.column(7)));
 
     private TutorialExport() {

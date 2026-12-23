@@ -41,12 +41,12 @@ import java.util.function.Supplier;
  * solver, and the three digits after it are the singles they are.
  *
  * <ul>
- *     <li>A correct digit a single places straight away is that single ({@code direct}).</li>
+ *     <li>A correct digit a single places right away is that single ({@code direct}).</li>
  *     <li>Otherwise the solver works on from that board until it fills the cell. The digit is
- *     labelled with the hardest technique it took on the way, the single that filled the cell is
+ *     labeled with the hardest technique it took on the way, the single that filled the cell is
  *     {@code placedBy}, and the eliminations it depended on are {@code found}: credited here,
  *     carried on.</li>
- *     <li>A wrong digit is labelled with the move the board needed then.</li>
+ *     <li>A wrong digit is labeled with the move the board needed then.</li>
  * </ul>
  *
  * <p>So a player's technique counts ({@code placedBy} and {@code found} over their correct digits)
@@ -60,13 +60,13 @@ import java.util.function.Supplier;
  * bounded by {@code budget}: past it, a digit's technique is left unknown (null).
  *
  * @param moves        the player's digits and erases, in order
- * @param withinBudget every digit was analysed before the budget ran out
+ * @param withinBudget every digit was analyzed before the budget ran out
  * @param tips         a way on from where the player was stuck longest, longest first (see {@link Tip})
  * @param stuck        where the player got stuck, longest first (see {@link Stuck})
  * @param notesPasses  where the player filled in notes across the board (see {@link NotesPass})
  * @param stuckAtMs    a find this slow, a digit, counts as being stuck (see {@link Stuck})
  */
-public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<Tip> tips, List<Stuck> stuck, List<NotesPass> notesPasses,
+public record SolveComparison(List<Analyzed> moves, boolean withinBudget, List<Tip> tips, List<Stuck> stuck, List<NotesPass> notesPasses,
                               long stuckAtMs) {
 
     /**
@@ -176,7 +176,7 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
      * @param technique for a correct digit, the technique that placed it, or the hardest the solver
      *                  needed to reach it; for a wrong one, the move the board needed; null for an
      *                  erase, a digit written again, or once the budget ran out
-     * @param direct    a correct digit a single placed straight away, on the board the player had
+     * @param direct    a correct digit a single placed right away, on the board the player had
      *                  (with their notes: then it can also have needed eliminations, which their
      *                  notes showed)
      * @param thinkMs   time since the previous placement or {@link Placement#RESUMED} marker (or since the start, for the first)
@@ -193,29 +193,29 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
      * @param check     what the player's notes back up of a correct digit; {@link NotesCheck#NOTHING} for anything else
      * @param mistake   why a wrong digit was wrong; null for anything else
      */
-    public record Analysed(Placement placement, boolean correct, StrategyEnum technique, boolean direct, long thinkMs,
+    public record Analyzed(Placement placement, boolean correct, StrategyEnum technique, boolean direct, long thinkMs,
                            StrategyEnum placedBy, List<StrategyEnum> found, List<List<Candidate>> removed, int hintSteps,
                            Context before, boolean cheapest, NotesCheck check, Mistake mistake) {
 
-        public Analysed {
+        public Analyzed {
             found = List.copyOf(found);
             removed = removed.stream().map(List::copyOf).toList();
             if (found.size() != removed.size()) throw new IllegalArgumentException("one list of candidates per elimination");
         }
 
         /** Before the notes and the wrong digits are judged (see {@link SolveComparison#judged}). */
-        Analysed(Placement placement, boolean correct, StrategyEnum technique, boolean direct, long thinkMs, StrategyEnum placedBy,
+        Analyzed(Placement placement, boolean correct, StrategyEnum technique, boolean direct, long thinkMs, StrategyEnum placedBy,
                  List<StrategyEnum> found, List<List<Candidate>> removed, int hintSteps, Context before, boolean cheapest) {
             this(placement, correct, technique, direct, thinkMs, placedBy, found, removed, hintSteps, before, cheapest, NotesCheck.NOTHING, null);
         }
 
-        private Analysed with(NotesCheck check, Mistake mistake) {
-            return new Analysed(placement, correct, technique, direct, thinkMs, placedBy, found, removed, hintSteps, before, cheapest, check, mistake);
+        private Analyzed with(NotesCheck check, Mistake mistake) {
+            return new Analyzed(placement, correct, technique, direct, thinkMs, placedBy, found, removed, hintSteps, before, cheapest, check, mistake);
         }
 
         /** Nothing judged: an erase, a digit written again, or one past the budget. */
-        static Analysed unjudged(Placement p, boolean correct, boolean direct, long thinkMs, int hintSteps) {
-            return new Analysed(p, correct, null, direct, thinkMs, null, List.of(), List.of(), hintSteps, null, false);
+        static Analyzed unjudged(Placement p, boolean correct, boolean direct, long thinkMs, int hintSteps) {
+            return new Analyzed(p, correct, null, direct, thinkMs, null, List.of(), List.of(), hintSteps, null, false);
         }
     }
 
@@ -433,7 +433,7 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
         // the strategies only rule out digits that aren't the solution's).
         int[][] board = ArrayUtils.copy(givens);
         List<Candidate> facts = new ArrayList<>();
-        List<Analysed> moves = new ArrayList<>(placements.size());
+        List<Analyzed> moves = new ArrayList<>(placements.size());
         List<Position> positions = new ArrayList<>(placements.size());
         List<NotesPass> notesPasses = new ArrayList<>();
         // Every digit written, wrong ones too: what a slip clashes with.
@@ -479,7 +479,7 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
             if (p.isErase()) {
                 // Erasing a correct digit takes it off the board; erasing a wrong one changes nothing judged.
                 if (givens[row][col] == PidokuRules.EMPTY) board[row][col] = PidokuRules.EMPTY;
-                moves.add(Analysed.unjudged(p, false, false, thinkMs, 0));
+                moves.add(Analyzed.unjudged(p, false, false, thinkMs, 0));
                 continue;
             }
             boolean correct = solution[row][col] == p.digit();
@@ -489,7 +489,7 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
                     SolverSearchState now = state(rules, board, facts, facts.size(), notesNow, solution);
                     before = context(now, singles(now, -1, -1, PidokuRules.EMPTY));
                 }
-                moves.add(new Analysed(p, false, before == null ? null : before.easiest(), false, thinkMs, null, List.of(), List.of(), 0,
+                moves.add(new Analyzed(p, false, before == null ? null : before.easiest(), false, thinkMs, null, List.of(), List.of(), 0,
                         before, false));
                 // Written over a correct digit, it takes that digit off the board, as an erase does.
                 if (givens[row][col] == PidokuRules.EMPTY) board[row][col] = PidokuRules.EMPTY;
@@ -497,7 +497,7 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
             }
             if (board[row][col] == p.digit()) {
                 // Written again (after an undo, say): nothing new to judge.
-                moves.add(Analysed.unjudged(p, true, true, thinkMs, 0));
+                moves.add(Analyzed.unjudged(p, true, true, thinkMs, 0));
                 continue;
             }
             // The hint steps taken since the last correct new digit go to this one.
@@ -525,22 +525,22 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
             boolean direct = open.own() != null;
             boolean cheapest = direct && open.ownCost() <= open.minCost() + 1e-9;
             if (onPlain.own() != null) {
-                moves.add(new Analysed(p, true, onPlain.own(), true, thinkMs, onPlain.own(), List.of(), List.of(), hinted, before, cheapest));
+                moves.add(new Analyzed(p, true, onPlain.own(), true, thinkMs, onPlain.own(), List.of(), List.of(), hinted, before, cheapest));
             } else if (System.nanoTime() < deadline) {
                 Route route = routeTo(fresh, row, col, deadline);
                 if (route == null) {
                     // Stuck, or the budget ran out on the way.
                     if (System.nanoTime() >= deadline) withinBudget = false;
-                    moves.add(new Analysed(p, true, direct ? open.own() : null, direct, thinkMs, direct ? open.own() : null, List.of(),
+                    moves.add(new Analyzed(p, true, direct ? open.own() : null, direct, thinkMs, direct ? open.own() : null, List.of(),
                             List.of(), hinted, before, cheapest));
                 } else {
                     facts.addAll(route.eliminated());
-                    moves.add(new Analysed(p, true, route.hardest(), direct, thinkMs, route.placedBy(), route.found(), route.removed(),
+                    moves.add(new Analyzed(p, true, route.hardest(), direct, thinkMs, route.placedBy(), route.found(), route.removed(),
                             hinted, before, cheapest));
                 }
             } else {
                 withinBudget = false;
-                moves.add(Analysed.unjudged(p, true, false, thinkMs, hinted));
+                moves.add(Analyzed.unjudged(p, true, false, thinkMs, hinted));
             }
             board[row][col] = p.digit();
         }
@@ -555,7 +555,7 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
     }
 
     /** A correct digit new to the board that the player found on their own: no hint, not written again. */
-    private static boolean ownDigit(Analysed m) {
+    private static boolean ownDigit(Analyzed m) {
         boolean rewrite = m.technique() == null && m.direct();
         return m.correct() && !m.placement().isErase() && !rewrite && m.hintSteps() == 0;
     }
@@ -567,7 +567,7 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
      * @param notStuck  the times of moves the player said they weren't stuck before
      * @param threshold set to the time a digit that counts as stuck
      */
-    private static List<Stuck> stuck(PidokuRules rules, int[][] solution, List<Analysed> moves, long[] thinks,
+    private static List<Stuck> stuck(PidokuRules rules, int[][] solution, List<Analyzed> moves, long[] thinks,
                                      List<Position> positions, List<Candidate> facts, Set<Long> notStuck, long[] threshold) {
         // The player's own digits in finds: one written within BURST_MS of the one before (also their own) was found with it.
         List<int[]> finds = new ArrayList<>();
@@ -587,7 +587,7 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
         Map<Integer, Integer> findAt = new HashMap<>();
         for (int[] f : finds) if (thinks[f[0]] / f[1] >= threshold[0]) findAt.put(f[0], f[1]);
         for (int i = 0; i < moves.size(); i++) {
-            Analysed m = moves.get(i);
+            Analyzed m = moves.get(i);
             Placement p = m.placement();
             Unstuck unstuck = null;
             int digits = 1;
@@ -614,13 +614,13 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
     }
 
     /** The moves with each correct digit's {@link NotesCheck} and each wrong one's {@link Mistake}: no solver runs, so past the budget too. */
-    private static List<Analysed> judged(PidokuRules rules, List<Analysed> moves, List<Position> positions) {
-        List<Analysed> judged = new ArrayList<>(moves.size());
+    private static List<Analyzed> judged(PidokuRules rules, List<Analyzed> moves, List<Position> positions) {
+        List<Analyzed> judged = new ArrayList<>(moves.size());
         List<Uncredited> pending = List.of();
         // The last digit written in each cell.
-        Map<Integer, Analysed> last = new HashMap<>();
+        Map<Integer, Analyzed> last = new HashMap<>();
         for (int i = 0; i < moves.size(); i++) {
-            Analysed m = moves.get(i);
+            Analyzed m = moves.get(i);
             Position at = positions.get(i);
             Placement p = m.placement();
             if (p.isErase()) {
@@ -652,7 +652,7 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
                     if (shown == Shown.NO) contradicted = true;
                 }
                 pending = still;
-                Analysed before = last.get(p.cell());
+                Analyzed before = last.get(p.cell());
                 boolean guessed = uncredited && before != null && before.mistake() != null && before.mistake().why() == Why.GUESS;
                 m = m.with(new NotesCheck(credited, contradicted ? m.technique() : null, guessed ? before.placement().digit() : 0), null);
             }
@@ -893,7 +893,7 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
      *
      * @param longest the moves they were stuck before, longest first
      */
-    private static List<Tip> tips(PidokuRules rules, int[][] solution, List<Analysed> moves, List<Integer> longest, List<Position> positions,
+    private static List<Tip> tips(PidokuRules rules, int[][] solution, List<Analyzed> moves, List<Integer> longest, List<Position> positions,
                                   List<Candidate> facts) {
         List<Tip> tips = new ArrayList<>();
         Set<Move> given = new HashSet<>();
@@ -932,7 +932,7 @@ public record SolveComparison(List<Analysed> moves, boolean withinBudget, List<T
     }
 
     /** One move of a tip before the player's digit {@code move} (index {@code i}), on the board as it stands. */
-    private static Tip tipAt(PidokuRules rules, int i, Analysed move, NextMove next, SolverSearchState state) {
+    private static Tip tipAt(PidokuRules rules, int i, Analyzed move, NextMove next, SolverSearchState state) {
         int size = rules.getSize();
         Placement p = move.placement();
         boolean sameCell = next.move().isPlacement() && next.move().getValue() == p.digit()

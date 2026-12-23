@@ -22,7 +22,7 @@ export const FREE_DRILLS = 3;
 /**
  * The techniques with a lesson, easiest first, with the engine's tier: what a profile's lesson
  * badges are out of. The same list as practice/lessons.json (a test checks), kept here so profiles
- * needn't load the lessons.
+ * doesn't need to load the lessons.
  */
 export const LESSON_TECHNIQUES: readonly { strategy: string; tier: string }[] = [
   { strategy: 'HIDDEN_SINGLE_BOX', tier: 'BEGINNER' },
@@ -173,7 +173,7 @@ const FIND: Record<string, string> = {
  * What to do on a board, as numbered steps shown above it: what to find, then what to tap.
  *
  * @param lookIn   the shaded area for a technique that works on notes (null if none)
- * @param notesOn  whether Notes is on right now: the steps say to switch it if it's the wrong way round
+ * @param notesOn  whether Notes is on right now: the steps say to switch it if it's the wrong way around
  * @param anySingle a combo's second stage: any single the technique left counts, so don't name one
  */
 export function boardSteps(strategy: string, lookIn: readonly UnitRef[] | null, notesOn: boolean, anySingle = false): string[] {
@@ -204,7 +204,7 @@ export interface PracticeHint {
 }
 
 /**
- * Hint `level` (1 or 2) towards `move`, a step short of giving it away (that's Show me):
+ * Hint `level` (1 or 2) toward `move`, a step short of giving it away (that's Show me):
  * - Hidden singles: 1 the row, column or box; 2 the digit, with the filled cells that rule it out.
  * - Naked single: 1 the cell's box; 2 the cell itself.
  * - Twin split: 1 the row, column or box that needs both copies; 2 the digit, the unit that links

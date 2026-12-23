@@ -80,7 +80,7 @@ test('opening a share link counts the visit, then drops ?ref=share from the addr
   await context.close();
 });
 
-test("today's dailies show straight away on the next visit, before the API answers", async ({ browser, request }) => {
+test("today's dailies show right away on the next visit, before the API answers", async ({ browser, request }) => {
   await dailies(request);
   const { page, context } = await newPlayer(browser);
   await page.goto('/');

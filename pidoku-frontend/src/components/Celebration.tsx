@@ -45,14 +45,14 @@ function PiCascade() {
   ));
 }
 
-/** Crust and cherry filling: always pie-coloured, whatever the theme. */
+/** Crust and cherry filling: always pie-colored, whatever the theme. */
 const PIE = { crust: '#e2a858', crustLight: '#f3cc85', crustDark: '#a8692a', filling: '#b3243b', fillingDark: '#6e1224' };
 const SLICES = 8;
 const CRUMBS = 14;
 
 /**
  * A whole pie, seen from above, pops up in the middle of the board, wobbles, and bursts into
- * slices that fly outwards in a shower of crumbs. Every slice draws the same whole pie, clipped
+ * slices that fly outward in a shower of crumbs. Every slice draws the same whole pie, clipped
  * to its own wedge, so together they're one pie with a π cut in its crust.
  */
 function PieBurst() {

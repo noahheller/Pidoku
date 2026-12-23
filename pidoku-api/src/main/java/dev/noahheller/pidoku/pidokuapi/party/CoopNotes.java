@@ -7,7 +7,7 @@ import java.util.stream.Collectors;
 
 /**
  * A co-op board's shared notes (V27): one bitmask per cell, bit {@code d} set when digit {@code d}
- * is pencilled in, as the frontend keeps them. Stored comma-separated.
+ * is penciled in, as the frontend keeps them. Stored comma-separated.
  */
 final class CoopNotes {
 

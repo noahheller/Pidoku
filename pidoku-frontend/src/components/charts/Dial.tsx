@@ -8,7 +8,7 @@ const HOLE = 14;
 const hourRange = (h: number) => `${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00`;
 const puzzles = (n: number) => `${n} ${n === 1 ? 'puzzle' : 'puzzles'}`;
 
-/** Puzzles finished in each hour, round a 24-hour clock with midnight at the top. A wedge's area is its share. */
+/** Puzzles finished in each hour, around a 24-hour clock with midnight at the top. A wedge's area is its share. */
 export function Dial({ hours }: { hours: readonly number[] }) {
   const { at, pick, onKeyDown } = usePick(24);
   const max = Math.max(1, ...hours);

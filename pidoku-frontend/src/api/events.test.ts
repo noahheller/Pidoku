@@ -20,7 +20,7 @@ beforeEach(() => {
 });
 
 describe('events', () => {
-  it('sends an event straight away when this browser has an account', async () => {
+  it('sends an event right away when this browser has an account', async () => {
     post.mockResolvedValue(true);
     recordEvent('share', { puzzleId: 5, detail: { method: 'copy' } }, false, at);
     await flushEvents();

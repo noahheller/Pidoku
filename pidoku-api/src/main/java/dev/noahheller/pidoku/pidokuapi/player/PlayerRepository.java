@@ -18,7 +18,7 @@ public interface PlayerRepository extends JpaRepository<Player, Long> {
     /**
      * Gives a player a friend code unless they have one. Safe when two requests arrive together:
      * the second changes nothing, so a code never changes once handed out. Clears the persistence
-     * context, so read the player again afterwards.
+     * context, so read the player again afterward.
      *
      * @return 1 if the code was assigned, 0 if the player already had one
      */

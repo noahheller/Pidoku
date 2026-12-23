@@ -6,7 +6,7 @@ import dev.noahheller.pidoku.pidokuapi.web.ApiIds;
 
 /**
  * What an analytics event records (table {@code events}, V8). Each answers a question in
- * docs/ROADMAP.md ("Monetisation and analytics"); don't add one that doesn't. Stored and sent by
+ * docs/ROADMAP.md ("Monetization and analytics"); don't add one that doesn't. Stored and sent by
  * {@link #id()}, e.g. {@code "share_arrival"}.
  */
 public enum EventType {

@@ -8,7 +8,7 @@ test('a game in progress carries on on another device', async ({ browser, reques
 
   await openDaily(laptop.page, 'Daily Easy');
   const filled = await fill(laptop.page, easy, 3);
-  // Leaving the game saves the board straight away.
+  // Leaving the game saves the board right away.
   const saved = laptop.page.waitForResponse((r) => r.url().includes('/progress') && r.request().method() === 'PUT');
   await laptop.page.getByRole('button', { name: 'Back to puzzles, pausing your clock' }).click();
   expect((await saved).status()).toBe(204);

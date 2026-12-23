@@ -184,7 +184,7 @@ public class PracticeService {
     /**
      * The player's unfinished drill of the technique, or a new one: one they haven't seen if
      * there is any, else the one they saw longest ago. An unfinished one that an engine change has
-     * left unanswerable is dropped (and doesn't count towards the limit), and a new one handed out.
+     * left unanswerable is dropped (and doesn't count toward the limit), and a new one handed out.
      *
      * @throws LessonRequiredException if they haven't finished the technique's lesson
      * @throws DrillLimitException     if they're out of free drills (only for a new one)

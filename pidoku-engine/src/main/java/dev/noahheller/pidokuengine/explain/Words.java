@@ -36,7 +36,7 @@ final class Words {
         };
     }
 
-    /** "top-left", "centre" and so on for 4×4 and 9×9 boards; "number 7" on bigger ones. */
+    /** "top-left", "center" and so on for 4×4 and 9×9 boards; "number 7" on bigger ones. */
     private static String boxName(int index, PidokuRules rules) {
         int perRow = rules.boxesPerRow();
         int row = index / perRow;
@@ -47,7 +47,7 @@ final class Words {
         if (perRow == 3) {
             String vertical = new String[]{"top", "middle", "bottom"}[row];
             String horizontal = new String[]{"left", "middle", "right"}[col];
-            if (row == 1 && col == 1) return "centre";
+            if (row == 1 && col == 1) return "center";
             return vertical + "-" + horizontal;
         }
         return "number " + (index + 1);

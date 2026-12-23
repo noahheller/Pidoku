@@ -39,7 +39,7 @@ export function filledCorrectly(givens: readonly number[], solution: readonly nu
   return filled;
 }
 
-/** "2 of 3 parties left this week", "No parties left until 14 Dec", or null for supporters. */
+/** "2 of 3 parties left this week", "No parties left until Dec 14", or null for supporters. */
 export function partiesLeftText(allowance: Pick<PartyAllowance, 'partiesLeft' | 'nextPartyAt'>): string | null {
   const { partiesLeft, nextPartyAt } = allowance;
   if (partiesLeft === null) return null;
@@ -88,7 +88,7 @@ export function partyPuzzleId(code: string, position: number): string {
 
 /**
  * A race puzzle the player solved, as the puzzle itself would have it saved had they solved it on
- * its own: so opening it afterwards (from Recent, or the results' links) shows the result and its
+ * its own: so opening it afterward (from Recent, or the results' links) shows the result and its
  * breakdown, not a fresh board. Its time is the race's for that puzzle. Null if they didn't solve it.
  */
 export function carriedRaceSolve(local: SavedProgress | null, split: { elapsedMs: number } | undefined): { progress: SavedProgress; result: RecordedResult } | null {

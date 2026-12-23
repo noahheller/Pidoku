@@ -578,7 +578,7 @@ public class PartyService {
     }
 
     /**
-     * Finishers by total time (ranked), then those still going by how far they've got, then those
+     * Finishers by total time (ranked), then those still going by how far they've gotten, then those
      * who left.
      */
     private static List<Member> ranked(List<Member> members) {

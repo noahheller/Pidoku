@@ -16,6 +16,14 @@ and the endpoints in `docs/API.md`.
 - **Never `git commit` or `git push`.** Leave changes uncommitted for the developer. Create new branches with `--no-track`.
 - Never edit a Flyway migration that has run on a shared database. Add the next `V<n>__*.sql` instead.
   Don't use `flyway repair`.
+- **Write American English everywhere**: the app's text, comments, docs and names ("color", "center", "math",
+  "practice", "toward"), never British. The stored party status `CANCELLED` keeps its spelling, and so do old migrations.
+- **Share screenshots after a large UI change** (a new feature, page or dialog, or a redesign; not a small fix or
+  wording change), without being asked. Show the new screens and their main states at desktop and phone sizes,
+  and in both light and dark. Take them from the running app, never a mock-up: a throwaway `pidoku-frontend/e2e/*.e2e.ts`
+  using `support.ts` and `page.screenshot` runs at both sizes (delete it afterward; run `npm run build:e2e` first if
+  a server is already up on :4181, or it shows the old build). Save them outside the repo, look at each one and fix
+  what's wrong, then end your message with each file's absolute path and what it shows. If you couldn't take them, say why.
 
 ## Commands
 
@@ -135,7 +143,7 @@ Prefer sending what the analysis needs in the request over storing new data. The
 phases and tip retries are computed in the browser (`pidoku-frontend/src/game/breakdown.ts`).
 The stats page and the supporters' Lab (`/me/stats`, `/me/stats/lab`) do their sums in the browser from
 `SolvesService` (every finished puzzle; `counts` marks the one averages go by) and `DigitsService` (kept solves,
-timed by the engine's `SolvePace`). The maths is in `pidoku-frontend/src/game/{solveStats,tuning,lab,digitStats,piDigits}.ts`.
+timed by the engine's `SolvePace`). The math is in `pidoku-frontend/src/game/{solveStats,tuning,lab,digitStats,piDigits}.ts`.
 After changing the Lab's learning curve or odds, run `node scripts/odds-check.mjs` in `pidoku-frontend`.
 Supporters also get `/me/patterns` (`PatternsService`: the latest 100 kept solves in one query, 1.5 s for
 all of them, nothing stored). `pidoku-frontend/src/game/patterns.ts` mirrors `SolvePatterns.MIN_TIMES` and

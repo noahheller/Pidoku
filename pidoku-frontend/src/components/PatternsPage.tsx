@@ -154,7 +154,7 @@ function HowItWorks() {
       </p>
       <p className="mt-1">
         A technique is listed only when it held you up more than half the time, and clearly more than others about as hard did on puzzles of the same difficulty, played the same way (with notes filled in
-        across the board, or without). One you&apos;ve got past the last few times isn&apos;t. The hardest techniques, X-Wings and W-Wings, have hardly anything as hard to be compared with, so don&apos;t expect them here.
+        across the board, or without). One you&apos;ve gotten past the last few times isn&apos;t. The hardest techniques, X-Wings and W-Wings, have hardly anything as hard to be compared with, so don&apos;t expect them here.
       </p>
       <p className="mt-1">
         It goes by up to 100 of your latest solves, the first time you solved each puzzle, and leaves out races. We see when each digit went in, not what you were looking at, so check it against the

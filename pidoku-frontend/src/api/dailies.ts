@@ -16,7 +16,7 @@ export async function fetchTodaysDailies(today: string, signal?: AbortSignal): P
 
 /**
  * Keeps tomorrow's dailies too, once the API serves them, so a player's first visit of the day has
- * them straight away. Asks only if this browser doesn't have them yet. Nobody is waiting for it, so
+ * them right away. Asks only if this browser doesn't have them yet. Nobody is waiting for it, so
  * failures don't matter: tomorrow's visit fetches them as usual.
  */
 export async function keepTomorrowsDailies(now: Date): Promise<void> {

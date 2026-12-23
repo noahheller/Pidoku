@@ -26,7 +26,7 @@ export function capitalize(text: string): string {
 }
 
 /**
- * "Tuesday, 17 November" for a YYYY-MM-DD date, in the player's locale. The date is already the
+ * "Tuesday, November 17" for a YYYY-MM-DD date, in the player's locale. The date is already the
  * player's local date, so it's formatted as written: parsing and printing both in UTC keeps the
  * player's time zone from shifting it by a day.
  */

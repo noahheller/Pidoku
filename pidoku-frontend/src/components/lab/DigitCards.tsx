@@ -51,17 +51,17 @@ function CurveCard({ solves }: { solves: readonly DigitSolve[] }) {
       </p>
       <Plot
         label="How much of the board you've filled as a solve goes on."
-        x={{ from: 0, to: 1, ticks: [0, 0.25, 0.5, 0.75, 1], text: percent, name: 'Time gone' }}
+        x={{ from: 0, to: 1, ticks: [0, 0.25, 0.5, 0.75, 1], text: percent, name: 'Time Elapsed' }}
         y={{ from: 0, to: 1, ticks: [0, 0.5, 1], text: percent }}
         band={points.map((p) => ({ x: p.time, low: p.low, high: p.high }))}
         lines={[{ points: points.map((p) => ({ x: p.time, y: p.filled })), color: 'var(--color-primary)' }]}
         pick={{ along: points.map((p) => p.time), ...picker }}
       />
       <Readout>
-        {at ? `${percent(at.time)} of the way through, you've usually filled ${percent(at.filled)}, and half the time between ${percent(at.low)} and ${percent(at.high)}.` : `From ${curve.solves} solves, each stretched to the same length. Reading the board and filling in notes count as time, so a slow stretch needn't be a hard one.`}
+        {at ? `${percent(at.time)} of the way through, you've usually filled ${percent(at.filled)}, and half the time between ${percent(at.low)} and ${percent(at.high)}.` : `From ${curve.solves} solves, each stretched to the same length. Reading the board and filling in notes count as time, so a slow stretch doesn't need to be a hard one.`}
       </Readout>
       <Legend items={[{ label: 'Your usual solve', color: 'var(--color-primary)' }, { label: 'The middle half of them', color: tint(0.25) }]} />
-      <Numbers label="How the board fills up" head={['Time gone', 'Filled', 'Middle half']} rows={points.map((p) => [percent(p.time), percent(p.filled), `${percent(p.low)}–${percent(p.high)}`])} />
+      <Numbers label="How the board fills up" head={['Time Elapsed', 'Filled', 'Middle half']} rows={points.map((p) => [percent(p.time), percent(p.filled), `${percent(p.low)}–${percent(p.high)}`])} />
     </Card>
   );
 }

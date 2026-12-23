@@ -14,14 +14,27 @@ import {
   mostPlayed,
   odometer,
   playTime,
-  rankedTime,
-  summarise,
+  summarize,
+  timeOf,
   timeSplit,
   whenPlayed,
+  type TimeKind,
 } from '../game/solveStats';
 import { cleanPercent, formatMistakes, trendLine } from '../game/stats';
-import { loadStatsIncludeAssisted, loadStatsSource, loadTuning, saveStatsIncludeAssisted, saveStatsSource, saveTuning } from '../game/storage';
-import { DEFAULT_TUNING, tuned, type AverageKind, type Tuning } from '../game/tuning';
+import {
+  loadStatsFrame,
+  loadStatsIncludeAssisted,
+  loadStatsSource,
+  loadStatsTime,
+  loadTuning,
+  saveStatsFrame,
+  saveStatsIncludeAssisted,
+  saveStatsSource,
+  saveStatsTime,
+  saveTuning,
+} from '../game/storage';
+import { inFrame, shownBy, type TimeFrame, type Zoom } from '../game/timeFrame';
+import { average, DEFAULT_TUNING, tuned, type AverageKind, type Tuning } from '../game/tuning';
 import { KOFI_URL } from '../support';
 import { Bars } from './charts/Bars';
 import { Calendar } from './charts/Calendar';
@@ -38,6 +51,18 @@ const SOURCES: [StatsSource, string][] = [
   ['random', 'Random'],
 ];
 
+const TIMES: [TimeKind, string][] = [
+  ['total', 'Total'],
+  ['raw', 'Raw'],
+];
+
+const FRAMES: [TimeFrame, string][] = [
+  ['30', '30 days'],
+  ['90', '90 days'],
+  ['365', '1 year'],
+  ['all', 'All time'],
+];
+
 /** How far back the calendar goes: half a year fits a phone. */
 const CALENDAR_WEEKS = 26;
 
@@ -45,9 +70,9 @@ const puzzles = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'puzzle' : 'pu
 
 /**
  * `/me/stats`: the player's play time and how they do. The first half goes by every puzzle they've
- * finished; under "Your times" each puzzle counts once, by its first solve, with two switches, both
- * remembered: which puzzles, and whether solves with hints or auto notes count (off by default, so
- * averages compare like with like). The sums are done here, in the browser (game/solveStats.ts).
+ * finished; under "Your times" each puzzle counts once, by its first solve, with three switches, all
+ * remembered: which puzzles, total times (with penalties) or raw ones, and whether solves with hints
+ * or auto notes count (off by default, so averages compare like with like). The sums are done here, in the browser (game/solveStats.ts).
  * Supporters can also tune the times chart, and get the Lab (/me/stats/lab).
  */
 export function StatsPage() {
@@ -178,7 +203,7 @@ function CuriositiesCard({ solves }: { solves: readonly StatsSolve[] }) {
         )}
         {palindromes && (
           <li>
-            {palindromes.count === 1 ? '1 time reads' : `${palindromes.count.toLocaleString()} times read`} the same backwards, {palindromes.count === 1 ? '' : 'the latest '}
+            {palindromes.count === 1 ? '1 time reads' : `${palindromes.count.toLocaleString()} times read`} the same backward, {palindromes.count === 1 ? '' : 'the latest '}
             <PuzzleLink solve={palindromes.latest}>{formatTime(palindromes.latest.gameMs)}</PuzzleLink>.
           </li>
         )}
@@ -201,6 +226,7 @@ const AVERAGE_WORDS: Record<AverageKind, string> = { mean: 'mean', median: 'medi
 function Times({ data, now }: { data: PlayerSolves; now: Date }) {
   const [source, setSource] = useState<StatsSource>(loadStatsSource);
   const [includeAssisted, setIncludeAssisted] = useState(loadStatsIncludeAssisted);
+  const [kind, setKind] = useState<TimeKind>(loadStatsTime);
   const [asked, setAsked] = useState<Difficulty | null>(null);
   const [saved, setSaved] = useState(loadTuning);
   const tuning = data.supporter ? saved : DEFAULT_TUNING;
@@ -209,7 +235,7 @@ function Times({ data, now }: { data: PlayerSolves; now: Date }) {
     saveTuning(next);
   };
 
-  const summaries = summarise(data.solves, source, includeAssisted, now);
+  const summaries = summarize(data.solves, source, includeAssisted, now, kind);
   const counted = countedFrom(data.solves, source).filter((s) => includeAssisted || !isAssisted(s));
   const played = summaries.filter((d) => d.solved > 0).map((d) => d.difficulty);
   const difficulty = asked !== null && played.includes(asked) ? asked : mostPlayed(counted);
@@ -231,6 +257,15 @@ function Times({ data, now }: { data: PlayerSolves; now: Date }) {
               saveStatsSource(s);
             }}
           />
+          <Switch
+            label="Which time"
+            options={TIMES}
+            value={kind}
+            onChange={(k) => {
+              setKind(k);
+              saveStatsTime(k);
+            }}
+          />
           <label className="flex cursor-pointer items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -245,7 +280,8 @@ function Times({ data, now }: { data: PlayerSolves; now: Date }) {
           </label>
         </div>
         <p className="text-xs text-base-content/60">
-          Each puzzle&apos;s first solve counts. Times include the leaderboards&apos; penalties for mistakes and hints.{' '}
+          Each puzzle&apos;s first solve counts.{' '}
+          {kind === 'total' ? "Total times include the leaderboards' penalties for mistakes and hints." : "Raw times are the game's clock alone, without the penalties for mistakes and hints."}{' '}
           {includeAssisted ? 'Solves with hints or auto notes are counted.' : 'Solves with hints or auto notes are left out.'}
         </p>
       </section>
@@ -265,6 +301,8 @@ function Times({ data, now }: { data: PlayerSolves; now: Date }) {
               difficulty={difficulty}
               difficulties={played}
               onDifficulty={setAsked}
+              kind={kind}
+              now={now}
               tuning={tuning}
               onTune={data.supporter ? tune : null}
             />
@@ -286,6 +324,8 @@ function TimesCard({
   difficulty,
   difficulties,
   onDifficulty,
+  kind,
+  now,
   tuning,
   onTune,
 }: {
@@ -293,30 +333,48 @@ function TimesCard({
   difficulty: Difficulty;
   difficulties: readonly Difficulty[];
   onDifficulty: (difficulty: Difficulty) => void;
+  kind: TimeKind;
+  now: Date;
   tuning: Tuning;
   /** Null for a player without the controls. */
   onTune: ((tuning: Tuning) => void) | null;
 }) {
-  const shown = solves.filter((s) => !(tuning.noRaces && s.race));
-  const times = shown.map((s) => (tuning.penalties ? rankedTime(s) : s.gameMs));
-  const { points: at, kept, usual } = tuned(times, tuning);
-  const points: TimePoint[] = shown.map((solve, i) => ({ solve, ms: times[i], ...at[i] }));
+  const [frame, setFrame] = useState<TimeFrame>(loadStatsFrame);
+  const [zoom, setZoom] = useState<Zoom | null>(null);
+  const eligible = solves.filter((s) => !(tuning.noRaces && s.race));
+  const times = eligible.map((s) => timeOf(s, kind));
+  // Over every solve, so that outliers and the running average don't change with what's shown.
+  const { points: at } = tuned(times, tuning);
+  const points: TimePoint[] = eligible.map((solve, i) => ({ solve, ms: times[i], ...at[i] })).filter((p) => inFrame(Date.parse(p.solve.completedAt), frame, now));
+  const [first, last] = shownBy(zoom, points.map((p) => Date.parse(p.solve.completedAt)));
+  const shown = points.slice(first, last + 1);
+  const kept = shown.filter((p) => !p.outlier).map((p) => p.ms);
+  const usual = average(kept, tuning.average);
   const word = AVERAGE_WORDS[tuning.average];
-  const leftOut = times.length - kept.length;
+  const leftOut = shown.length - kept.length;
   const bins = histogram(kept, tuning.log);
   const position = (t: number) => {
     const scale = tuning.log ? Math.log : (x: number) => x;
     const [from, to] = [scale(Math.max(1, bins[0].from)), scale(bins[bins.length - 1].to)];
     return (scale(t) - from) / (to - from);
   };
-  const summary = usual === null ? '' : `Your ${word} is ${formatTime(usual)} over ${kept.length} ${kept.length === 1 ? 'solve' : 'solves'}${leftOut > 0 ? `, with ${leftOut} left out` : ''}.`;
+  const back = `in the last ${frame === '365' ? 'year' : `${frame} days`}`;
+  const during = shown.length < points.length ? ' in this stretch' : frame === 'all' ? '' : ` ${back}`;
+  const summary =
+    usual === null
+      ? `Every solve${during} is left out as an outlier.`
+      : `Your ${word} is ${formatTime(usual)} over ${kept.length} ${kept.length === 1 ? 'solve' : 'solves'}${during}${leftOut > 0 ? `, with ${leftOut} left out` : ''}.`;
   // A tick under every bar would run together on a phone.
   const every = Math.ceil(bins.length / 5);
   return (
     <Card title={<><ChartScatter className="size-5 text-primary" aria-hidden="true" /> Solve by solve</>}>
       <label className="flex items-center gap-2 text-sm">
         Difficulty
-        <select className="select select-sm w-auto capitalize" value={difficulty} onChange={(e) => onDifficulty(e.target.value as Difficulty)}>
+        <select className="select select-sm w-auto capitalize" value={difficulty} onChange={(e) => {
+            onDifficulty(e.target.value as Difficulty);
+            setZoom(null);
+          }}
+        >
           {difficulties.map((d) => (
             <option key={d} value={d}>
               {capitalize(d)}
@@ -324,24 +382,51 @@ function TimesCard({
           ))}
         </select>
       </label>
+      <Switch
+        label="Time frame"
+        options={FRAMES}
+        value={frame}
+        onChange={(f) => {
+          setFrame(f);
+          setZoom(null);
+          saveStatsFrame(f);
+        }}
+      />
       {onTune && <TunePanel tuning={tuning} onChange={onTune} />}
-      {points.length === 0 || usual === null ? (
+      {eligible.length === 0 ? (
         <p className="text-sm text-base-content/70">Every solve here was a party race, which you&apos;ve left out.</p>
+      ) : points.length === 0 ? (
+        <p className="text-sm text-base-content/70">
+          No {difficulty} solves {back}.
+        </p>
       ) : (
         <>
-          <TimesChart key={difficulty} points={points} log={tuning.log} averageName={word} summary={summary} />
-          <h3 className="font-semibold">How they spread</h3>
-          <Bars
-            label={`${capitalize(difficulty)} solves by time`}
-            summary={`Each bar is how many solves took about that long.${tuning.log ? ' The bars are evenly wide on a logarithmic axis.' : ''}`}
-            marker={{ at: position(usual), text: `${word} ${formatTime(usual)}` }}
-            bars={bins.map((b, i) => ({
-              tick: i % every === 0 ? formatTime(b.from) : '',
-              name: `${formatTime(b.from)}–${formatTime(b.to)}`,
-              value: b.count,
-              text: b.count === 1 ? '1 solve' : `${b.count} solves`,
-            }))}
+          <TimesChart
+            key={`${difficulty} ${frame}`}
+            points={points}
+            zoom={zoom}
+            onZoom={setZoom}
+            whole={points.length === eligible.length}
+            log={tuning.log}
+            averageName={word}
+            summary={summary}
           />
+          {usual !== null && (
+            <>
+              <h3 className="font-semibold">How they spread</h3>
+              <Bars
+                label={`${capitalize(difficulty)} solves by time`}
+                summary={`Each bar is how many solves took about that long.${tuning.log ? ' The bars are evenly wide on a logarithmic axis.' : ''}`}
+                marker={{ at: position(usual), text: `${word} ${formatTime(usual)}` }}
+                bars={bins.map((b, i) => ({
+                  tick: i % every === 0 ? formatTime(b.from) : '',
+                  name: `${formatTime(b.from)}–${formatTime(b.to)}`,
+                  value: b.count,
+                  text: b.count === 1 ? '1 solve' : `${b.count} solves`,
+                }))}
+              />
+            </>
+          )}
         </>
       )}
     </Card>

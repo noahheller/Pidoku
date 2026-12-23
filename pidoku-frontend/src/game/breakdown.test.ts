@@ -401,7 +401,7 @@ describe('your solve', () => {
 
   it('sends the notes along when asked, and only when the log has them all', () => {
     const events: LogEvent[] = [[5, 3, NOTES, 6], [3, 4, NOTES, 2], [8, 2, DIGIT, 4]];
-    // On the clock the digits go on: never backwards.
+    // On the clock the digits go on: never backward.
     expect(logBody({ events, notesTruncated: false }, true)).toEqual({ placements: [[8, 2, 4]], hints: [], notes: [[5, 3, 6], [5, 4, 2]] });
     expect(logBody({ events, notesTruncated: true }, true)).toEqual({ placements: [[8, 2, 4]], hints: [] });
     expect(logBody({ events, notesTruncated: false })).toEqual({ placements: [[8, 2, 4]], hints: [] });

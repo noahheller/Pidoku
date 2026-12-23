@@ -456,7 +456,7 @@
         "pattern" : [ 48, 50, 51 ],
         "blockers" : [ 39 ],
         "eliminations" : [ ],
-        "text" : "Row 6 still needs both its 5s, and only these three cells can take a 5. The other two are both in the centre box, which already has one 5, so they can't both be 5s: one 5 goes there, and the other must go here."
+        "text" : "Row 6 still needs both its 5s, and only these three cells can take a 5. The other two are both in the center box, which already has one 5, so they can't both be 5s: one 5 goes there, and the other must go here."
       }
     },
     "practice" : [ {
@@ -529,7 +529,7 @@
         "pattern" : [ 30, 31, 32, 48 ],
         "blockers" : [ 34 ],
         "eliminations" : [ ],
-        "text" : "The centre box still needs both its 5s, and only these four cells can take a 5. No two of the others can both be 5s, because each pair shares a row, column or box that already has one, so only one 5 fits among them and the other must go here."
+        "text" : "The center box still needs both its 5s, and only these four cells can take a 5. No two of the others can both be 5s, because each pair shares a row, column or box that already has one, so only one 5 fits among them and the other must go here."
       }
     } ]
   }, {

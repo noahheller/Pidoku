@@ -27,7 +27,7 @@ export function fasterThanPercent(rank: number, total: number, tiedWithYou = 1):
   return Math.floor((Math.max(0, slower) / (total - 1)) * 100);
 }
 
-/** The time between the player and their neighbours on the list, when the neighbours are on it. */
+/** The time between the player and their neighbors on the list, when the neighbors are on it. */
 export interface Gaps {
   /** The next-faster player and how far ahead of the player they were. */
   behind: { name: string | null; ms: number } | null;

@@ -64,7 +64,7 @@ class DifficultyScorerTest {
     }
 
     @Test
-    void nearlyFullBoardsAreNotPenalisedForHavingFewCellsLeft() {
+    void nearlyFullBoardsAreNotPenalizedForHavingFewCellsLeft() {
         assertEquals(DifficultyScorer.DEPENDENCY_REFERENCE, DifficultyScorer.dependencyReference(51));
         assertEquals(4.0, DifficultyScorer.dependencyReference(8), 1e-9);
         // 8 empty cells, 4 options a step: as open as that board can be, so no narrowness term.

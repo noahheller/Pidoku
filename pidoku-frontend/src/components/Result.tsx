@@ -227,7 +227,7 @@ function Breakdown({ shareCode, solveLog }: { shareCode: string; solveLog?: () =
       <BreakdownSummary breakdown={breakdown} />
       {line && <p className="text-sm" data-testid="your-solve-line">{line}</p>}
       {breakdown.supporter ? (
-        // Secondary (the supporter colour), so it stands out without competing with the next-puzzle button.
+        // Secondary (the supporter color), so it stands out without competing with the next-puzzle button.
         <Link to={`/p/${shareCode}/breakdown`} className="btn btn-secondary w-full sm:w-fit">
           <GitCompareArrows className="size-5 shrink-0" aria-hidden="true" />
           {breakdown.yours ? 'Compare with the solver' : 'Step through the solve'}
@@ -333,12 +333,12 @@ function GooglePrompt({ ranked, streak, onSignedIn }: GooglePromptProps) {
 
   useEffect(() => {
     if (!wanted) return;
-    let cancelled = false;
+    let canceled = false;
     void currentAccount().then((account) => {
-      if (!cancelled && account?.isAnonymous) setState((s) => (s.status === 'hidden' ? { status: 'asking' } : s));
+      if (!canceled && account?.isAnonymous) setState((s) => (s.status === 'hidden' ? { status: 'asking' } : s));
     });
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, [wanted]);
 

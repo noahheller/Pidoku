@@ -131,9 +131,9 @@ export function MovedBanner() {
   useEffect(() => {
     const skipped = movedWithoutGoogle();
     if (!skipped && arrivedFrom() !== 'moved') return;
-    let cancelled = false;
+    let canceled = false;
     void existingAccount().then((account) => {
-      if (cancelled) return;
+      if (canceled) return;
       if (account && !account.isAnonymous) {
         setMovedWithoutGoogle(false);
         return;
@@ -141,7 +141,7 @@ export function MovedBanner() {
       setKind(skipped ? 'skipped' : 'welcome');
     });
     return () => {
-      cancelled = true;
+      canceled = true;
     };
   }, []);
 

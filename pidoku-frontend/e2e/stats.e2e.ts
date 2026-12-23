@@ -71,6 +71,56 @@ test('everyone gets the graphs; the controls and the Lab are for supporters', as
   await context.close();
 });
 
+test('the times chart goes back as far as asked, zooms in, and shows total or raw times', async ({ browser }) => {
+  const { page, context } = await newPlayer(browser);
+  await withSolves(page, 90, false);
+  await page.goto('/me/stats');
+  const chart = page.getByRole('img', { name: /^Your times, solve by solve/ });
+  const shown = async () => Number(/over (\d+) solve/.exec((await chart.getAttribute('aria-label')) ?? '')?.[1]);
+  const all = await shown();
+
+  // A time frame, remembered.
+  await page.getByRole('tab', { name: '90 days' }).click();
+  await expect(chart).toHaveAccessibleName(/in the last 90 days/);
+  const recent = await shown();
+  expect(recent).toBeLessThan(all);
+  await page.reload();
+  await expect(page.getByRole('tab', { name: '90 days' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'All time' }).click();
+  expect(await shown()).toBe(all);
+
+  // By button and by key.
+  await expect(page.getByRole('button', { name: 'Zoom out' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  expect(await shown()).toBe(Math.ceil(all / 2));
+  await chart.focus();
+  await page.keyboard.press('-');
+  expect(await shown()).toBe(all);
+
+  // By dragging over the middle of it.
+  await chart.scrollIntoViewIfNeeded();
+  const box = (await chart.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.4, box.y + 100);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.7, box.y + 100, { steps: 5 });
+  await page.mouse.up();
+  await expect(chart).toHaveAccessibleName(/in this stretch/);
+  expect(await shown()).toBeLessThan(all / 2);
+  await page.getByRole('button', { name: 'Reset zoom' }).click();
+  expect(await shown()).toBe(all);
+  expect(await sideways(page)).toBe(0);
+
+  // Raw times leave out the penalties, on the cards too.
+  const cards = page.getByRole('list', { name: 'By difficulty' });
+  const total = await cards.innerText();
+  await page.getByRole('tab', { name: 'Raw' }).click();
+  await expect(page.getByText(/^Each puzzle's first solve counts\. Raw times/)).toBeVisible();
+  expect(await cards.innerText()).not.toBe(total);
+  await page.reload();
+  await expect(page.getByRole('tab', { name: 'Raw' })).toHaveAttribute('aria-selected', 'true');
+  await context.close();
+});
+
 test('a supporter tunes the times chart, and it stays tuned', async ({ browser }) => {
   const { page, context } = await newPlayer(browser);
   await withSolves(page, 90, true);

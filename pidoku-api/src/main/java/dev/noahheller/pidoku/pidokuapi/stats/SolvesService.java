@@ -20,7 +20,7 @@ import java.util.List;
  * their attempts per request. Which solve of a puzzle counts is decided here, the same way as
  * {@link StatsService} and the leaderboards; everything else is worked out in the browser.
  *
- * <p>A race's solves are left out until it's over, since their share codes are kept back till then.
+ * <p>A race's solves are left out until it's over, since their share codes are kept back until then.
  */
 @Service
 public class SolvesService {

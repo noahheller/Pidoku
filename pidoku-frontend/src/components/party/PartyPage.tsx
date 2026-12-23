@@ -15,7 +15,7 @@ import { RaceGame } from './RaceGame';
  * `/r/:code`: a party, from its lobby through the countdown and the game to the results. Signs the
  * player in (anonymously) when opened, like starting a puzzle does: anyone with the link may join.
  * Opened with `{ join: true }` in the history state (a code typed in, or following the host to a
- * rematch), it joins the lobby straight away.
+ * rematch), it joins the lobby right away.
  */
 export function PartyPage() {
   const { code = '' } = useParams();
@@ -274,7 +274,7 @@ function InviteLink({ code }: { code: string }) {
   };
   const share = () => {
     navigator.share({ title: 'Pidoku party', text: 'Join my Pidoku party:', url }).catch(() => {
-      // Cancelled, or not allowed: nothing to do.
+      // Canceled, or not allowed: nothing to do.
     });
   };
   return (

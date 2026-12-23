@@ -408,7 +408,7 @@ interface SyncOptions {
 
 /**
  * Saves the unfinished board to the server, so it follows the player to another device (see
- * game/sync.ts): at most every {@link SYNC_INTERVAL_MS} while they play, and straight away when
+ * game/sync.ts): at most every {@link SYNC_INTERVAL_MS} while they play, and right away when
  * the page is hidden or closed or they leave the game (with `keepalive`, so it survives the tab
  * closing). Only puzzles from the API, once their attempt has started.
  */

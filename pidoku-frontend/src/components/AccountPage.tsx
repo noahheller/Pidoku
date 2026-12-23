@@ -64,7 +64,7 @@ function AccountSection({ account, onSignedIn, onSignedOut }: { account: Account
     const out = () => {
       if (!confirm('Sign out? This browser will start over as a new player until you sign in with Google again.')) return;
       void signOut().then(() => {
-        // The next person on this browser mustn't see how this player solved puzzles.
+        // The next person on this browser must not see how this player solved puzzles.
         void clearSolves();
         clearNotStuck();
         onSignedOut();
@@ -223,7 +223,7 @@ function DeleteAccount({ account, onDeleted }: { account: Account; onDeleted: ()
     setError(null);
     deleteAccount(deletePlayer)
       .then((result) => {
-        if (result === 'cancelled') {
+        if (result === 'canceled') {
           setStep('confirming');
           return;
         }

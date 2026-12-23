@@ -30,7 +30,7 @@ class HumanPidokuGeneratorTest {
      * can never produce a harder puzzle than aiming high.
      */
     @Test
-    void puzzlesMoveTowardsTheTargetScore() {
+    void puzzlesMoveTowardTheTargetScore() {
         boolean anyDifference = false;
         for (long seed = 1; seed <= 4; seed++) {
             int low = generate(seed, easyAimingAt(35)).getSolveTrace().getTotalScore();

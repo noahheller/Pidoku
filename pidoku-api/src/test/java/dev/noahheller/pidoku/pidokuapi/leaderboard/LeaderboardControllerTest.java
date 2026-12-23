@@ -233,7 +233,7 @@ class LeaderboardControllerTest extends IntegrationTest {
     @Test
     void onlyEachPlayersFirstSolveCounts() {
         solve("alice", hard, 500, 60, false);
-        // A faster replay afterwards doesn't rank.
+        // A faster replay afterward doesn't rank.
         solve("alice", hard, 100, 5, false);
 
         assertThat(leaderboard("difficulty=hard")).bodyJson().extractingPath("$.entries[*].elapsedMs")

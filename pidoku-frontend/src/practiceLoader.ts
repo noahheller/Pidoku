@@ -1,6 +1,6 @@
 /**
  * Practice, with its bundled lessons, loads the first time it's opened rather than with the home
- * screen. Once loaded, App renders its pages straight away (see practicePage in App.tsx).
+ * screen. Once loaded, App renders its pages right away (see practicePage in App.tsx).
  */
 
 export type PracticeModule = typeof import('./components/Practice');

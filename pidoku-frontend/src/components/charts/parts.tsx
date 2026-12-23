@@ -37,7 +37,7 @@ export function Numbers({ label, head, rows }: { label: string; head: readonly s
   );
 }
 
-/** A key to a chart's colours. */
+/** A key to a chart's colors. */
 export function Legend({ items }: { items: readonly { label: ReactNode; color: string; hollow?: boolean }[] }) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-base-content/70">

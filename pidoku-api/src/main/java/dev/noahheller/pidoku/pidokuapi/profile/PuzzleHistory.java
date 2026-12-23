@@ -17,7 +17,7 @@ public record PuzzleHistory(List<Entry> entries, boolean hasMore) {
     /**
      * One solved puzzle.
      *
-     * @param puzzle the puzzle, with its daily date if it's a daily, so it can be opened straight away
+     * @param puzzle the puzzle, with its daily date if it's a daily, so it can be opened right away
      * @param solve  the player's first solve of it: the one leaderboards rank
      * @param others the first solves of it by the viewer and the viewer's friends whose history the
      *               viewer may see, fastest first; never the player whose history this is

@@ -137,13 +137,13 @@ public class HumanPidokuGenerator implements PidokuGenerator {
     }
 
     /**
-     * Tries to move {@code start}'s score towards the profile's target by swapping a
+     * Tries to move {@code start}'s score toward the profile's target by swapping a
      * revealed cell for a hidden one (the hidden cell's value is taken from
      * {@code solution}). A swap is kept whenever:
      *   1. the puzzle after the swap has a unique solution,
      *   2. the human solver can solve it without guessing,
      *   3. the hardest strategy stays within the ceiling, AND
-     *   4. the profile accepts the result AND it is no further from the target.
+     *   4. the profile accepts the result AND it is no farther from the target.
      *
      * Swapping keeps the clue count constant, so this phase navigates the space
      * of puzzles with the same sparsity as the greedy result. Equal-distance swaps

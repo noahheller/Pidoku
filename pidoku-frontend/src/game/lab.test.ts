@@ -16,7 +16,7 @@ describe("Student's t", () => {
 });
 
 /** Solves that follow a power law: easy ones from 5 minutes, hard from 15, `noise` on the logarithm. */
-function practised(n: number, slope: number, noise: number, seed = 7): StatsSolve[] {
+function practiced(n: number, slope: number, noise: number, seed = 7): StatsSolve[] {
   const random = randoms(seed);
   return Array.from({ length: n }, (_, i) => {
     const difficulty = i % 3 === 0 ? 'hard' : 'easy';
@@ -26,7 +26,7 @@ function practised(n: number, slope: number, noise: number, seed = 7): StatsSolv
 
 describe('the learning curve', () => {
   it('finds the power that was put in', () => {
-    const fit = fitLearning(practised(60, -0.2, 0.0001))!;
+    const fit = fitLearning(practiced(60, -0.2, 0.0001))!;
     expect(fit.slope).toBeCloseTo(-0.2, 2);
     expect(fit.verdict).toBe('faster');
     expect(perDoubling(fit.slope)).toBeCloseTo(0.13, 2);
@@ -37,7 +37,7 @@ describe('the learning curve', () => {
   it('has the truth in its range about 95% of the time', () => {
     let within = 0;
     for (let seed = 1; seed <= 400; seed++) {
-      const fit = fitLearning(practised(25, -0.15, 0.35, seed * 7919))!;
+      const fit = fitLearning(practiced(25, -0.15, 0.35, seed * 7919))!;
       if (fit.low <= -0.15 && fit.high >= -0.15) within++;
     }
     expect(within / 400).toBeGreaterThan(0.92);
@@ -45,13 +45,13 @@ describe('the learning curve', () => {
   });
 
   it("can't tell for a player who isn't changing", () => {
-    expect(fitLearning(practised(30, 0, 0.3))!.verdict).toBe('unsure');
+    expect(fitLearning(practiced(30, 0, 0.3))!.verdict).toBe('unsure');
     expect(fitLearning(Array.from({ length: 12 }, () => solve()))!.verdict).toBe('unsure');
   });
 
   it('needs enough solves, spread over few enough difficulties', () => {
     expect(fitLearning([])).toBeNull();
-    expect(fitLearning(practised(9, -0.2, 0.1))).toBeNull();
+    expect(fitLearning(practiced(9, -0.2, 0.1))).toBeNull();
     const each = (['trivial', 'easy', 'medium', 'hard', 'expert', 'fiendish'] as const).flatMap((difficulty) => [solve({ difficulty }), solve({ difficulty })]);
     expect(fitLearning(each)).toBeNull();
   });
@@ -67,7 +67,7 @@ describe('the odds machine', () => {
     const under: Record<string, number> = { '0.25': 0, '0.5': 0, '0.9': 0 };
     const runs = 400;
     for (let seed = 1; seed <= runs; seed++) {
-      const all = practised(31, -0.2, 0.35, seed * 6101);
+      const all = practiced(31, -0.2, 0.35, seed * 6101);
       const next = all[30];
       const o = outlook(fitLearning(all.slice(0, 30))!, next.difficulty)!;
       for (const p of Object.keys(under)) if (next.gameMs <= timeAtChance(o, Number(p))) under[p]++;
@@ -76,13 +76,13 @@ describe('the odds machine', () => {
   });
 
   it('goes up with the time allowed, and undoes itself', () => {
-    const o = outlook(fitLearning(practised(30, -0.1, 0.3))!, 'easy')!;
+    const o = outlook(fitLearning(practiced(30, -0.1, 0.3))!, 'easy')!;
     expect(chanceUnder(o, 60_000)).toBeLessThan(chanceUnder(o, 200_000));
     expect(chanceUnder(o, timeAtChance(o, 0.3))).toBeCloseTo(0.3, 3);
   });
 
   it('says nothing of a difficulty barely played', () => {
-    expect(outlook(fitLearning(practised(30, 0, 0.2))!, 'fiendish')).toBeNull();
+    expect(outlook(fitLearning(practiced(30, 0, 0.2))!, 'fiendish')).toBeNull();
   });
 
   it('never promises', () => {

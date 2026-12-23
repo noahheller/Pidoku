@@ -53,7 +53,7 @@ public class AttemptController {
      * @param mistakes wrong digits entered along the way
      * @param activeMs the client's own timer, paused while the tab was hidden; may be left out
      * @param lateByMs how long ago the puzzle was solved, when the completion couldn't be sent at
-     *                 the time; left out when it's sent straight away
+     *                 the time; left out when it's sent right away
      * @param autoNotesUsed the player used Auto notes; may be left out
      * @param placements    the solve as the browser recorded it, {@code [t, cell, digit]} each (see
      *                      {@link dev.noahheller.pidoku.pidokuapi.solvelog.SolveLog}); kept for
@@ -125,7 +125,7 @@ public class AttemptController {
         try {
             solveLogs.keep(player, attempt, request.placements(), request.hints());
         } catch (RuntimeException e) {
-            // The solve is recorded; its log is a nice extra that mustn't take the solve down with it.
+            // The solve is recorded; its log is a nice extra that must not take the solve down with it.
             log.warn("Couldn't keep the solve log of attempt {}", attempt.getId(), e);
         }
         return AttemptResponse.from(attempt);

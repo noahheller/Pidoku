@@ -104,7 +104,7 @@ export function placementsOf(events: readonly LogEvent[]): { placements: [number
   const placements: [number, number, number][] = [];
   const hints: number[] = [];
   let hintsSoFar = 0;
-  // Never backwards: a board loaded from another device can bring an earlier clock with it.
+  // Never backward: a board loaded from another device can bring an earlier clock with it.
   let latest = 0;
   for (const [at, cell, kind, value] of events) {
     const resumed = kind === SYNC_DIGIT || kind === SYNC_NOTES || kind === RESTART;

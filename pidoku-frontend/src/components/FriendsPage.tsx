@@ -113,7 +113,7 @@ export function FriendsPage() {
               />
             )}
             <FriendList friends={loaded.friends} onRemoved={(id) => update((v) => ({ ...v, friends: v.friends.filter((f) => f.id !== id) }))} />
-            {loaded.requests.outgoing.length > 0 && <OutgoingRequests requests={loaded.requests.outgoing} onCancelled={removed} />}
+            {loaded.requests.outgoing.length > 0 && <OutgoingRequests requests={loaded.requests.outgoing} onCanceled={removed} />}
           </Card>
           {loaded.player.google && loaded.suggestions.length > 0 && (
             <Card title="People you may know">
@@ -218,7 +218,7 @@ function IncomingRequests({
   );
 }
 
-function OutgoingRequests({ requests, onCancelled }: { requests: FriendRequest[]; onCancelled: (playerId: number) => void }) {
+function OutgoingRequests({ requests, onCanceled }: { requests: FriendRequest[]; onCanceled: (playerId: number) => void }) {
   return (
     <div className="grid gap-1 border-t border-base-300 pt-3">
       <h3 className="text-sm font-semibold text-base-content/70">Waiting for them to accept</h3>
@@ -234,7 +234,7 @@ function OutgoingRequests({ requests, onCancelled }: { requests: FriendRequest[]
               aria-label={`Cancel your request to ${r.displayName ?? 'Anonymous'}`}
               onClick={() => {
                 removeFriendRequest(r.playerId)
-                  .then(() => onCancelled(r.playerId))
+                  .then(() => onCanceled(r.playerId))
                   .catch(() => {
                     // Still listed: they can try again.
                   });
@@ -284,7 +284,7 @@ function FriendCode({ code }: { code: string }) {
   };
   const share = () => {
     navigator.share({ title: 'Pidoku', text: 'Add me as a friend on Pidoku and compare times on the daily puzzles:', url }).catch(() => {
-      // Cancelled, or not allowed: nothing to do.
+      // Canceled, or not allowed: nothing to do.
     });
   };
 

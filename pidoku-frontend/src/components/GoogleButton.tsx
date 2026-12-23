@@ -18,7 +18,7 @@ export function GoogleButton({ onDone, className = 'btn' }: { onDone: (result: '
     // then move that account's games into the Google one.
     signInWithGoogle(() => sendPendingCompletions(), mergeAnonymousPlayer)
       .then((result) => {
-        if (result !== 'cancelled') onDone(result);
+        if (result !== 'canceled') onDone(result);
       })
       .catch((e: unknown) => setError(e instanceof SignInError ? e.message : String(e)))
       .finally(() => setBusy(false));

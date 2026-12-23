@@ -11,8 +11,12 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 /** How far back "recent" goes, for the trend. */
 export const RECENT_DAYS = 30;
 
-export function rankedTime(s: StatsSolve): number {
-  return s.gameMs + s.mistakePenaltyMs + s.hintPenaltyMs;
+/** The time leaderboards rank, with what mistakes and hints added, or the game's clock alone. */
+export const TIME_KINDS = ['total', 'raw'] as const;
+export type TimeKind = (typeof TIME_KINDS)[number];
+
+export function timeOf(s: StatsSolve, kind: TimeKind): number {
+  return kind === 'raw' ? s.gameMs : s.gameMs + s.mistakePenaltyMs + s.hintPenaltyMs;
 }
 
 /** With hints or auto notes. */
@@ -26,15 +30,15 @@ export function countedFrom(solves: readonly StatsSolve[], source: StatsSource):
 }
 
 /** Per difficulty, easiest first; only those with a solve of the source, counted or not. */
-export function summarise(solves: readonly StatsSolve[], source: StatsSource, includeAssisted: boolean, now: Date): DifficultyStats[] {
+export function summarize(solves: readonly StatsSolve[], source: StatsSource, includeAssisted: boolean, now: Date, kind: TimeKind = 'total'): DifficultyStats[] {
   const from = countedFrom(solves, source);
   const recentFrom = now.getTime() - RECENT_DAYS * DAY_MS;
   return DIFFICULTIES.flatMap((difficulty) => {
     const all = from.filter((s) => s.difficulty === difficulty);
     if (all.length === 0) return [];
     const counted = all.filter((s) => includeAssisted || !isAssisted(s));
-    const times = counted.map(rankedTime);
-    const recent = counted.filter((s) => Date.parse(s.completedAt) >= recentFrom).map(rankedTime);
+    const times = counted.map((s) => timeOf(s, kind));
+    const recent = counted.filter((s) => Date.parse(s.completedAt) >= recentFrom).map((s) => timeOf(s, kind));
     return [
       {
         difficulty,
@@ -198,7 +202,7 @@ export interface Curiosities {
   closestToPi: StatsSolve;
   /** Solves that took a prime number of seconds, and the slowest of them. */
   primes: { count: number; largest: StatsSolve } | null;
-  /** The latest whose time reads the same backwards, like 12:21. */
+  /** The latest whose time reads the same backward, like 12:21. */
   palindromes: { count: number; latest: StatsSolve } | null;
 }
 
@@ -238,7 +242,7 @@ export function timeTicks(max: number, count = 5): number[] {
   return ticks;
 }
 
-/** Round times for a logarithmic axis around these times, at least one either side. */
+/** Round times for a logarithmic axis around these times, at least one on either side. */
 export function logTicks(min: number, max: number): number[] {
   const round = [1, 2, 5, 10, 15, 30].map((s) => s * SECOND).concat([1, 2, 4, 8, 15, 30, 60, 120, 240, 480, 1440, 43_200].map((m) => m * MINUTE));
   const from = Math.max(0, round.findLastIndex((t) => t <= min));

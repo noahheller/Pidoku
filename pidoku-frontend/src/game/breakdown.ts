@@ -135,7 +135,7 @@ export function compareBody(log: SolveLogBody | null, word: { add: readonly numb
   return { ...log, ...(word.add.length > 0 && { notStuck: [...word.add] }), ...(word.back.length > 0 && { takenBack: [...word.back] }) };
 }
 
-/** Every change to the notes, `[t, cell, mask]`, on the clock the digits are sent on (never backwards). */
+/** Every change to the notes, `[t, cell, mask]`, on the clock the digits are sent on (never backward). */
 function notesOf(events: readonly LogEvent[]): [number, number, number][] {
   const notes: [number, number, number][] = [];
   let latest = 0;
@@ -319,7 +319,7 @@ export interface HardStep {
  * What the puzzle needed past the singles, and how the player got past each: the solver's
  * techniques (cheapest first), then any only the player's route needed. A digit needed a technique
  * when it was its hardest or one of the eliminations credited to it. That's what the board
- * required, not what the player saw: they may have got there another way. A digit whose `check` has
+ * required, not what the player saw: they may have gotten there another way. A digit whose `check` has
  * `tried` went in after a guess in its cell.
  */
 export function hardSteps(techniques: PuzzleBreakdown['techniques'], moves: readonly YourMove[]): HardStep[] {

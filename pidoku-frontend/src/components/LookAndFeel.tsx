@@ -40,7 +40,7 @@ export function LookAndFeelPage() {
 }
 
 /**
- * Board theme, ink colour, digit style and solve celebration. Everyone can see every option.
+ * Board theme, ink color, digit style and solve celebration. Everyone can see every option.
  * The supporter-only ones are a thank-you for a tip on Ko-fi: picking one without the badge says
  * so, and points at Support Pidoku (`/me/support`) when `canSupport`.
  */
@@ -165,7 +165,7 @@ function OptionButton({ label, selected, locked, onClick, children }: { label: s
   );
 }
 
-/** A corner of a board in the theme: a given, a digit in pen and a note, on the theme's page colour. */
+/** A corner of a board in the theme: a given, a digit in pen and a note, on the theme's page color. */
 function ThemeSwatch({ theme }: { theme: ThemeOption }) {
   if (theme.daisyTheme === null) {
     // Follows the system: half light, half dark.

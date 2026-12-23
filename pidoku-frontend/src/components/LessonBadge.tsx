@@ -1,10 +1,10 @@
 import { useId, type ReactNode } from 'react';
 
 /**
- * The badge for finishing a technique's lesson: a hexagon in the tier's colour with a drawing that
+ * The badge for finishing a technique's lesson: a hexagon in the tier's color with a drawing that
  * puns on the technique's name. Naked techniques get a bashful streaker for each cell, hidden ones a
  * ghost for each digit. Drawn on a 64-unit square in `currentColor`. Like an enamel pin, a badge
- * looks the same in light and dark themes: its colours are its own, the light theme's tier colours,
+ * looks the same in light and dark themes: its colors are its own, the light theme's tier colors,
  * so the drawings keep dark ink on a pale face. Decoration only: whatever holds it carries the label.
  */
 

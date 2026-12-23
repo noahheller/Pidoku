@@ -2,7 +2,7 @@ import type { Difficulty, StatsSolve } from '../api/client';
 import { isAssisted } from './solveStats';
 
 /**
- * The Lab's maths on whole solves: the learning curve, the odds of beating a time, and π from the
+ * The Lab's math on whole solves: the learning curve, the odds of beating a time, and π from the
  * player's own times. Each says nothing until there's enough to go on, as docs/ROADMAP.md's "Rules
  * for comparing with the solver" ask of anything the game tells a player about themselves.
  */

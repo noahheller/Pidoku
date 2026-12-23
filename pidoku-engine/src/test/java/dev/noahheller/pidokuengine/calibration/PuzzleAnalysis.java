@@ -345,7 +345,7 @@ public final class PuzzleAnalysis {
         }
         table(List.of("difficulty", "puzzles", "solves", "typical min (median)", "p10 – p90", "score range"), rows);
 
-        // How much neighbouring bands overlap.
+        // How much neighboring bands overlap.
         List<String> present = DIFFICULTIES.stream().filter(medianEffect::containsKey).toList();
         md.append('\n');
         for (int k = 0; k + 1 < present.size(); k++) {
@@ -375,7 +375,7 @@ public final class PuzzleAnalysis {
                 }
             }
         }
-        md.append(String.format("%nSame-day dailies: %d of %d neighbouring pairs played in the wrong order.%n", violations.size(), compared));
+        md.append(String.format("%nSame-day dailies: %d of %d neighboring pairs played in the wrong order.%n", violations.size(), compared));
         for (String v : violations) md.append("- ").append(v).append('\n');
 
         // Rank agreement on puzzles with enough solves to have a real effect.
@@ -418,7 +418,7 @@ public final class PuzzleAnalysis {
         Function<Long, double[]> fn = featureFn(names);
         double[] coef = TimeModel.fit(solves, fn, TECHNIQUE_LAMBDA).coef();
 
-        // Bootstrap over puzzles: resample puzzles with their solves, relabelled so duplicates stay apart.
+        // Bootstrap over puzzles: resample puzzles with their solves, relabeled so duplicates stay apart.
         Map<Long, List<TimeModel.Solve>> byPuzzle = solves.stream().collect(Collectors.groupingBy(TimeModel.Solve::puzzle));
         List<Long> puzzleIds = new ArrayList<>(byPuzzle.keySet());
         puzzleIds.sort(null);

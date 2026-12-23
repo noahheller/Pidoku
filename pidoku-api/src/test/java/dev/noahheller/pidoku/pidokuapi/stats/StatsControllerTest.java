@@ -74,7 +74,7 @@ class StatsControllerTest extends IntegrationTest {
     }
 
     @Test
-    void summarisesEachDifficultyEasiestFirst() {
+    void summarizesEachDifficultyEasiestFirst() {
         solve("alice", pool(Difficulty.HARD), 600);
         solve("alice", pool(Difficulty.EASY), 100);
         solve("alice", pool(Difficulty.EASY), 300, 0, 2, 0, false);

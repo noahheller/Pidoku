@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
 /**
  * A solve as the browser recorded it, digits only: what the player wrote and erased, and when they
  * took hint steps, on the game clock (pauses don't count). The browser keeps the full log, notes
- * and all; this is the part the server analyses, and keeps for supporters.
+ * and all; this is the part the server analyzes, and keeps for supporters.
  *
  * @param placements in order
  * @param hints      the game-clock times of hint steps, in order

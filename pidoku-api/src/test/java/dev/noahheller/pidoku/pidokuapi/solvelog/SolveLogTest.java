@@ -281,7 +281,7 @@ class SolveLogTest extends IntegrationTest {
     @Test
     void takingNoNotesIsKnownButNotesThatDidntComeOrDontCheckOutArent() throws Exception {
         aSupporterSolves("alice", slowStart());
-        // Left out (cut short in the browser, or an older one), too many, or backwards in time.
+        // Left out (cut short in the browser, or an older one), too many, or backward in time.
         compare("alice", log(slowStart()));
         compare("alice", log(slowStart(), "notes", Collections.nCopies(4_001, List.of(1L, notesPass().getFirst().get(1), 4L))));
         assertThat(compare("alice", log(slowStart(), "notes", List.of(List.of(9L, 0L, 4L), List.of(1L, 0L, 4L)))).get("notesKnown").asBoolean()).isFalse();
@@ -518,10 +518,10 @@ class SolveLogTest extends IntegrationTest {
         // What it needed is still credited, and checked against the notes.
         assertThat(withNotes.get(opened).get("found")).isEqualTo(moves.get(opened).get("found"));
 
-        // Notes that don't check out (time going backwards) are dropped: the digits alone again.
-        List<List<Long>> backwards = new ArrayList<>(notes);
-        backwards.add(List.of(0L, 0L, 0L));
-        assertThat(breakdown("alice", ROUTE, List.of(), backwards).get("yours").get("moves").get(opened).get("direct").asBoolean()).isFalse();
+        // Notes that don't check out (time going backward) are dropped: the digits alone again.
+        List<List<Long>> backward = new ArrayList<>(notes);
+        backward.add(List.of(0L, 0L, 0L));
+        assertThat(breakdown("alice", ROUTE, List.of(), backward).get("yours").get("moves").get(opened).get("direct").asBoolean()).isFalse();
         // And they never go with the account's log: without a log sent, nothing to go with.
         assertThat(breakdown("alice", null).get("yours").get("moves").get(opened).get("direct").asBoolean()).isFalse();
     }
@@ -740,7 +740,7 @@ class SolveLogTest extends IntegrationTest {
         assertThat(kept()).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM attempts WHERE completed_at IS NOT NULL", Integer.class)).isOne();
 
-        // A given cell, or time running backwards: dropped too.
+        // A given cell, or time running backward: dropped too.
         int given = 0;
         while (GIVENS[given] == 0) given++;
         assertThat(SolveLog.parse(List.of(List.of(1_000L, (long) given, (long) SOLUTION[given])), null, puzzle)).isEmpty();

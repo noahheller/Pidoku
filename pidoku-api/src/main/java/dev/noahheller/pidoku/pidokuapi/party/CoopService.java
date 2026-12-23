@@ -55,7 +55,7 @@ public class CoopService {
 
     /**
      * One of the party's puzzles with its shared board, for a member once the party has started.
-     * The solution comes too, so their game can show a wrong digit straight away.
+     * The solution comes too, so their game can show a wrong digit right away.
      *
      * @throws TooEarlyException      before the party's start
      * @throws NotAllowedException    if the player isn't playing in it
