@@ -45,6 +45,9 @@ import static dev.noahheller.pidokuengine.PidokuTestSupport.rules;
  *   <li>{@code strategies.txt}: one hash per strategy of everything its {@code findAll} returns
  *       (moves, elimination order, reasons) at every step of solving seeded boards, plus hashes of
  *       the solver's chosen moves and their explanations (what hints show).</li>
+ *   <li>{@code comparison.txt}: one hash per made-up solve of those puzzles and a few harder ones ({@link ComparisonCases}),
+ *       of everything {@code SolveComparison} says about it and the moments {@code SolvePatterns}
+ *       reads from that.</li>
  * </ul>
  */
 public final class GoldenExport {
@@ -53,6 +56,7 @@ public final class GoldenExport {
     static final Path DIR = Path.of("src/test/resources/golden");
     static final Path GENERATION = DIR.resolve("generation.json");
     static final Path STRATEGIES = DIR.resolve("strategies.txt");
+    static final Path COMPARISON = DIR.resolve("comparison.txt");
 
     static final long[] SEEDS = {1, 2};
     static final int BOARDS = 200;
@@ -71,9 +75,11 @@ public final class GoldenExport {
 
     public static void main(String[] args) throws IOException {
         Files.createDirectories(DIR);
-        Files.writeString(GENERATION, generationJson(generationCases()), StandardCharsets.UTF_8);
-        Files.writeString(STRATEGIES, strategiesText(strategyHashes()), StandardCharsets.UTF_8);
-        System.out.println("Wrote " + GENERATION.toAbsolutePath() + " and " + STRATEGIES.toAbsolutePath());
+        List<GenerationCase> puzzles = generationCases();
+        Files.writeString(GENERATION, generationJson(puzzles), StandardCharsets.UTF_8);
+        Files.writeString(STRATEGIES, hashesText(strategyHashes()), StandardCharsets.UTF_8);
+        Files.writeString(COMPARISON, hashesText(comparisonHashes(ComparisonCases.of(puzzles))), StandardCharsets.UTF_8);
+        System.out.println("Wrote " + GENERATION.toAbsolutePath() + ", " + STRATEGIES.getFileName() + " and " + COMPARISON.getFileName());
     }
 
     static List<GenerationCase> generationCases() {
@@ -159,13 +165,24 @@ public final class GoldenExport {
         return hashes;
     }
 
-    static String strategiesText(Map<String, String> hashes) {
+    /** Keys: each case's name. */
+    static Map<String, String> comparisonHashes(List<ComparisonCases.Case> cases) {
+        Map<String, String> hashes = new LinkedHashMap<>();
+        for (ComparisonCases.Case c : cases) {
+            MessageDigest digest = sha256();
+            update(digest, c.text());
+            hashes.put(c.name(), hex(digest));
+        }
+        return hashes;
+    }
+
+    static String hashesText(Map<String, String> hashes) {
         StringBuilder sb = new StringBuilder();
         hashes.forEach((name, hash) -> sb.append(name).append(' ').append(hash).append('\n'));
         return sb.toString();
     }
 
-    static Map<String, String> readStrategies(String text) {
+    static Map<String, String> readHashes(String text) {
         Map<String, String> hashes = new LinkedHashMap<>();
         for (String line : text.split("\n")) {
             if (line.isBlank()) continue;
