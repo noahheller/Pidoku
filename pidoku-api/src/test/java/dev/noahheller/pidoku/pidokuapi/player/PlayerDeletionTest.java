@@ -5,6 +5,7 @@ import dev.noahheller.pidoku.pidokuapi.daily.DailySlot;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
 import dev.noahheller.pidoku.pidokuapi.support.IntegrationTest;
+import dev.noahheller.pidoku.pidokuapi.support.PlayerRows;
 import dev.noahheller.pidoku.pidokuapi.support.TestPuzzles;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -157,6 +158,21 @@ class PlayerDeletionTest extends IntegrationTest {
         assertThat(count("SELECT count(*) FROM supporter_codes")).isOne();
         assertThat(count("SELECT count(*) FROM kofi_payments WHERE transaction_id IN ('tx-bob', 'tx-unlinked')")).isEqualTo(2);
         assertThat(count("SELECT count(*) FROM kofi_payments")).isEqualTo(2);
+    }
+
+    @Test
+    void leavesNothingInAnyTableThatPointsAtPlayers() {
+        addPlayer("alice");
+        long alice = jdbc.queryForObject("SELECT id FROM players", Long.class);
+        PlayerRows rows = new PlayerRows(jdbc);
+        rows.addTo(alice, puzzle);
+        assertThat(rows.columnsWith(alice)).as("PlayerRows has a row for each").isEqualTo(rows.columns());
+
+        assertThat(delete("alice")).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(rows.columnsWith(alice)).isEmpty();
+        assertThat(count("SELECT count(*) FROM players WHERE id = ?", alice)).isZero();
+        assertThat(count("SELECT count(*) FROM attempt_placements")).as("their solve logs go too").isZero();
     }
 
     @Test

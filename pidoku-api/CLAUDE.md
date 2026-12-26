@@ -8,6 +8,10 @@ Packaged by feature (`puzzle`, `daily`, `attempt`, `player`, `friend`, `leaderbo
 `web` (errors, and how enums appear in the API), `config` (security, `Clock` and startup) and `common`
 (helpers that import no feature: `SqlTimes`, `RollingLimit`, `NoteMasks`, `Strategies`, `ShareCodeGenerator`).
 
+The packages are layers: each uses only the ones below it, never one beside it. `PackageLayersTest` lists them and
+checks. Where a lower one needs something of a higher one, it has an interface the higher one implements
+(`player.PlayerData`, `attempt.RaceDeadlines`).
+
 ## Conventions
 
 - An error the API means to send is a subclass of `web/ApiException`, which becomes `application/problem+json`.
@@ -52,8 +56,9 @@ One container image runs in three modes, chosen by Spring profile; `default` is 
 
 - Auth is Firebase ID tokens checked as a plain OAuth2 JWT resource server. The `e2e` profile instead
   accepts `Bearer e2e.<uid>` tokens.
-- **A new per-player table must be added** to `PlayerService.mergeAnonymous` and `delete`, and to the
-  `TRUNCATE` in `support/IntegrationTest`.
+- **A new table that points at `players`** goes in its feature's `PlayerData` (`merge` and `delete`, which run when an
+  anonymous player signs in to a Google one and when a player is deleted), and gets a row in `support/PlayerRows`.
+  `PlayerMergeTest` and `PlayerDeletionTest` find such tables in Postgres's catalog and fail on one that's missing.
 - Practice drills are free up to `PracticeService.FREE_DRILLS` (3) started per rolling 24 hours, unlimited
   for supporters, counted on the server (`pidoku-frontend/src/game/practice.ts` mirrors the number).
   Lessons are free and graded in the browser.
@@ -83,6 +88,6 @@ One container image runs in three modes, chosen by Spring profile; `default` is 
 
 ## Tests
 
-API tests extend `support/IntegrationTest` (full app + Testcontainers Postgres, tables truncated per test).
+API tests extend `support/IntegrationTest` (full app + Testcontainers Postgres, every table emptied per test).
 For two requests arriving at once, `support/OverlappingRequests` holds the first one's transaction open until the
 second is waiting on its lock, so a race happens the same way on every run.

@@ -1,6 +1,5 @@
 package dev.noahheller.pidoku.pidokuapi.solvelog;
 
-import dev.noahheller.pidoku.pidokuapi.attempt.Attempt;
 import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
@@ -54,20 +53,25 @@ public class SolveLogService {
     }
 
     /**
-     * Keeps a just-completed attempt's log, if the player is a supporter and the log is one the
-     * puzzle could have; otherwise does nothing. It replaces the player's log of an earlier solve of
-     * the same puzzle, marks and all, and is skipped if they already have one of a later solve (a completion
-     * resent from the offline queue after a replay). The same solve sent again keeps its marks. Never throws for a bad log: the solve it came
-     * with is recorded regardless.
+     * Keeps the log of a solve, if the player is a supporter and the log is one the puzzle could
+     * have; otherwise does nothing. It replaces the player's log of an earlier solve of the same
+     * puzzle, marks and all, and is skipped if they already have one of a later solve (a completion
+     * resent from the offline queue after a replay). The same solve sent again keeps its marks. Never
+     * throws for a bad log: the solve it came with is recorded regardless.
      *
+     * @param attemptId   the completed attempt
+     * @param completedAt when it was completed
+     * @param placements  as {@link SolveLog#parse} takes them; null if none were sent
+     * @param hints       as {@link SolveLog#parse} takes them; may be null
      * @return whether it was kept
      */
     @Transactional
-    public boolean keep(Player player, Attempt attempt, List<List<Long>> placements, List<Long> hints) {
-        if (placements == null || !attempt.isCompleted() || !player.isSupporter(clock.instant())) return false;
-        Optional<SolveLog> parsed = SolveLog.parse(placements, hints, attempt.getPuzzle());
+    public boolean keep(Player player, long attemptId, Puzzle puzzle, Instant completedAt,
+                        List<List<Long>> placements, List<Long> hints) {
+        if (placements == null || !player.isSupporter(clock.instant())) return false;
+        Optional<SolveLog> parsed = SolveLog.parse(placements, hints, puzzle);
         if (parsed.isEmpty()) {
-            log.debug("Dropped an invalid solve log for attempt {}", attempt.getId());
+            log.debug("Dropped an invalid solve log for attempt {}", attemptId);
             return false;
         }
         boolean laterKept = jdbc.sql("""
@@ -75,8 +79,8 @@ public class SolveLogService {
                                        WHERE a.player_id = :player AND a.puzzle_id = :puzzle AND a.completed_at > :completedAt)
                         """)
                 .param("player", player.getId())
-                .param("puzzle", attempt.getPuzzle().getId())
-                .param("completedAt", SqlTimes.utc(attempt.getCompletedAt()))
+                .param("puzzle", puzzle.getId())
+                .param("completedAt", SqlTimes.utc(completedAt))
                 .query(Boolean.class).single();
         if (laterKept) return false;
 
@@ -87,7 +91,7 @@ public class SolveLogService {
                             notes_passes = CASE WHEN p.placements = EXCLUDED.placements AND p.hints = EXCLUDED.hints THEN p.notes_passes END,
                             not_stuck = CASE WHEN p.placements = EXCLUDED.placements AND p.hints = EXCLUDED.hints THEN p.not_stuck END
                         """)
-                .param("attempt", attempt.getId())
+                .param("attempt", attemptId)
                 .param("placements", json.writeValueAsString(parsed.get().placementTriples()))
                 .param("hints", json.writeValueAsString(parsed.get().hints()))
                 .param("at", SqlTimes.utc(clock.instant()))
@@ -97,8 +101,8 @@ public class SolveLogService {
                         WHERE a.id = p.attempt_id AND a.player_id = :player AND a.puzzle_id = :puzzle AND a.id <> :attempt
                         """)
                 .param("player", player.getId())
-                .param("puzzle", attempt.getPuzzle().getId())
-                .param("attempt", attempt.getId())
+                .param("puzzle", puzzle.getId())
+                .param("attempt", attemptId)
                 .update();
         return true;
     }

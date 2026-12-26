@@ -1,14 +1,11 @@
 package dev.noahheller.pidoku.pidokuapi.attempt;
 
-import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
-import dev.noahheller.pidoku.pidokuapi.party.PartyService;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleNotFoundException;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleRepository;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleSource;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,13 +25,13 @@ public class AttemptService {
 
     private final AttemptRepository attempts;
     private final PuzzleRepository puzzles;
-    private final JdbcClient jdbc;
+    private final RaceDeadlines raceDeadlines;
     private final Clock clock;
 
-    public AttemptService(AttemptRepository attempts, PuzzleRepository puzzles, JdbcClient jdbc, Clock clock) {
+    public AttemptService(AttemptRepository attempts, PuzzleRepository puzzles, RaceDeadlines raceDeadlines, Clock clock) {
         this.attempts = attempts;
         this.puzzles = puzzles;
-        this.jdbc = jdbc;
+        this.raceDeadlines = raceDeadlines;
         this.clock = clock;
     }
 
@@ -105,21 +102,12 @@ public class AttemptService {
         Instant now = clock.instant();
         // Its time limit ended it, even if no one has looked since (PartyService.settle, which then
         // deletes this attempt).
-        if (race && raceEnd(attempt.getPartyId()).isBefore(now)) {
+        if (race && raceDeadlines.endOf(attempt.getPartyId()).isBefore(now)) {
             throw new RaceOverException();
         }
         attempt.complete(now, mistakes, race ? null : activeMs,
                 race || lateByMs == null ? null : Duration.ofMillis(lateByMs), autoNotesUsed);
         return attempt;
-    }
-
-    /** When a party race's time runs out. */
-    private Instant raceEnd(long partyId) {
-        return jdbc.sql("SELECT starts_at FROM parties WHERE id = :id")
-                .param("id", partyId)
-                .query(SqlTimes::onlyInstant)
-                .single()
-                .plus(PartyService.TIME_LIMIT);
     }
 
     /**

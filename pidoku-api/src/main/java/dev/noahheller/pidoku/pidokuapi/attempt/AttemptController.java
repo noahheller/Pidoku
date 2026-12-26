@@ -127,7 +127,7 @@ public class AttemptController {
         Attempt attempt = attemptService.complete(player, id, grid, request.mistakes(),
                 request.activeMs(), request.lateByMs(), Boolean.TRUE.equals(request.autoNotesUsed()));
         try {
-            solveLogs.keep(player, attempt, request.placements(), request.hints());
+            solveLogs.keep(player, attempt.getId(), attempt.getPuzzle(), attempt.getCompletedAt(), request.placements(), request.hints());
         } catch (RuntimeException e) {
             // The solve is recorded; its log is a nice extra that must not take the solve down with it.
             log.warn("Couldn't keep the solve log of attempt {}", attempt.getId(), e);
