@@ -3,6 +3,7 @@ package dev.noahheller.pidoku.pidokuapi.party;
 import dev.noahheller.pidoku.pidokuapi.attempt.Attempt;
 import dev.noahheller.pidoku.pidokuapi.attempt.AttemptRepository;
 import dev.noahheller.pidoku.pidokuapi.attempt.AttemptResponse;
+import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
 import dev.noahheller.pidoku.pidokuapi.party.PartyExceptions.InvalidPartyException;
 import dev.noahheller.pidoku.pidokuapi.party.PartyExceptions.NotAllowedException;
 import dev.noahheller.pidoku.pidokuapi.party.PartyExceptions.PartyConflictException;
@@ -12,6 +13,7 @@ import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.PartyState;
 import dev.noahheller.pidoku.pidokuapi.party.PartyService.Party;
 import dev.noahheller.pidoku.pidokuapi.party.PartyService.PartyPuzzleRow;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
+import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleRepository;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleResponse;
@@ -81,10 +83,8 @@ public class RaceService {
                     .orElseThrow(() -> new PartyConflictException("You're playing this puzzle in another party."));
         });
         Puzzle puzzle = puzzles.findById(puzzleId).orElseThrow();
-        PuzzleResponse full = PuzzleResponse.from(puzzle);
         // No share code while it runs: a faster racer could pass a later puzzle on.
-        PuzzleResponse shown = new PuzzleResponse(full.id(), null, full.difficulty(), full.size(), full.givens(),
-                full.solution(), full.clueCount(), full.score(), full.dependency(), full.hardestStrategy(), null);
+        PuzzleResponse shown = PuzzleResponse.from(puzzle).withoutShareCode();
         return new PartyPuzzle(position, rows.size(), shown, AttemptResponse.from(attempt));
     }
 
@@ -100,7 +100,7 @@ public class RaceService {
     public PartyState progress(Player player, String code, int position, int filled) {
         Party party = parties.settle(parties.find(code).orElseThrow(() -> new PartyExceptions.PartyNotFoundException(code)));
         int count = parties.puzzles(party.id()).size();
-        if (position < 1 || position > count || filled < 0 || filled > 625) {
+        if (position < 1 || position > count || filled < 0 || filled > Grids.MAX_CELLS) {
             throw new InvalidPartyException("That isn't a place in this party's puzzles.");
         }
         if (party.status() == PartyStatus.RUNNING) {
@@ -110,7 +110,7 @@ public class RaceService {
                             """)
                     .param("position", position)
                     .param("filled", filled)
-                    .param("now", PartyService.at(clock.instant()))
+                    .param("now", SqlTimes.utc(clock.instant()))
                     .param("party", party.id())
                     .param("player", player.getId())
                     .update();

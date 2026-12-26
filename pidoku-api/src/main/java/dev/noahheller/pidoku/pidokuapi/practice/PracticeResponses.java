@@ -1,15 +1,12 @@
 package dev.noahheller.pidoku.pidokuapi.practice;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import dev.noahheller.pidoku.pidokuapi.attempt.HintResponse.CandidateRef;
-import dev.noahheller.pidoku.pidokuapi.attempt.HintResponse.UnitRef;
-import dev.noahheller.pidoku.pidokuapi.web.ApiIds;
-import dev.noahheller.pidokuengine.BoardPosition;
+import dev.noahheller.pidoku.pidokuapi.puzzle.CandidateRef;
+import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
+import dev.noahheller.pidoku.pidokuapi.puzzle.UnitRef;
 import dev.noahheller.pidokuengine.explain.Explanation;
-import dev.noahheller.pidokuengine.strategy.Move;
 
 import java.time.Instant;
-import java.util.Comparator;
 import java.util.List;
 
 /** What the practice endpoints return. Cells are row-major indices, as everywhere in the API. */
@@ -104,28 +101,16 @@ public final class PracticeResponses {
             return new Step(
                     explanation.strategy().name(),
                     units(explanation),
-                    indices(explanation.pattern(), size),
-                    indices(explanation.blockers(), size),
-                    explanation.cell() == null ? null : index(explanation.cell(), size),
+                    Grids.indices(explanation.pattern(), size),
+                    Grids.indices(explanation.blockers(), size),
+                    explanation.cell() == null ? null : explanation.cell().index(size),
                     explanation.isPlacement() ? explanation.digit() : null,
-                    explanation.eliminations().stream()
-                            .sorted(Comparator.comparingInt((Move.Candidate c) -> index(c.position(), size))
-                                    .thenComparingInt(Move.Candidate::value))
-                            .map(c -> new CandidateRef(index(c.position(), size), c.value()))
-                            .toList(),
+                    CandidateRef.inOrder(explanation.eliminations(), size),
                     explanation.text());
         }
 
         public static List<UnitRef> units(Explanation explanation) {
-            return explanation.units().stream().map(u -> new UnitRef(ApiIds.of(u.type()), u.index())).toList();
+            return explanation.units().stream().map(UnitRef::of).toList();
         }
-    }
-
-    private static List<Integer> indices(List<BoardPosition> positions, int size) {
-        return positions.stream().map(p -> index(p, size)).toList();
-    }
-
-    private static int index(BoardPosition position, int size) {
-        return position.getRow() * size + position.getCol();
     }
 }

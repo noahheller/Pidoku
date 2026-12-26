@@ -1,6 +1,7 @@
 package dev.noahheller.pidoku.pidokuapi.stats;
 
 import dev.noahheller.pidoku.pidokuapi.attempt.AttemptSql;
+import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
 import dev.noahheller.pidoku.pidokuapi.daily.DailyPuzzleService;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
@@ -70,7 +71,7 @@ public class SolvesService {
                 .param("limit", MAX_SOLVES + 1)
                 .query((rs, n) -> new PlayerSolves.Solve(rs.getString("share_code"), Difficulty.valueOf(rs.getString("difficulty")),
                         rs.getBoolean("daily"), rs.getBoolean("random"), rs.getBoolean("race"),
-                        rs.getTimestamp("completed_at").toInstant(), rs.getLong("game_ms"), rs.getLong("mistake_penalty_ms"),
+                        SqlTimes.instant(rs, "completed_at"), rs.getLong("game_ms"), rs.getLong("mistake_penalty_ms"),
                         rs.getLong("hint_penalty_ms"), rs.getInt("mistakes"), rs.getInt("hints_used"),
                         rs.getBoolean("auto_notes_used"), rs.getInt("digits"), rs.getBoolean("counts")))
                 .list();

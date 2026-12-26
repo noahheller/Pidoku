@@ -1,7 +1,10 @@
 package dev.noahheller.pidoku.pidokuapi.party;
 
 import dev.noahheller.pidoku.pidokuapi.attempt.Penalties;
-import dev.noahheller.pidoku.pidokuapi.party.PartyExceptions.GoogleRequiredException;
+import dev.noahheller.pidoku.pidokuapi.common.RollingLimit;
+import dev.noahheller.pidoku.pidokuapi.common.RollingLimit.Remaining;
+import dev.noahheller.pidoku.pidokuapi.common.ShareCodeGenerator;
+import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
 import dev.noahheller.pidoku.pidokuapi.party.PartyExceptions.InvalidPartyException;
 import dev.noahheller.pidoku.pidokuapi.party.PartyExceptions.NotAllowedException;
 import dev.noahheller.pidoku.pidokuapi.party.PartyExceptions.PartyConflictException;
@@ -12,13 +15,14 @@ import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.CoopBoard;
 import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.Member;
 import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.PartyState;
 import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.Split;
+import dev.noahheller.pidoku.pidokuapi.player.GoogleRequiredException;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
+import dev.noahheller.pidoku.pidokuapi.player.PlayerLocks;
 import dev.noahheller.pidoku.pidokuapi.player.ProfileVisibility;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleService;
-import dev.noahheller.pidoku.pidokuapi.puzzle.ShareCodeGenerator;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,8 +32,6 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -48,9 +50,9 @@ import java.util.Optional;
  * someone next looks at it, which in a running party is every few seconds (see
  * {@link PartyState#pollAfterMs()}).
  *
- * <p>Hosting needs a Google sign-in, and a player without a supporter badge may start
- * {@value #FREE_PARTIES} parties a week: a party's polling keeps the API busy for as long as it
- * runs. A lobby that's never started doesn't count. Anyone may join.
+ * <p>A player without a supporter badge may start {@value #FREE_PARTIES} parties a week: a party's
+ * polling keeps the API busy for as long as it runs. Hosting needs a Google sign-in, so that limit
+ * can't be dodged. A lobby that's never started doesn't count. Anyone may join.
  */
 @Service
 public class PartyService {
@@ -59,6 +61,7 @@ public class PartyService {
     public static final int FREE_PARTIES = 3;
     /** The rolling window {@link #FREE_PARTIES} counts over. */
     public static final Duration WINDOW = Duration.ofDays(7);
+    private static final RollingLimit LIMIT = new RollingLimit(FREE_PARTIES, WINDOW);
     /** How many players a party holds, host included. */
     public static final int MAX_MEMBERS = 8;
     /** How many puzzles a party may have. */
@@ -77,12 +80,15 @@ public class PartyService {
     static final long REMATCH_POLL_MS = 4000L;
 
     private final JdbcClient jdbc;
+    private final PlayerLocks playerLocks;
     private final PuzzleService puzzleService;
     private final ShareCodeGenerator codes;
     private final Clock clock;
 
-    public PartyService(JdbcClient jdbc, PuzzleService puzzleService, ShareCodeGenerator codes, Clock clock) {
+    public PartyService(JdbcClient jdbc, PlayerLocks playerLocks, PuzzleService puzzleService, ShareCodeGenerator codes,
+                        Clock clock) {
         this.jdbc = jdbc;
+        this.playerLocks = playerLocks;
         this.puzzleService = puzzleService;
         this.codes = codes;
         this.clock = clock;
@@ -104,29 +110,22 @@ public class PartyService {
     /** How many parties the player may start this week. */
     @Transactional(readOnly = true)
     public Allowance allowance(Player player) {
-        Instant now = clock.instant();
-        Left left = left(player, now);
-        return new Allowance(FREE_PARTIES, left.left(), left.nextAt(), player.isGoogle());
+        Remaining parties = remaining(player, clock.instant());
+        return new Allowance(FREE_PARTIES, parties.left(), parties.nextAt(), player.isGoogle());
     }
 
-    private record Left(Integer left, Instant nextAt) {
-    }
-
-    private Left left(Player player, Instant now) {
+    /** How many parties the player may still start. */
+    private Remaining remaining(Player player, Instant now) {
         if (player.isSupporter(now)) {
-            return new Left(null, null);
+            return Remaining.UNLIMITED;
         }
-        List<OffsetDateTime> starts = jdbc.sql("""
+        return LIMIT.remaining(jdbc.sql("""
                         SELECT started_at FROM parties
                         WHERE host_id = :player AND started_at > :since ORDER BY started_at
                         """)
                 .param("player", player.getId())
-                .param("since", at(now.minus(WINDOW)))
-                .query(OffsetDateTime.class).list();
-        int left = Math.max(0, FREE_PARTIES - starts.size());
-        // Another frees up once enough of the oldest have left the window to bring the count under the limit.
-        Instant nextAt = left > 0 ? null : starts.get(starts.size() - FREE_PARTIES).toInstant().plus(WINDOW);
-        return new Left(left, nextAt);
+                .param("since", SqlTimes.utc(LIMIT.since(now)))
+                .query(SqlTimes::onlyInstant).list());
     }
 
     /**
@@ -165,14 +164,14 @@ public class PartyService {
      */
     private String open(Player player, PartyMode mode, List<Difficulty> difficulties, boolean sharedNotes) {
         if (!player.isGoogle()) {
-            throw new GoogleRequiredException();
+            throw new GoogleRequiredException("Sign in with Google to host a party.");
         }
         // One at a time per host, for the open-lobby rule and the limit.
-        jdbc.sql("SELECT id FROM players WHERE id = :id FOR UPDATE").param("id", player.getId()).query(Long.class).single();
+        playerLocks.lock(player.getId());
         Instant now = clock.instant();
-        Left left = left(player, now);
-        if (left.left() != null && left.left() == 0) {
-            throw new PartyLimitException(left.nextAt());
+        Remaining parties = remaining(player, now);
+        if (parties.none()) {
+            throw new PartyLimitException(parties.nextAt());
         }
         jdbc.sql("UPDATE parties SET status = 'CANCELLED' WHERE host_id = :host AND status = 'LOBBY'")
                 .param("host", player.getId())
@@ -186,7 +185,7 @@ public class PartyService {
                 .param("mode", mode.name())
                 .param("sharedNotes", mode == PartyMode.COOP && sharedNotes)
                 .param("host", player.getId())
-                .param("now", at(now))
+                .param("now", SqlTimes.utc(now))
                 .query(Long.class).single();
         insertPuzzles(partyId, difficulties);
         addMember(partyId, player.getId(), now);
@@ -330,7 +329,7 @@ public class PartyService {
             }
         } else if (party.status() == PartyStatus.RUNNING) {
             jdbc.sql("UPDATE party_members SET left_at = :now WHERE party_id = :party AND player_id = :player")
-                    .param("now", at(clock.instant()))
+                    .param("now", SqlTimes.utc(clock.instant()))
                     .param("party", party.id()).param("player", player.getId()).update();
             // Their unfinished race attempt goes, so the puzzle isn't left open with the party's clock.
             jdbc.sql("DELETE FROM attempts WHERE party_id = :party AND player_id = :player AND completed_at IS NULL")
@@ -365,9 +364,9 @@ public class PartyService {
             throw new PartyConflictException("Wait for at least one more player to join.");
         }
         Instant now = clock.instant();
-        Left left = left(player, now);
-        if (left.left() != null && left.left() == 0) {
-            throw new PartyLimitException(left.nextAt());
+        Remaining parties = remaining(player, now);
+        if (parties.none()) {
+            throw new PartyLimitException(parties.nextAt());
         }
         List<Long> picked = new ArrayList<>();
         for (PartyPuzzleRow row : puzzles(party.id())) {
@@ -390,8 +389,8 @@ public class PartyService {
                         UPDATE parties SET status = 'RUNNING', started_at = :now, starts_at = :startsAt
                         WHERE id = :id
                         """)
-                .param("now", at(now))
-                .param("startsAt", at(now.plus(COUNTDOWN)))
+                .param("now", SqlTimes.utc(now))
+                .param("startsAt", SqlTimes.utc(now.plus(COUNTDOWN)))
                 .param("id", party.id())
                 .update();
         return state(player, party.code());
@@ -488,14 +487,14 @@ public class PartyService {
                             """)
                     .param("puzzles", puzzles(party.id()).size())
                     .param("party", party.id())
-                    .query((rs, i) -> instant(rs, 1)).optional().orElse(null);
+                    .query(SqlTimes::onlyInstant).optional().orElse(null);
         } else {
             finishedAt = jdbc.sql("""
                             SELECT CASE WHEN bool_and(completed_at IS NOT NULL) THEN max(completed_at) END
                             FROM coop_boards WHERE party_id = :party
                             """)
                     .param("party", party.id())
-                    .query((rs, i) -> instant(rs, 1)).optional().orElse(null);
+                    .query(SqlTimes::onlyInstant).optional().orElse(null);
         }
         if (finishedAt == null) {
             return party;
@@ -511,7 +510,7 @@ public class PartyService {
         return jdbc.sql("UPDATE parties SET status = :to, finished_at = :finishedAt WHERE id = :id AND status = :from")
                 .param("to", to.name())
                 .param("from", from.name())
-                .param("finishedAt", finishedAt == null ? null : at(finishedAt))
+                .param("finishedAt", SqlTimes.utc(finishedAt))
                 .param("id", partyId)
                 .update() > 0;
     }
@@ -535,7 +534,7 @@ public class PartyService {
                 .param("party", partyId)
                 .query((rs, i) -> {
                     byPlayer.computeIfAbsent(rs.getLong("player_id"), k -> new ArrayList<>()).add(new AttemptRow(
-                            rs.getInt("position"), instant(rs, "completed_at"), rs.getLong("elapsed_ms"),
+                            rs.getInt("position"), SqlTimes.instant(rs, "completed_at"), rs.getLong("elapsed_ms"),
                             rs.getLong("penalty_ms"), rs.getInt("mistakes"), rs.getInt("hints_used")));
                     return null;
                 })
@@ -630,7 +629,7 @@ public class PartyService {
 
         static CoopBoardRow of(ResultSet rs, int row) throws SQLException {
             return new CoopBoardRow(rs.getInt("position"), rs.getString("board"), rs.getInt("version"),
-                    instant(rs, "completed_at"), rs.getString("notes"), rs.getInt("notes_version"));
+                    SqlTimes.instant(rs, "completed_at"), rs.getString("notes"), rs.getInt("notes_version"));
         }
 
         /** As players see it: with the team's notes when the party shares them. */
@@ -717,9 +716,9 @@ public class PartyService {
 
     private static MemberRow toMemberRow(ResultSet rs, int row) throws SQLException {
         return new MemberRow(rs.getLong("player_id"), rs.getString("display_name"), rs.getString("profile_visibility"),
-                rs.getBoolean("friend"), instant(rs, "joined_at"), instant(rs, "left_at"),
+                rs.getBoolean("friend"), SqlTimes.instant(rs, "joined_at"), SqlTimes.instant(rs, "left_at"),
                 rs.getObject("progress_position", Integer.class), rs.getObject("progress_filled", Integer.class),
-                instant(rs, "progress_at"));
+                SqlTimes.instant(rs, "progress_at"));
     }
 
     List<PartyPuzzleRow> puzzles(long partyId) {
@@ -756,27 +755,12 @@ public class PartyService {
     private static Party party(ResultSet rs, int row) throws SQLException {
         return new Party(rs.getLong("id"), rs.getString("code"), PartyMode.valueOf(rs.getString("mode")),
                 (Long) rs.getObject("host_id", Long.class), PartyStatus.valueOf(rs.getString("status")),
-                instant(rs, "created_at"), instant(rs, "starts_at"), instant(rs, "finished_at"),
+                SqlTimes.instant(rs, "created_at"), SqlTimes.instant(rs, "starts_at"), SqlTimes.instant(rs, "finished_at"),
                 (Long) rs.getObject("rematch_id", Long.class), rs.getBoolean("shared_notes"));
     }
 
     private void addMember(long partyId, long playerId, Instant now) {
         jdbc.sql("INSERT INTO party_members (party_id, player_id, joined_at) VALUES (:party, :player, :now)")
-                .param("party", partyId).param("player", playerId).param("now", at(now)).update();
+                .param("party", partyId).param("player", playerId).param("now", SqlTimes.utc(now)).update();
     }
-
-    static Instant instant(ResultSet rs, String column) throws SQLException {
-        OffsetDateTime value = rs.getObject(column, OffsetDateTime.class);
-        return value == null ? null : value.toInstant();
-    }
-
-    private static Instant instant(ResultSet rs, int column) throws SQLException {
-        OffsetDateTime value = rs.getObject(column, OffsetDateTime.class);
-        return value == null ? null : value.toInstant();
-    }
-
-    static OffsetDateTime at(Instant instant) {
-        return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
-    }
-
 }

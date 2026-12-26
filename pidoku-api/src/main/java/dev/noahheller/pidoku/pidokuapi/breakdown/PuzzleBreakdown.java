@@ -1,9 +1,9 @@
 package dev.noahheller.pidoku.pidokuapi.breakdown;
 
-import dev.noahheller.pidoku.pidokuapi.attempt.HintResponse.CandidateRef;
-import dev.noahheller.pidoku.pidokuapi.attempt.HintResponse.UnitRef;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeResponses;
+import dev.noahheller.pidoku.pidokuapi.puzzle.CandidateRef;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
+import dev.noahheller.pidoku.pidokuapi.puzzle.UnitRef;
 
 import java.util.List;
 

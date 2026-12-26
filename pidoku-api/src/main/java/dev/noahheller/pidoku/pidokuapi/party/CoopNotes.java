@@ -1,13 +1,10 @@
 package dev.noahheller.pidoku.pidokuapi.party;
 
+import dev.noahheller.pidoku.pidokuapi.common.NoteMasks;
 import dev.noahheller.pidokuengine.PidokuRules;
 
-import java.util.Arrays;
-import java.util.stream.Collectors;
-
 /**
- * A co-op board's shared notes (V27): one bitmask per cell, bit {@code d} set when digit {@code d}
- * is penciled in, as the frontend keeps them. Stored comma-separated.
+ * A co-op board's shared notes (V27), as {@link NoteMasks}.
  */
 final class CoopNotes {
 
@@ -19,20 +16,7 @@ final class CoopNotes {
         if (stored == null) {
             return new int[cells];
         }
-        return Arrays.stream(stored.split(",")).mapToInt(Integer::parseInt).toArray();
-    }
-
-    static String format(int[] notes) {
-        return Arrays.stream(notes).mapToObj(Integer::toString).collect(Collectors.joining(","));
-    }
-
-    /** The bits a note may use on a board of this size: its playable digits (no 7 or 8 on a 9x9 board). */
-    static int digitsMask(PidokuRules rules) {
-        int mask = 0;
-        for (int d : rules.getUniqueDigits()) {
-            mask |= 1 << d;
-        }
-        return mask;
+        return NoteMasks.decode(stored);
     }
 
     /**

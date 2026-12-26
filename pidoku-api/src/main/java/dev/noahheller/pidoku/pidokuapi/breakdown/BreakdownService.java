@@ -1,8 +1,6 @@
 package dev.noahheller.pidoku.pidokuapi.breakdown;
 
 import dev.noahheller.pidoku.pidokuapi.attempt.AttemptRepository;
-import dev.noahheller.pidoku.pidokuapi.attempt.HintResponse.CandidateRef;
-import dev.noahheller.pidoku.pidokuapi.attempt.HintResponse.UnitRef;
 import dev.noahheller.pidoku.pidokuapi.breakdown.PuzzleBreakdown.Answer;
 import dev.noahheller.pidoku.pidokuapi.breakdown.PuzzleBreakdown.Before;
 import dev.noahheller.pidoku.pidokuapi.breakdown.PuzzleBreakdown.Check;
@@ -16,15 +14,19 @@ import dev.noahheller.pidoku.pidokuapi.breakdown.PuzzleBreakdown.Think;
 import dev.noahheller.pidoku.pidokuapi.breakdown.PuzzleBreakdown.Tip;
 import dev.noahheller.pidoku.pidokuapi.breakdown.PuzzleBreakdown.YourMove;
 import dev.noahheller.pidoku.pidokuapi.breakdown.PuzzleBreakdown.Yours;
+import dev.noahheller.pidoku.pidokuapi.common.NoteMasks;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeResponses;
+import dev.noahheller.pidoku.pidokuapi.puzzle.CandidateRef;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleService;
+import dev.noahheller.pidoku.pidokuapi.puzzle.UnitRef;
 import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLog;
 import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLog.Marks;
 import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService;
 import dev.noahheller.pidoku.pidokuapi.web.ApiException;
+import dev.noahheller.pidoku.pidokuapi.web.ApiIds;
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.comparison.PlayerLog;
 import dev.noahheller.pidokuengine.comparison.SolveComparison;
@@ -36,7 +38,6 @@ import dev.noahheller.pidokuengine.comparison.SolveComparison.Unstuck;
 import dev.noahheller.pidokuengine.explain.SolveWalkthrough;
 import dev.noahheller.pidokuengine.searching.Unit;
 import dev.noahheller.pidokuengine.strategy.Move;
-import dev.noahheller.pidokuengine.strategy.Move.Candidate;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -48,7 +49,6 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -191,7 +191,7 @@ public class BreakdownService {
                         .map(m -> new YourMove(m.placement().t(), m.placement().cell(), m.placement().digit(), m.correct(),
                                 name(m.technique()), m.direct(), m.thinkMs(), name(m.placedBy()),
                                 m.found().stream().map(StrategyEnum::name).toList(),
-                                m.removed().stream().map(cs -> cs.stream().map(c -> candidate(c, size)).toList()).toList(),
+                                m.removed().stream().map(cs -> cs.stream().map(c -> CandidateRef.of(c, size)).toList()).toList(),
                                 m.hintSteps(), before(m.before()), m.cheapest(), check(m), mistake(m.mistake())))
                         .toList()
                 : null;
@@ -225,7 +225,7 @@ public class BreakdownService {
     private static Stuck stuck(SolveComparison comparison, boolean supporter) {
         List<StuckMoment> moments = comparison.stuck().stream().map(st -> {
             Placement p = comparison.moves().get(st.move()).placement();
-            return new StuckMoment(st.move(), p.t(), p.cell(), st.thinkMs(), st.unstuck().name().toLowerCase(Locale.ROOT), name(st.wayOn()),
+            return new StuckMoment(st.move(), p.t(), p.cell(), st.thinkMs(), ApiIds.of(st.unstuck()), name(st.wayOn()),
                     st.elimination(), st.digits());
         }).toList();
         int eliminations = (int) moments.stream().filter(StuckMoment::elimination).count();
@@ -242,9 +242,9 @@ public class BreakdownService {
 
     private static Answer answer(Move move, int size) {
         if (move.isPlacement()) {
-            return new Answer(move.getPosition().getRow() * size + move.getPosition().getCol(), move.getValue(), null);
+            return new Answer(move.getPosition().index(size), move.getValue(), null);
         }
-        return new Answer(null, null, move.getEliminations().stream().map(c -> candidate(c, size)).toList());
+        return new Answer(null, null, move.getEliminations().stream().map(c -> CandidateRef.of(c, size)).toList());
     }
 
     private static Before before(SolveComparison.Context context) {
@@ -263,8 +263,7 @@ public class BreakdownService {
     private static Mistake mistake(SolveComparison.Mistake mistake) {
         if (mistake == null) return null;
         Unit clash = mistake.clash();
-        return new Mistake(mistake.why().name().toLowerCase(Locale.ROOT),
-                clash == null ? null : new UnitRef(clash.type().name().toLowerCase(Locale.ROOT), clash.index()), mistake.againstNotes());
+        return new Mistake(ApiIds.of(mistake.why()), clash == null ? null : UnitRef.of(clash), mistake.againstNotes());
     }
 
     /** The most note changes taken: the browser's log holds no more events than this. */
@@ -279,8 +278,7 @@ public class BreakdownService {
     static Optional<List<NoteEdit>> noteEdits(List<List<Long>> notes, int size) {
         if (notes == null || notes.size() > MAX_NOTE_EDITS) return Optional.empty();
         PidokuRules rules = new PidokuRules(size);
-        int allowed = 0;
-        for (int d : rules.getUniqueDigits()) allowed |= 1 << d;
+        int allowed = NoteMasks.allDigits(rules);
         List<NoteEdit> edits = new ArrayList<>(notes.size());
         long last = 0;
         for (List<Long> n : notes) {
@@ -291,10 +289,6 @@ public class BreakdownService {
             edits.add(new NoteEdit(t, (int) cell, (int) mask));
         }
         return Optional.of(edits);
-    }
-
-    private static CandidateRef candidate(Candidate c, int size) {
-        return new CandidateRef(c.position().getRow() * size + c.position().getCol(), c.value());
     }
 
     private static String name(StrategyEnum strategy) {

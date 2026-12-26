@@ -1,6 +1,7 @@
 package dev.noahheller.pidoku.pidokuapi.solvelog;
 
 import dev.noahheller.pidoku.pidokuapi.attempt.Attempt;
+import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
@@ -14,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Clock;
 import java.time.Duration;
@@ -76,7 +76,7 @@ public class SolveLogService {
                         """)
                 .param("player", player.getId())
                 .param("puzzle", attempt.getPuzzle().getId())
-                .param("completedAt", Timestamp.from(attempt.getCompletedAt()))
+                .param("completedAt", SqlTimes.utc(attempt.getCompletedAt()))
                 .query(Boolean.class).single();
         if (laterKept) return false;
 
@@ -90,7 +90,7 @@ public class SolveLogService {
                 .param("attempt", attempt.getId())
                 .param("placements", json.writeValueAsString(parsed.get().placementTriples()))
                 .param("hints", json.writeValueAsString(parsed.get().hints()))
-                .param("at", Timestamp.from(clock.instant()))
+                .param("at", SqlTimes.utc(clock.instant()))
                 .update();
         jdbc.sql("""
                         DELETE FROM attempt_placements p USING attempts a
@@ -196,7 +196,7 @@ public class SolveLogService {
                             json.readValue(rs.getString("hints"), TIMES), size, givens, solution);
                     if (log.isEmpty()) return Optional.<KeptSolve>empty();
                     return Optional.of(new KeptSolve(rs.getString("share_code"), Difficulty.valueOf(rs.getString("difficulty")), size, givens,
-                            solution, rs.getTimestamp("completed_at").toInstant(), rs.getBoolean("auto_notes_used"),
+                            solution, SqlTimes.instant(rs, "completed_at"), rs.getBoolean("auto_notes_used"),
                             log.get().withMarks(marks(rs.getString("notes_passes"), rs.getString("not_stuck")))));
                 })
                 .list().stream().flatMap(Optional::stream).toList();
@@ -225,14 +225,14 @@ public class SolveLogService {
     public int prune() {
         Instant now = clock.instant();
         int old = jdbc.sql("DELETE FROM attempt_placements WHERE created_at < :before")
-                .param("before", Timestamp.from(now.minus(MAX_AGE))).update();
+                .param("before", SqlTimes.utc(now.minus(MAX_AGE))).update();
         int lapsed = jdbc.sql("""
                         DELETE FROM attempt_placements p USING attempts a, players pl
                         WHERE a.id = p.attempt_id AND pl.id = a.player_id AND p.created_at < :before
-                          AND (pl.supporter_since IS NULL OR (pl.supporter_until IS NOT NULL AND pl.supporter_until < :now))
-                        """)
-                .param("before", Timestamp.from(now.minus(LAPSED_AGE)))
-                .param("now", Timestamp.from(now))
+                          AND NOT %s
+                        """.formatted(Player.isSupporterSql("pl")))
+                .param("before", SqlTimes.utc(now.minus(LAPSED_AGE)))
+                .param("now", SqlTimes.utc(now))
                 .update();
         return old + lapsed;
     }

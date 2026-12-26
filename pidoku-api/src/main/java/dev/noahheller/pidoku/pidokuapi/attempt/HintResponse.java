@@ -1,6 +1,8 @@
 package dev.noahheller.pidoku.pidokuapi.attempt;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import dev.noahheller.pidoku.pidokuapi.puzzle.CandidateRef;
+import dev.noahheller.pidoku.pidokuapi.puzzle.UnitRef;
 
 import java.util.List;
 
@@ -31,11 +33,4 @@ public record HintResponse(
         int hintsUsed,
         long hintPenaltyMs
 ) {
-
-    /** @param type row, column or box */
-    public record UnitRef(String type, int index) {
-    }
-
-    public record CandidateRef(int cell, int digit) {
-    }
 }

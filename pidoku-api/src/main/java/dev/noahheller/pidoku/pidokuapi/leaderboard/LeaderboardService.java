@@ -1,6 +1,7 @@
 package dev.noahheller.pidoku.pidokuapi.leaderboard;
 
 import dev.noahheller.pidoku.pidokuapi.attempt.AttemptSql;
+import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
 import dev.noahheller.pidoku.pidokuapi.daily.DailyProperties;
 import dev.noahheller.pidoku.pidokuapi.daily.DailyPuzzle;
 import dev.noahheller.pidoku.pidokuapi.daily.DailyPuzzleService;
@@ -19,8 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -154,7 +153,7 @@ public class LeaderboardService {
                         LEFT JOIN mine m ON m.puzzle_id = d.puzzle_id
                         """.formatted(AttemptSql.RANKED_MS, LISTED, AttemptSql.GAME_MS))
                 .param("date", date)
-                .param("opensAt", OffsetDateTime.ofInstant(DailyPuzzleService.opensAt(date), ZoneOffset.UTC))
+                .param("opensAt", SqlTimes.utc(DailyPuzzleService.opensAt(date)))
                 .param("viewerId", viewerId)
                 .query(SummaryRow.class)
                 .list();
@@ -257,9 +256,7 @@ public class LeaderboardService {
                         ranked AS (
                             SELECT f.player_id, p.display_name, p.profile_visibility, f.elapsed_ms, f.penalty_ms,
                                    f.mistakes, f.hints_used, f.auto_notes_used, f.late,
-                                   -- Matches Player.isSupporter.
-                                   (p.supporter_since IS NOT NULL
-                                    AND (p.supporter_until IS NULL OR p.supporter_until > :now)) AS supporter,
+                                   %s AS supporter,
                                    f.player_id IN (SELECT friend_id FROM friendships WHERE player_id = :viewerId) AS friend,
                                    COALESCE(f.mistakes = 0 AND f.hints_used = 0 AND f.ranked_ms
                                             = MIN(f.ranked_ms) FILTER (WHERE f.mistakes = 0 AND f.hints_used = 0) OVER (),
@@ -270,7 +267,7 @@ public class LeaderboardService {
                             FROM firsts f
                             JOIN players p ON p.id = f.player_id
                             WHERE %s
-                        """.formatted(AttemptSql.GAME_MS, AttemptSql.RANKED_MS, LISTED) + (opensAt != null ? """
+                        """.formatted(AttemptSql.GAME_MS, AttemptSql.RANKED_MS, Player.isSupporterSql("p"), LISTED) + (opensAt != null ? """
                               AND f.started_at >= :opensAt
                         """ : "") + (cleanOnly ? """
                               AND f.mistakes = 0 AND f.hints_used = 0
@@ -287,10 +284,10 @@ public class LeaderboardService {
                         """)
                 .param("puzzleId", puzzle.getId())
                 .param("viewerId", viewerId)
-                .param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
+                .param("now", SqlTimes.utc(clock.instant()))
                 .param("top", TOP);
         if (opensAt != null) {
-            query = query.param("opensAt", OffsetDateTime.ofInstant(opensAt, ZoneOffset.UTC));
+            query = query.param("opensAt", SqlTimes.utc(opensAt));
         }
         List<Row> rows = query.query(Row.class).list();
 

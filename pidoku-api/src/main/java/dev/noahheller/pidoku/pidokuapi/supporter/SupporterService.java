@@ -1,7 +1,8 @@
 package dev.noahheller.pidoku.pidokuapi.supporter;
 
+import dev.noahheller.pidoku.pidokuapi.common.ShareCodeGenerator;
+import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
-import dev.noahheller.pidoku.pidokuapi.puzzle.ShareCodeGenerator;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,8 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -82,7 +81,7 @@ public class SupporterService {
                         """)
                 .param("playerId", player.getId())
                 .param("code", code)
-                .param("expiresAt", utc(expiresAt))
+                .param("expiresAt", SqlTimes.utc(expiresAt))
                 .update();
         return new SupporterCode(code, expiresAt);
     }
@@ -108,9 +107,9 @@ public class SupporterService {
         if (inserted == 0) {
             return Outcome.DUPLICATE;
         }
-        OffsetDateTime now = utc(clock.instant());
+        Instant now = clock.instant();
         // Expired codes are of no use to anyone; don't keep them.
-        jdbc.sql("DELETE FROM supporter_codes WHERE expires_at <= :now").param("now", now).update();
+        jdbc.sql("DELETE FROM supporter_codes WHERE expires_at <= :now").param("now", SqlTimes.utc(now)).update();
 
         for (String code : codesIn(message)) {
             Optional<Long> playerId = jdbc.sql("DELETE FROM supporter_codes WHERE code = :code RETURNING player_id")
@@ -119,7 +118,7 @@ public class SupporterService {
                     .optional();
             if (playerId.isPresent()) {
                 jdbc.sql("UPDATE players SET supporter_since = COALESCE(supporter_since, :now), supporter_until = NULL WHERE id = :id")
-                        .param("now", now)
+                        .param("now", SqlTimes.utc(now))
                         .param("id", playerId.get())
                         .update();
                 jdbc.sql("UPDATE kofi_payments SET player_id = :playerId WHERE transaction_id = :id")
@@ -143,9 +142,5 @@ public class SupporterService {
             found.add(PREFIX + ShareCodeGenerator.normalize(matcher.group(1)));
         }
         return found;
-    }
-
-    private static OffsetDateTime utc(Instant instant) {
-        return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
     }
 }

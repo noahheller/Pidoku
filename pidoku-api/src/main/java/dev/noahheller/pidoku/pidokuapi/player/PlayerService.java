@@ -1,6 +1,6 @@
 package dev.noahheller.pidoku.pidokuapi.player;
 
-import dev.noahheller.pidoku.pidokuapi.puzzle.ShareCodeGenerator;
+import dev.noahheller.pidoku.pidokuapi.common.ShareCodeGenerator;
 import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -18,14 +18,16 @@ import java.util.Optional;
 public class PlayerService {
 
     private final PlayerRepository players;
+    private final PlayerLocks locks;
     private final ShareCodeGenerator codes;
     private final JdbcClient jdbc;
     private final Clock clock;
     private final SolveLogService solveLogs;
 
-    public PlayerService(PlayerRepository players, ShareCodeGenerator codes, JdbcClient jdbc, Clock clock,
+    public PlayerService(PlayerRepository players, PlayerLocks locks, ShareCodeGenerator codes, JdbcClient jdbc, Clock clock,
                          SolveLogService solveLogs) {
         this.players = players;
+        this.locks = locks;
         this.codes = codes;
         this.jdbc = jdbc;
         this.clock = clock;
@@ -184,9 +186,8 @@ public class PlayerService {
         Player into = forToken(token);
         long from = source.get().getId();
         long to = into.getId();
-        // Lock both, in id order, so two merges (or a merge and a delete) can't interleave.
-        jdbc.sql("SELECT id FROM players WHERE id IN (:from, :to) ORDER BY id FOR UPDATE")
-                .param("from", from).param("to", to).query(Long.class).list();
+        // Lock both, so two merges (or a merge and a delete) can't interleave.
+        locks.lock(from, to);
 
         if (into.getDisplayName() == null && source.get().getDisplayName() != null) {
             try {

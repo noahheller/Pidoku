@@ -1,5 +1,6 @@
 package dev.noahheller.pidoku.pidokuapi.event;
 
+import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.web.ApiException;
 import org.springframework.http.HttpStatus;
@@ -8,7 +9,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -68,7 +68,7 @@ public class EventService {
                     .param("type", event.type().id())
                     .param("puzzle", event.puzzleId())
                     .param("detail", detail)
-                    .param("at", Timestamp.from(occurredAt(event.occurredAt(), now)))
+                    .param("at", SqlTimes.utc(occurredAt(event.occurredAt(), now)))
                     .update();
         }
     }

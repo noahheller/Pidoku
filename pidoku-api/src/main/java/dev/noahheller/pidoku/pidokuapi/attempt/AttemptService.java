@@ -1,5 +1,6 @@
 package dev.noahheller.pidoku.pidokuapi.attempt;
 
+import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
 import dev.noahheller.pidoku.pidokuapi.party.PartyService;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
@@ -14,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.util.Arrays;
 
 /**
@@ -117,9 +117,8 @@ public class AttemptService {
     private Instant raceEnd(long partyId) {
         return jdbc.sql("SELECT starts_at FROM parties WHERE id = :id")
                 .param("id", partyId)
-                .query(OffsetDateTime.class)
+                .query(SqlTimes::onlyInstant)
                 .single()
-                .toInstant()
                 .plus(PartyService.TIME_LIMIT);
     }
 

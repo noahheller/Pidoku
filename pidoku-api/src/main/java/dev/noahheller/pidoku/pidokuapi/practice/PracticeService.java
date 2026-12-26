@@ -1,8 +1,13 @@
 package dev.noahheller.pidoku.pidokuapi.practice;
 
-import dev.noahheller.pidoku.pidokuapi.attempt.HintResponse.CandidateRef;
-import dev.noahheller.pidoku.pidokuapi.attempt.HintResponse.UnitRef;
+import dev.noahheller.pidoku.pidokuapi.common.NoteMasks;
+import dev.noahheller.pidoku.pidokuapi.common.RollingLimit;
+import dev.noahheller.pidoku.pidokuapi.common.RollingLimit.Remaining;
+import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
+import dev.noahheller.pidoku.pidokuapi.common.Strategies;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
+import dev.noahheller.pidoku.pidokuapi.player.PlayerLocks;
+import dev.noahheller.pidoku.pidokuapi.player.SupportersOnlyException;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeExceptions.DrillFinishedException;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeExceptions.DrillLimitException;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeExceptions.DrillNotFoundException;
@@ -11,13 +16,14 @@ import dev.noahheller.pidoku.pidokuapi.practice.PracticeExceptions.InvalidDrillA
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeExceptions.LessonRequiredException;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeExceptions.NoComboException;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeExceptions.NoDrillsException;
-import dev.noahheller.pidoku.pidokuapi.practice.PracticeExceptions.SupportersOnlyException;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeResponses.Combo;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeResponses.Practice;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeResponses.Result;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeResponses.Step;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeResponses.Technique;
+import dev.noahheller.pidoku.pidokuapi.puzzle.CandidateRef;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
+import dev.noahheller.pidoku.pidokuapi.puzzle.UnitRef;
 import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuEngine;
 import dev.noahheller.pidokuengine.PidokuRules;
@@ -39,8 +45,6 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -75,6 +79,7 @@ public class PracticeService {
     /** Hints a drill has before Show me. A drill solved after one isn't a first-try solve. */
     public static final int HINTS = 2;
     static final Duration WINDOW = Duration.ofHours(24);
+    private static final RollingLimit LIMIT = new RollingLimit(FREE_DRILLS, WINDOW);
     /**
      * Drills tried per pick before giving up; each is checked against the engine as it is now.
      * Drills cut by the current engine come first and always pass, so only drills left from an
@@ -91,7 +96,7 @@ public class PracticeService {
                         String solution, int wrongTries, int hintsUsed, boolean finished) {
 
         SolverSearchState state() {
-            return Drill.state(new PidokuRules(size), Grids.toGrid(Grids.toCells(board), size), DrillBoards.decodeNotes(notes));
+            return Drill.state(new PidokuRules(size), Grids.toGrid(Grids.toCells(board), size), NoteMasks.decode(notes));
         }
 
         /**
@@ -104,27 +109,25 @@ public class PracticeService {
 
         PracticeResponses.Drill response(boolean repeat, Integer drillsLeft) {
             return new PracticeResponses.Drill(attemptId, strategy.name(), size, Grids.toCells(board),
-                    DrillBoards.decodeNotes(notes), wrongTries, repeat, drillsLeft, area(strategy, state()), hintsUsed);
+                    NoteMasks.decode(notes), wrongTries, repeat, drillsLeft, area(strategy, state()), hintsUsed);
         }
     }
 
     private record Candidate(long drillId, int size, String board, String notes) {
 
         SolverSearchState state() {
-            return Drill.state(new PidokuRules(size), Grids.toGrid(Grids.toCells(board), size), DrillBoards.decodeNotes(notes));
+            return Drill.state(new PidokuRules(size), Grids.toGrid(Grids.toCells(board), size), NoteMasks.decode(notes));
         }
     }
 
-    /** How many drills the player can still start, and when the next frees up if none. */
-    private record Allowance(Integer left, Instant nextAt) {
-    }
-
     private final JdbcClient jdbc;
+    private final PlayerLocks playerLocks;
     private final Clock clock;
     private final ComboLessons combos;
 
-    PracticeService(JdbcClient jdbc, Clock clock, ComboLessons combos) {
+    PracticeService(JdbcClient jdbc, PlayerLocks playerLocks, Clock clock, ComboLessons combos) {
         this.jdbc = jdbc;
+        this.playerLocks = playerLocks;
         this.clock = clock;
         this.combos = combos;
     }
@@ -158,8 +161,8 @@ public class PracticeService {
         List<Combo> comboList = combos.strategies().stream()
                 .map(s -> new Combo(s.name(), s.getTier().name(), lessons.contains(ComboLessons.completionKey(s))))
                 .toList();
-        Allowance allowance = allowance(player, now);
-        return new Practice(techniques, FREE_DRILLS, allowance.left(), allowance.nextAt(),
+        Remaining drills = remaining(player, now);
+        return new Practice(techniques, FREE_DRILLS, drills.left(), drills.nextAt(),
                 player.isSupporter(now), comboList);
     }
 
@@ -170,7 +173,7 @@ public class PracticeService {
      * @throws NoComboException        if the technique has no combo lesson
      */
     public JsonNode combo(Player player, StrategyEnum strategy) {
-        if (!player.isSupporter(clock.instant())) throw new SupportersOnlyException();
+        if (!player.isSupporter(clock.instant())) throw new SupportersOnlyException("Combo lessons are a thank-you for supporters.");
         return combos.combo(strategy).orElseThrow(() -> new NoComboException(strategy));
     }
 
@@ -194,17 +197,17 @@ public class PracticeService {
     public PracticeResponses.Drill start(Player player, StrategyEnum strategy) {
         Instant now = clock.instant();
         // One start at a time per player, so two at once can't both take the last free drill.
-        jdbc.sql("SELECT id FROM players WHERE id = :id FOR UPDATE").param("id", player.getId()).query(Long.class).single();
+        playerLocks.lock(player.getId());
         if (!lessonDone(player, strategy.name())) throw new LessonRequiredException(strategy);
 
         Optional<Open> open = openAttempt(player, strategy);
         if (open.isPresent()) {
-            if (open.get().modelMove(open.get().state()).isPresent()) return open.get().response(false, allowance(player, now).left());
+            if (open.get().modelMove(open.get().state()).isPresent()) return open.get().response(false, remaining(player, now).left());
             jdbc.sql("DELETE FROM drill_attempts WHERE id = :id").param("id", open.get().attemptId()).update();
         }
 
-        Allowance allowance = allowance(player, now);
-        if (allowance.left() != null && allowance.left() == 0) throw new DrillLimitException(allowance.nextAt());
+        Remaining drills = remaining(player, now);
+        if (drills.none()) throw new DrillLimitException(drills.nextAt());
 
         boolean repeat = false;
         Optional<Candidate> drill = pick(unseen(player, strategy), strategy);
@@ -221,12 +224,12 @@ public class PracticeService {
                 .param("player", player.getId())
                 .param("drill", drill.get().drillId())
                 .param("strategy", strategy.name())
-                .param("now", utc(now))
+                .param("now", SqlTimes.utc(now))
                 .query(Long.class).single();
         Candidate c = drill.get();
-        Integer left = allowance.left() == null ? null : allowance.left() - 1;
+        Integer left = drills.left() == null ? null : drills.left() - 1;
         return new PracticeResponses.Drill(attemptId, strategy.name(), c.size(), Grids.toCells(c.board()),
-                DrillBoards.decodeNotes(c.notes()), 0, repeat, left, area(strategy, c.state()), 0);
+                NoteMasks.decode(c.notes()), 0, repeat, left, area(strategy, c.state()), 0);
     }
 
     /**
@@ -320,7 +323,7 @@ public class PracticeService {
                         """)
                 .param("player", player.getId())
                 .param("strategy", lesson)
-                .param("now", utc(clock.instant()))
+                .param("now", SqlTimes.utc(clock.instant()))
                 .update();
     }
 
@@ -342,22 +345,19 @@ public class PracticeService {
 
     private static BoardPosition position(int cell, int size) {
         if (cell < 0 || cell >= size * size) throw new InvalidDrillAnswerException("There's no cell " + cell + ".");
-        return new BoardPosition(cell / size, cell % size);
+        return BoardPosition.ofIndex(cell, size);
     }
 
-    private Allowance allowance(Player player, Instant now) {
-        if (player.isSupporter(now)) return new Allowance(null, null);
-        List<OffsetDateTime> starts = jdbc.sql("""
+    /** How many drills the player can still start. */
+    private Remaining remaining(Player player, Instant now) {
+        if (player.isSupporter(now)) return Remaining.UNLIMITED;
+        return LIMIT.remaining(jdbc.sql("""
                         SELECT started_at FROM drill_attempts
                         WHERE player_id = :player AND started_at > :since ORDER BY started_at
                         """)
                 .param("player", player.getId())
-                .param("since", utc(now.minus(WINDOW)))
-                .query(OffsetDateTime.class).list();
-        int left = Math.max(0, FREE_DRILLS - starts.size());
-        // Another frees up once enough of the oldest have left the window to bring the count under the limit.
-        Instant nextAt = left > 0 ? null : starts.get(starts.size() - FREE_DRILLS).toInstant().plus(WINDOW);
-        return new Allowance(left, nextAt);
+                .param("since", SqlTimes.utc(LIMIT.since(now)))
+                .query(SqlTimes::onlyInstant).list());
     }
 
     private Optional<Open> openAttempt(Player player, StrategyEnum strategy) {
@@ -382,18 +382,9 @@ public class PracticeService {
             """;
 
     private static Open open(ResultSet rs, int row) throws SQLException {
-        return new Open(rs.getLong("id"), strategyOrNull(rs.getString("strategy")), rs.getInt("size"),
+        return new Open(rs.getLong("id"), Strategies.find(rs.getString("strategy")).orElse(null), rs.getInt("size"),
                 rs.getString("board"), rs.getString("notes"), rs.getString("solution"),
                 rs.getInt("wrong_tries"), rs.getInt("hints_used"), rs.getBoolean("finished"));
-    }
-
-    /** A technique stored before it was renamed or removed from the engine has no constant: null. */
-    private static StrategyEnum strategyOrNull(String name) {
-        try {
-            return StrategyEnum.valueOf(name);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
     }
 
     private List<Candidate> unseen(Player player, StrategyEnum strategy) {
@@ -449,7 +440,7 @@ public class PracticeService {
 
     private void finish(long attemptId, String outcome) {
         jdbc.sql("UPDATE drill_attempts SET finished_at = :now, outcome = :outcome WHERE id = :id")
-                .param("now", utc(clock.instant()))
+                .param("now", SqlTimes.utc(clock.instant()))
                 .param("outcome", outcome)
                 .param("id", attemptId)
                 .update();
@@ -457,9 +448,5 @@ public class PracticeService {
 
     private static Step explain(Open open, Move move, SolverSearchState before) {
         return Step.from(MoveExplainer.explain(open.strategy(), move, before), open.size());
-    }
-
-    private static OffsetDateTime utc(Instant instant) {
-        return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
     }
 }

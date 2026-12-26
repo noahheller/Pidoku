@@ -1,5 +1,6 @@
 package dev.noahheller.pidoku.pidokuapi.practice;
 
+import dev.noahheller.pidoku.pidokuapi.common.Strategies;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
@@ -60,11 +61,7 @@ public class ComboLessons {
     /** The technique a {@code lesson_completions} key is a combo of, if it's one. */
     public static Optional<StrategyEnum> comboOf(String completionKey) {
         if (!completionKey.startsWith(COMPLETION_PREFIX)) return Optional.empty();
-        try {
-            return Optional.of(StrategyEnum.valueOf(completionKey.substring(COMPLETION_PREFIX.length())));
-        } catch (IllegalArgumentException e) {
-            return Optional.empty();
-        }
+        return Strategies.find(completionKey.substring(COMPLETION_PREFIX.length()));
     }
 
     private Map<StrategyEnum, ObjectNode> load() {

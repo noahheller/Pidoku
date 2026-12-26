@@ -1,5 +1,7 @@
 package dev.noahheller.pidoku.pidokuapi.practice;
 
+import dev.noahheller.pidoku.pidokuapi.common.NoteMasks;
+import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
 import dev.noahheller.pidokuengine.PidokuEngine;
 import dev.noahheller.pidokuengine.PidokuRules;
@@ -13,8 +15,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -107,7 +107,7 @@ public class DrillRefiller {
             Drill same = fresh.get(old.step());
             if (same != null && same.strategy().name().equals(old.strategy())
                     && Grids.encode(same.board()).equals(old.board())
-                    && DrillBoards.encodeNotes(same.notes()).equals(old.notes())) {
+                    && NoteMasks.encode(same.notes()).equals(old.notes())) {
                 jdbc.sql("UPDATE drills SET engine_version = :version WHERE id = :id")
                         .param("version", PidokuEngine.VERSION).param("id", old.id()).update();
                 fresh.remove(old.step());
@@ -146,7 +146,7 @@ public class DrillRefiller {
                 .param("id", drillId).update();
         if (deleted == 0) {
             jdbc.sql("UPDATE drills SET retired_at = :now WHERE id = :id")
-                    .param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
+                    .param("now", SqlTimes.utc(clock.instant()))
                     .param("id", drillId).update();
         }
     }
@@ -165,7 +165,7 @@ public class DrillRefiller {
                 .param("step", drill.step())
                 .param("strategy", drill.strategy().name())
                 .param("board", Grids.encode(drill.board()))
-                .param("notes", DrillBoards.encodeNotes(drill.notes()))
+                .param("notes", NoteMasks.encode(drill.notes()))
                 .param("empty", drill.empty())
                 .param("engineVersion", PidokuEngine.VERSION)
                 .update() == 1;

@@ -42,14 +42,6 @@ final class PracticeExceptions {
         }
     }
 
-    /** Combo lessons are a thank-you for supporters. 403. */
-    static class SupportersOnlyException extends ApiException {
-
-        SupportersOnlyException() {
-            super(HttpStatus.FORBIDDEN, "Combo lessons are a thank-you for supporters.");
-        }
-    }
-
     /** The technique has no combo lesson. 404. */
     static class NoComboException extends ApiException {
 
@@ -107,15 +99,6 @@ final class PracticeExceptions {
         UnknownStrategyException(String name) {
             super(HttpStatus.BAD_REQUEST, "Unknown technique '" + name + "'. Use one of: "
                     + Arrays.stream(StrategyEnum.values()).map(Enum::name).collect(Collectors.joining(", ")) + ".");
-        }
-    }
-
-    /** @throws UnknownStrategyException if {@code name} isn't a {@link StrategyEnum} name */
-    static StrategyEnum strategy(String name) {
-        try {
-            return StrategyEnum.valueOf(name);
-        } catch (IllegalArgumentException | NullPointerException e) {
-            throw new UnknownStrategyException(name);
         }
     }
 }

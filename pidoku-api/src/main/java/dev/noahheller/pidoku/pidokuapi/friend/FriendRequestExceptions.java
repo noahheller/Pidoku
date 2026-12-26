@@ -10,17 +10,6 @@ final class FriendRequestExceptions {
     private FriendRequestExceptions() {
     }
 
-    /**
-     * Sending or accepting a request needs a Google sign-in, so a friendship is with someone who
-     * won't vanish with a cleared browser. 403.
-     */
-    static class GoogleRequiredException extends ApiException {
-
-        GoogleRequiredException() {
-            super(HttpStatus.FORBIDDEN, "Sign in with Google to add friends.");
-        }
-    }
-
     /** There's no player with the id. 404. */
     static class PlayerNotFoundException extends ApiException {
 

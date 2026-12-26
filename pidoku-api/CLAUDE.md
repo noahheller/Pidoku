@@ -5,16 +5,19 @@ Spring Boot 4, on top of `pidoku-engine`. The project's goals, rules and command
 
 Packaged by feature (`puzzle`, `daily`, `attempt`, `player`, `friend`, `leaderboard`, `streak`,
 `profile`, `event`, `generation`, `practice`, `party`, `breakdown`, `solvelog`, `stats`, `supporter`), plus
-`web` (errors, and how enums appear in the API) and `config` (security, `Clock` and startup).
+`web` (errors, and how enums appear in the API), `config` (security, `Clock` and startup) and `common`
+(helpers that import no feature: `SqlTimes`, `RollingLimit`, `NoteMasks`, `Strategies`, `ShareCodeGenerator`).
 
 ## Conventions
 
 - An error the API means to send is a subclass of `web/ApiException`, which becomes `application/problem+json`.
   The app shows its `detail` to players, so write it for them.
 - "Now" comes from the injected `Clock`, in SQL too (pass it as a parameter, not `now()`), so tests can set it.
-- Lock a row before changing it based on what was read (`AttemptRepository.findForUpdate`, `PartyService.lock`).
+- Lock a row before changing it based on what was read (`AttemptRepository.findForUpdate`, `PartyService.lock`,
+  `PlayerLocks` for players).
   Hibernate writes every column of a changed entity, so a stale read can undo another request's change.
-- Entities are JPA; joins, reports and upserts are SQL through `JdbcClient`.
+- Entities are JPA; joins, reports and upserts are SQL through `JdbcClient`. Pass and read times with `SqlTimes`,
+  and check for a supporter with `Player.isSupporterSql`.
 
 ## Profiles
 

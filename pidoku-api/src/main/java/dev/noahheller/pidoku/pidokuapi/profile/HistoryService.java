@@ -1,6 +1,7 @@
 package dev.noahheller.pidoku.pidokuapi.profile;
 
 import dev.noahheller.pidoku.pidokuapi.attempt.AttemptSql;
+import dev.noahheller.pidoku.pidokuapi.player.GoogleRequiredException;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.player.ProfileVisibility;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
@@ -62,8 +63,8 @@ public class HistoryService {
      *                         other players' profiles
      * @param offset           how many of the newest solves to skip (0 for the first page)
      * @param inCommon         only puzzles the viewer or a friend of theirs has solved too
-     * @throws GoogleSignInRequiredException if it's someone else's and the viewer is anonymous
-     * @throws ProfileNotFoundException      if there's no such player, or the viewer may not see their profile
+     * @throws GoogleRequiredException  if it's someone else's and the viewer is anonymous
+     * @throws ProfileNotFoundException if there's no such player, or the viewer may not see their profile
      * @throws HistoryHiddenException        if the viewer may see the profile but not the history
      */
     @Transactional(readOnly = true)

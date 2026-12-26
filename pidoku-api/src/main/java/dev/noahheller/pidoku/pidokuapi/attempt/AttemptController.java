@@ -2,6 +2,7 @@ package dev.noahheller.pidoku.pidokuapi.attempt;
 
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.player.PlayerService;
+import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
 import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -62,7 +63,7 @@ public class AttemptController {
      *                      out, or is too long, is dropped by SolveLog, never the solve
      * @param hints         when the hint steps were taken, on the game clock; may be left out
      */
-    public record CompleteRequest(@NotNull @Size(max = 625) List<@NotNull Integer> grid,
+    public record CompleteRequest(@NotNull @Size(max = Grids.MAX_CELLS) List<@NotNull Integer> grid,
                                   @Min(0) @Max(Penalties.MAX_MISTAKES) int mistakes,
                                   @Min(0) Long activeMs, @Min(0) Long lateByMs, Boolean autoNotesUsed,
                                   List<List<Long>> placements, List<Long> hints) {
@@ -73,8 +74,8 @@ public class AttemptController {
      *
      * @param autoNotesUsed the player has used Auto notes; may be left out
      */
-    public record ProgressRequest(@NotNull @Size(max = 625) List<@NotNull Integer> values,
-                                  @NotNull @Size(max = 625) List<@NotNull Integer> notes,
+    public record ProgressRequest(@NotNull @Size(max = Grids.MAX_CELLS) List<@NotNull Integer> values,
+                                  @NotNull @Size(max = Grids.MAX_CELLS) List<@NotNull Integer> notes,
                                   @Min(0) @Max(Penalties.MAX_MISTAKES) int mistakes, @Min(0) long activeMs,
                                   Boolean autoNotesUsed) {
 
@@ -89,8 +90,8 @@ public class AttemptController {
      *
      * @param notes each cell's notes as a bitmask; may be left out
      */
-    public record HintRequest(@NotNull @Size(max = 625) List<@NotNull Integer> values,
-                              @Size(max = 625) List<@NotNull Integer> notes) {
+    public record HintRequest(@NotNull @Size(max = Grids.MAX_CELLS) List<@NotNull Integer> values,
+                              @Size(max = Grids.MAX_CELLS) List<@NotNull Integer> notes) {
 
         int[] valueArray() {
             return values.stream().mapToInt(Integer::intValue).toArray();

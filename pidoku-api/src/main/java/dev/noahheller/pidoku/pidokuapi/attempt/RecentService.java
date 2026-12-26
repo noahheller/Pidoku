@@ -1,5 +1,6 @@
 package dev.noahheller.pidoku.pidokuapi.attempt;
 
+import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleRepository;
@@ -8,8 +9,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -34,7 +35,7 @@ public class RecentService {
     }
 
     private record Row(long puzzleId, boolean completed, Long timeMs, int mistakes, long penaltyMs, long hintPenaltyMs,
-                       int hintsUsed, boolean late, boolean autoNotesUsed, OffsetDateTime lastPlayedAt) {
+                       int hintsUsed, boolean late, boolean autoNotesUsed, Instant lastPlayedAt) {
 
         /**
          * What the leaderboards add to the time. A solve has it stored; an unfinished game's mistakes
@@ -78,7 +79,7 @@ public class RecentService {
                 .query((rs, n) -> new Row(rs.getLong("puzzle_id"), rs.getBoolean("completed"),
                         rs.getObject("time_ms", Long.class), rs.getInt("mistakes"), rs.getLong("penalty_ms"), rs.getLong("hint_penalty_ms"),
                         rs.getInt("hints_used"), rs.getBoolean("late"), rs.getBoolean("auto_notes_used"),
-                        rs.getObject("last_played", OffsetDateTime.class)))
+                        SqlTimes.instant(rs, "last_played")))
                 .list();
         if (rows.isEmpty()) return List.of();
 
@@ -94,7 +95,7 @@ public class RecentService {
                 .map(row -> new RecentPuzzle(
                         PuzzleResponse.from(byId.get(row.puzzleId()), dailyDates.get(row.puzzleId())),
                         row.completed(), row.timeMs(), row.mistakes(), row.penalty(), row.autoNotesUsed(),
-                        row.lastPlayedAt().toInstant(), row.hintsUsed(), row.hintPenaltyMs(), row.late()))
+                        row.lastPlayedAt(), row.hintsUsed(), row.hintPenaltyMs(), row.late()))
                 .toList();
     }
 }

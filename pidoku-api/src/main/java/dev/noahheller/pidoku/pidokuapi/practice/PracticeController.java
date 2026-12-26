@@ -1,9 +1,13 @@
 package dev.noahheller.pidoku.pidokuapi.practice;
 
-import dev.noahheller.pidoku.pidokuapi.attempt.HintResponse.CandidateRef;
+import dev.noahheller.pidoku.pidokuapi.common.Strategies;
 import dev.noahheller.pidoku.pidokuapi.player.PlayerService;
+import dev.noahheller.pidoku.pidokuapi.practice.PracticeExceptions.UnknownStrategyException;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeResponses.Practice;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeResponses.Result;
+import dev.noahheller.pidoku.pidokuapi.puzzle.CandidateRef;
+import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
+import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -46,7 +50,7 @@ public class PracticeController {
      * remove ({@code eliminations}), not both.
      */
     public record AnswerRequest(Integer cell, Integer digit,
-                                @Size(max = 625) List<@NotNull CandidateRef> eliminations) {
+                                @Size(max = Grids.MAX_CELLS) List<@NotNull CandidateRef> eliminations) {
     }
 
     /** Which hint to show: 1 or 2 (see PracticeService.HINTS). */
@@ -67,7 +71,7 @@ public class PracticeController {
      */
     @PostMapping("/drills")
     public PracticeResponses.Drill start(@AuthenticationPrincipal Jwt token, @Valid @RequestBody StartRequest request) {
-        return practiceService.start(playerService.forToken(token), PracticeExceptions.strategy(request.strategy()));
+        return practiceService.start(playerService.forToken(token), strategy(request.strategy()));
     }
 
     /**
@@ -105,20 +109,25 @@ public class PracticeController {
      */
     @GetMapping("/combos/{strategy}")
     public JsonNode combo(@AuthenticationPrincipal Jwt token, @PathVariable String strategy) {
-        return practiceService.combo(playerService.forToken(token), PracticeExceptions.strategy(strategy));
+        return practiceService.combo(playerService.forToken(token), strategy(strategy));
     }
 
     /** Marks the technique's combo lesson finished. 204; 403 and 404 as for getting it. */
     @PutMapping("/combos/{strategy}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void completeCombo(@AuthenticationPrincipal Jwt token, @PathVariable String strategy) {
-        practiceService.completeCombo(playerService.forToken(token), PracticeExceptions.strategy(strategy));
+        practiceService.completeCombo(playerService.forToken(token), strategy(strategy));
     }
 
     /** Marks the technique's lesson finished. 204; doing it again changes nothing. */
     @PutMapping("/lessons/{strategy}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void completeLesson(@AuthenticationPrincipal Jwt token, @PathVariable String strategy) {
-        practiceService.completeLesson(playerService.forToken(token), PracticeExceptions.strategy(strategy));
+        practiceService.completeLesson(playerService.forToken(token), strategy(strategy));
+    }
+
+    /** @throws UnknownStrategyException if the engine has no technique with this name */
+    private static StrategyEnum strategy(String name) {
+        return Strategies.find(name).orElseThrow(() -> new UnknownStrategyException(name));
     }
 }

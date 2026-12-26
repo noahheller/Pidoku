@@ -48,4 +48,10 @@ public record PuzzleResponse(
                 puzzle.getHardestStrategy(),
                 dailyDate);
     }
+
+    /** The puzzle without its share code, so a player can't pass on one that a party is still playing. */
+    public PuzzleResponse withoutShareCode() {
+        return new PuzzleResponse(id, null, difficulty, size, givens, solution, clueCount, score, dependency,
+                hardestStrategy, dailyDate);
+    }
 }
