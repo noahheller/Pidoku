@@ -2,10 +2,10 @@ package dev.noahheller.pidokuengine.research;
 
 import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
-import dev.noahheller.pidokuengine.generation.PidokuBacktrackSolver;
 import dev.noahheller.pidokuengine.searching.SearchUtils;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.solving.PidokuBacktrackSolver;
 import dev.noahheller.pidokuengine.strategy.Move;
 import org.junit.jupiter.api.Test;
 

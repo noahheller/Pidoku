@@ -1,11 +1,11 @@
 package dev.noahheller.pidokuengine.explain;
 
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver.NextMove;
 import dev.noahheller.pidokuengine.searching.SearchUtils;
-import dev.noahheller.pidokuengine.searching.SolveTrace;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver.NextMove;
+import dev.noahheller.pidokuengine.solving.SolveTrace;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 
 import java.util.ArrayList;
@@ -76,10 +76,10 @@ public record SolveWalkthrough(List<WalkStep> steps, boolean solved) {
             Optional<NextMove> next = HumanPidokuSolver.nextMove(state);
             if (next.isEmpty()) return new SolveWalkthrough(finish(raw), false);
             NextMove move = next.get();
-            int[] notes = notesOf(state);
+            int[] notes = SearchUtils.notesOf(state);
             boolean needsNotes = !move.strategy().placesDigits()
-                    || !Arrays.equals(notes, notesOf(SolverSearchState.from(rules, state.toArray())));
-            raw.add(new Raw(move.explain(state), move.cost(), move.options(), SearchUtils.countEmpty(state), needsNotes ? notes : null));
+                    || !Arrays.equals(notes, SearchUtils.notesOf(SolverSearchState.from(rules, state.toArray())));
+            raw.add(new Raw(MoveExplainer.explain(move.strategy(), move.move(), state), move.cost(), move.options(), SearchUtils.countEmpty(state), needsNotes ? notes : null));
             move.move().applyTo(state);
         }
         return new SolveWalkthrough(finish(raw), true);
@@ -129,13 +129,5 @@ public record SolveWalkthrough(List<WalkStep> steps, boolean solved) {
             if (hardest < 0 || costs.get(i) > costs.get(hardest)) hardest = i;
         }
         return hardest;
-    }
-
-    /** The state's candidates, row-major, bit {@code 1 << digit} (0 for a filled cell). */
-    static int[] notesOf(SolverSearchState state) {
-        int size = state.getSize();
-        int[] notes = new int[size * size];
-        for (int i = 0; i < notes.length; i++) notes[i] = state.candidateMask(i / size, i % size);
-        return notes;
     }
 }

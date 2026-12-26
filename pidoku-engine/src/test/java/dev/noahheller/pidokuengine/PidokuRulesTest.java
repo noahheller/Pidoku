@@ -19,8 +19,8 @@ class PidokuRulesTest {
         int[] unique = rules.getUniqueDigits();
         Arrays.sort(unique);
         assertArrayEquals(new int[]{1, 2, 3, 4, 5, 6, 9}, unique);
-        assertEquals(1, rules.MIN_VALUE);
-        assertEquals(9, rules.MAX_VALUE);
+        assertEquals(1, rules.getMinValue());
+        assertEquals(9, rules.getMaxValue());
     }
 
     @Test

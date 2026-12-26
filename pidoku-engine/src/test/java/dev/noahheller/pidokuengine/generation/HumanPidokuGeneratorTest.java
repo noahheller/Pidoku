@@ -1,8 +1,6 @@
 package dev.noahheller.pidokuengine.generation;
 
-import dev.noahheller.pidokuengine.DifficultyProfile;
-import dev.noahheller.pidokuengine.PidokuBuilder;
-import dev.noahheller.pidokuengine.PidokuPuzzle;
+import dev.noahheller.pidokuengine.solving.PidokuPuzzle;
 import dev.noahheller.pidokuengine.strategy.Tier;
 import org.junit.jupiter.api.Test;
 

@@ -1,26 +1,28 @@
-package dev.noahheller.pidokuengine.explain;
+package dev.noahheller.pidokuengine.comparison;
 
-import dev.noahheller.pidokuengine.DifficultyProfile;
-import dev.noahheller.pidokuengine.PidokuBuilder;
-import dev.noahheller.pidokuengine.PidokuPuzzle;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Analyzed;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Mistake;
-import dev.noahheller.pidokuengine.explain.SolveComparison.NoteEdit;
-import dev.noahheller.pidokuengine.explain.SolveComparison.NotesCheck;
-import dev.noahheller.pidokuengine.explain.SolveComparison.NotesPass;
-import dev.noahheller.pidokuengine.explain.SolveComparison.NotesSpan;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Placement;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Stuck;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Unstuck;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Tip;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Why;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Analyzed;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Mistake;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.NoteEdit;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.NotesCheck;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.NotesPass;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.NotesSpan;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Placement;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Stuck;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Tip;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Unstuck;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Why;
+import dev.noahheller.pidokuengine.explain.Explanation;
+import dev.noahheller.pidokuengine.explain.SolveWalkthrough;
 import dev.noahheller.pidokuengine.explain.SolveWalkthrough.WalkStep;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.generation.DifficultyProfile;
+import dev.noahheller.pidokuengine.generation.PidokuBuilder;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.searching.Unit;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.solving.PidokuPuzzle;
 import dev.noahheller.pidokuengine.strategy.Move.Candidate;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
-import dev.noahheller.pidokuengine.strategy.Unit;
 import dev.noahheller.pidokuengine.utils.ArrayUtils;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -72,7 +74,7 @@ class SolveComparisonTest {
     @Test
     void followingTheSolverLabelsEachDigitWithWhatTheBoardNeeded() {
         List<WalkStep> steps = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps().stream().filter(WalkStep::isPlacement).toList();
-        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), solversRoute(hard, steps), BUDGET);
+        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(solversRoute(hard, steps)), BUDGET);
 
         assertTrue(comparison.withinBudget());
         assertEquals(steps.size(), comparison.moves().size());
@@ -102,7 +104,7 @@ class SolveComparisonTest {
         int right = hard.getSolution()[cell / 9][cell % 9];
         int wrong = right == 9 ? 6 : 9;
         SolveComparison comparison = SolveComparison.of(RULES, givens, hard.getSolution(),
-                List.of(new Placement(5_000, cell, wrong), new Placement(8_000, cell, 0), new Placement(20_000, cell, right)), BUDGET);
+                PlayerLog.of(List.of(new Placement(5_000, cell, wrong), new Placement(8_000, cell, 0), new Placement(20_000, cell, right))), BUDGET);
 
         Analyzed mistake = comparison.moves().get(0);
         assertFalse(mistake.correct());
@@ -122,7 +124,7 @@ class SolveComparisonTest {
         Placement first = route.get(0);
         // Twenty minutes elsewhere before the first digit written here.
         List<Placement> log = List.of(Placement.resumed(1_200_000), new Placement(1_205_000, first.cell(), first.digit()));
-        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, BUDGET);
+        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(log), BUDGET);
 
         assertEquals(1, comparison.moves().size(), "the marker isn't a move");
         assertEquals(5_000, comparison.moves().get(0).thinkMs());
@@ -135,7 +137,7 @@ class SolveComparisonTest {
         int right = hard.getSolution()[cell / 9][cell % 9];
         int wrong = right == 9 ? 6 : 9;
         SolveComparison comparison = SolveComparison.of(RULES, givens, hard.getSolution(),
-                List.of(new Placement(5_000, cell, right), new Placement(8_000, cell, wrong), new Placement(20_000, cell, right)), BUDGET);
+                PlayerLog.of(List.of(new Placement(5_000, cell, right), new Placement(8_000, cell, wrong), new Placement(20_000, cell, right))), BUDGET);
 
         Analyzed again = comparison.moves().get(2);
         assertTrue(again.correct());
@@ -147,7 +149,7 @@ class SolveComparisonTest {
     @Test
     void pastTheBudgetHarderDigitsAreLeftUnknown() {
         List<WalkStep> steps = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps().stream().filter(WalkStep::isPlacement).toList();
-        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), solversRoute(hard, steps), Duration.ZERO);
+        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(solversRoute(hard, steps)), Duration.ZERO);
 
         assertFalse(comparison.withinBudget());
         for (Analyzed move : comparison.moves()) {
@@ -161,7 +163,7 @@ class SolveComparisonTest {
     void followingTheSolverCountsEachTechniqueAsTheSolverDoesLessWhatNoDigitNeeded() {
         SolveWalkthrough walk = SolveWalkthrough.of(RULES, hard.getPuzzle());
         List<WalkStep> placing = walk.steps().stream().filter(WalkStep::isPlacement).toList();
-        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), solversRoute(hard, placing), BUDGET);
+        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(solversRoute(hard, placing)), BUDGET);
 
         // One single per digit, and each elimination credited once, to the first digit that needed
         // it, so the digits after it are the singles they are.
@@ -203,7 +205,7 @@ class SolveComparisonTest {
         assertEquals(List.of(StrategyEnum.NAKED_PAIR, StrategyEnum.INTERSECTION_REMOVAL),
                 walk.steps().stream().filter(s -> !s.isPlacement()).map(WalkStep::strategy).toList());
         List<WalkStep> placing = walk.steps().stream().filter(WalkStep::isPlacement).toList();
-        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), solversRoute(hard, placing), BUDGET);
+        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(solversRoute(hard, placing)), BUDGET);
 
         List<StrategyEnum> credited = comparison.moves().stream().flatMap(m -> m.found().stream()).toList();
         assertEquals(List.of(StrategyEnum.INTERSECTION_REMOVAL), credited);
@@ -212,7 +214,7 @@ class SolveComparisonTest {
     @Test
     void eachDigitSaysWhatTheBoardOfferedJustBeforeIt() {
         List<WalkStep> placing = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps().stream().filter(WalkStep::isPlacement).toList();
-        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), solversRoute(hard, placing), BUDGET);
+        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(solversRoute(hard, placing)), BUDGET);
 
         boolean pastElimination = false;
         for (Analyzed move : comparison.moves()) {
@@ -237,7 +239,7 @@ class SolveComparisonTest {
         List<Placement> rows = new ArrayList<>();
         long t = 0;
         for (int i = 0; i < 81; i++) if (hard.getPuzzle()[i / 9][i % 9] == 0) rows.add(new Placement(t += 5_000, i, hard.getSolution()[i / 9][i % 9]));
-        SolveComparison byRows = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), rows, BUDGET);
+        SolveComparison byRows = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(rows), BUDGET);
         assertTrue(byRows.moves().stream().anyMatch(m -> m.direct() && !m.cheapest()));
         // ...and some needed eliminations while a single was open elsewhere.
         assertTrue(byRows.moves().stream().anyMatch(m -> !m.direct() && m.before() != null && m.before().options() > 0));
@@ -259,7 +261,7 @@ class SolveComparisonTest {
             Explanation e = steps.get(i).explanation();
             log.add(new Placement(t += 10_000, e.cell().getRow() * 9 + e.cell().getCol(), e.digit()));
         }
-        Analyzed without = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, BUDGET).moves().getLast();
+        Analyzed without = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(log), BUDGET).moves().getLast();
         assertFalse(without.direct(), "on the digits alone it needs the elimination");
         assertFalse(without.found().isEmpty());
 
@@ -270,7 +272,7 @@ class SolveComparisonTest {
         List<SolveComparison.NoteEdit> notes = new ArrayList<>();
         long noteAt = log.getLast().t() - 1_000;
         for (int cell = 0; cell < 81; cell++) if (candidates[cell] != 0) notes.add(new SolveComparison.NoteEdit(noteAt, cell, candidates[cell]));
-        Analyzed with = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, List.of(), notes, BUDGET).moves().getLast();
+        Analyzed with = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(log).withNotes(notes), BUDGET).moves().getLast();
         assertTrue(with.direct());
         assertTrue(with.before().options() > 0);
         assertEquals(without.found(), with.found());
@@ -280,7 +282,7 @@ class SolveComparisonTest {
         Placement last = log.getLast();
         int cell = last.cell();
         List<SolveComparison.NoteEdit> wrong = List.of(new SolveComparison.NoteEdit(noteAt, cell, (1 << 9) | (1 << 6) & ~(1 << last.digit())));
-        Analyzed ignored = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, List.of(), wrong, BUDGET).moves().getLast();
+        Analyzed ignored = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(log).withNotes(wrong), BUDGET).moves().getLast();
         assertFalse(ignored.direct());
     }
 
@@ -291,7 +293,7 @@ class SolveComparisonTest {
         List<Placement> log = new ArrayList<>(solversRoute(hard, placing));
         // A minute before the tenth digit.
         for (int i = 9; i < log.size(); i++) log.set(i, new Placement(log.get(i).t() + 60_000, log.get(i).cell(), log.get(i).digit()));
-        Tip tip = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, BUDGET).tips().getFirst();
+        Tip tip = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(log), BUDGET).tips().getFirst();
 
         assertEquals(9, tip.move());
         assertEquals(81, tip.board().length);
@@ -308,7 +310,7 @@ class SolveComparisonTest {
         // Sanity: crediting only what each digit needs never makes a digit unknown.
         SolveWalkthrough walk = SolveWalkthrough.of(RULES, hard.getPuzzle());
         List<WalkStep> placing = walk.steps().stream().filter(WalkStep::isPlacement).toList();
-        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), solversRoute(hard, placing), BUDGET);
+        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(solversRoute(hard, placing)), BUDGET);
         assertTrue(comparison.withinBudget());
         assertTrue(comparison.moves().stream().allMatch(m -> m.technique() != null && m.placedBy() != null));
     }
@@ -330,7 +332,7 @@ class SolveComparisonTest {
             t += 5_000;
             log.add(new Placement(t, cell, e.digit()));
         }
-        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, BUDGET);
+        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(log), BUDGET);
 
         assertEquals(1, comparison.tips().size(), "only the minute stands out");
         Tip tip = comparison.tips().getFirst();
@@ -362,7 +364,7 @@ class SolveComparisonTest {
             Explanation e = steps.get(i).explanation();
             log.add(new Placement(t, e.cell().getRow() * 9 + e.cell().getCol(), e.digit()));
         }
-        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, BUDGET);
+        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(log), BUDGET);
 
         Tip tip = comparison.tips().getFirst();
         assertEquals(stuckAt, tip.move());
@@ -386,7 +388,7 @@ class SolveComparisonTest {
     @Test
     void anEvenSolveGetsNoTips() {
         List<WalkStep> steps = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps().stream().filter(WalkStep::isPlacement).toList();
-        assertTrue(SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), solversRoute(hard, steps), BUDGET).tips().isEmpty());
+        assertTrue(SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(solversRoute(hard, steps)), BUDGET).tips().isEmpty());
     }
 
     @Test
@@ -411,7 +413,7 @@ class SolveComparisonTest {
             }
             log.add(new Placement(p.t() + shift, p.cell(), p.digit()));
         }
-        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, hints, BUDGET);
+        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(log).withHints(hints), BUDGET);
 
         assertEquals(0, comparison.moves().get(1).hintSteps());
         assertEquals(3, comparison.moves().get(2).hintSteps());
@@ -470,7 +472,7 @@ class SolveComparisonTest {
         for (int cell = 0; cell < 81; cell++) if (after[cell] != before[cell]) notes.add(new NoteEdit(hintAt + 1_000, cell, after[cell]));
         log.add(new Placement(last.t() - 5_000, last.cell(), last.digit() == 9 ? 6 : 9));
         log.add(last);
-        SolveComparison hinted = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, List.of(hintAt), notes, BUDGET);
+        SolveComparison hinted = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(log).withHints(List.of(hintAt)).withNotes(notes), BUDGET);
 
         Tip tip = hinted.tips().getFirst();
         assertEquals(log.size() - 1, tip.move());
@@ -478,10 +480,10 @@ class SolveComparisonTest {
         assertArrayEquals(before, tip.notes());
         // Had they got there alone, the same notes would be their own: the way on is the digit.
         SolveComparison alone = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(),
-                log.stream().filter(p -> p.t() != last.t() - 5_000).toList(), List.of(), notes, BUDGET);
+                PlayerLog.of(log.stream().filter(p -> p.t() != last.t() - 5_000).toList()).withNotes(notes), BUDGET);
         assertTrue(alone.tips().getFirst().strategy().placesDigits());
         // A log from the account has no notes, and its board is the same but for what they left out.
-        SolveComparison kept = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, List.of(hintAt), BUDGET);
+        SolveComparison kept = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(log).withHints(List.of(hintAt)), BUDGET);
         assertEquals(tip.strategy(), kept.tips().getFirst().strategy());
         assertArrayEquals(tip.board(), kept.tips().getFirst().board());
     }
@@ -511,7 +513,7 @@ class SolveComparisonTest {
             log.add(new Placement(t, cell, route.get(at).digit()));
             // The rest at their usual pace.
             for (Placement p : route.subList(at + 1, route.size())) log.add(new Placement(t += 10_000, p.cell(), p.digit()));
-            SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, BUDGET);
+            SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(log), BUDGET);
 
             boolean wrongLonger = secondThink < 60_000;
             assertEquals(wrongLonger ? List.of(Unstuck.GUESS, Unstuck.FOUND) : List.of(Unstuck.FOUND, Unstuck.GUESS),
@@ -539,7 +541,7 @@ class SolveComparisonTest {
         int cell = 0;
         while (steps.get(firstElimination).notes()[cell] == 0 || wrongCandidate(before, before.size(), cell) == 0) cell++;
         log.add(new Placement(log.size() * 10_000L + 60_000, cell, wrongCandidate(before, before.size(), cell)));
-        Tip tip = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, BUDGET).tips().getFirst();
+        Tip tip = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(log), BUDGET).tips().getFirst();
 
         assertEquals(before.size(), tip.move());
         assertEquals(steps.get(firstElimination).strategy(), tip.strategy());
@@ -570,7 +572,7 @@ class SolveComparisonTest {
             }
             log.add(new Placement(t, p.cell(), p.digit()));
         }
-        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, hints, BUDGET);
+        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(log).withHints(hints), BUDGET);
 
         assertEquals(List.of(Unstuck.FOUND, Unstuck.GUESS, Unstuck.HINT, Unstuck.FOUND), comparison.stuck().stream().map(Stuck::unstuck).toList());
         assertEquals(SolveComparison.MAX_TIPS, comparison.tips().size());
@@ -595,7 +597,7 @@ class SolveComparisonTest {
         for (int wrong : new int[]{guess, slip}) {
             // A minute's think, then the wrong digit, put right 12 seconds later.
             SolveComparison comparison = SolveComparison.of(RULES, givens, hard.getSolution(),
-                    List.of(new Placement(60_000, cell, wrong), new Placement(72_000, cell, right)), BUDGET);
+                    PlayerLog.of(List.of(new Placement(60_000, cell, wrong), new Placement(72_000, cell, right))), BUDGET);
             if (wrong == guess) {
                 Stuck stuck = comparison.stuck().getFirst();
                 assertEquals(0, stuck.move());
@@ -623,18 +625,18 @@ class SolveComparisonTest {
         List<WalkStep> steps = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps().stream().filter(WalkStep::isPlacement).toList();
         List<Placement> route = solversRoute(hard, steps);
         // 45 seconds, then three digits: 15 seconds a digit, under the 30 it takes at least. Not stuck.
-        SolveComparison three = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), withAFind(route, 5, 45_000, 3), BUDGET);
+        SolveComparison three = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(withAFind(route, 5, 45_000, 3)), BUDGET);
         assertEquals(30_000, three.stuckAtMs());
         // For a slower player it's twice their usual: 20 seconds a digit here.
         List<Placement> slower = withAFind(route, 5, 45_000, 1).stream().map(p -> new Placement(p.t() * 2, p.cell(), p.digit())).toList();
-        assertEquals(40_000, SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), slower, BUDGET).stuckAtMs());
+        assertEquals(40_000, SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(slower), BUDGET).stuckAtMs());
         assertTrue(three.stuck().isEmpty());
         assertTrue(three.tips().isEmpty());
         // The same 45 seconds before a single digit is.
-        SolveComparison one = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), withAFind(route, 5, 45_000, 1), BUDGET);
+        SolveComparison one = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(withAFind(route, 5, 45_000, 1)), BUDGET);
         assertEquals(List.of(5), one.stuck().stream().map(Stuck::move).toList());
         // And 90 seconds before three is too, as one moment of three digits, with its tip.
-        SolveComparison slow = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), withAFind(route, 5, 90_000, 3), BUDGET);
+        SolveComparison slow = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(withAFind(route, 5, 90_000, 3)), BUDGET);
         Stuck stuck = slow.stuck().getFirst();
         assertEquals(1, slow.stuck().size());
         assertEquals(5, stuck.move());
@@ -658,22 +660,22 @@ class SolveComparisonTest {
             int cell = empty.get(k);
             notes.add(new NoteEdit(k == empty.size() - 1 ? 235_000 : t + k * 1_000L, cell, start.candidateMask(cell / 9, cell % 9)));
         }
-        SolveComparison withNotes = SolveComparison.of(RULES, givens, hard.getSolution(), route, List.of(), notes, BUDGET);
+        SolveComparison withNotes = SolveComparison.of(RULES, givens, hard.getSolution(), PlayerLog.of(route).withNotes(notes), BUDGET);
         assertEquals(List.of(new NotesPass(0, 5_000, 235_000)), withNotes.notesPasses());
         assertTrue(withNotes.stuck().isEmpty(), "ten seconds of thinking once the notes were in");
         assertTrue(withNotes.tips().isEmpty());
         // Without the notes, the four minutes look like being stuck.
-        SolveComparison without = SolveComparison.of(RULES, givens, hard.getSolution(), route, BUDGET);
+        SolveComparison without = SolveComparison.of(RULES, givens, hard.getSolution(), PlayerLog.of(route), BUDGET);
         assertTrue(without.notesPasses().isEmpty());
         assertEquals(240_000, without.stuck().getFirst().thinkMs());
         // A few notes here and there are part of thinking, not a pass.
-        SolveComparison few = SolveComparison.of(RULES, givens, hard.getSolution(), route, List.of(), notes.subList(0, 3), BUDGET);
+        SolveComparison few = SolveComparison.of(RULES, givens, hard.getSolution(), PlayerLog.of(route).withNotes(notes.subList(0, 3)), BUDGET);
         assertTrue(few.notesPasses().isEmpty());
         assertEquals(1, few.stuck().size());
     }
 
     private static SolveComparison withKnown(List<Placement> log, List<NoteEdit> notes, List<NotesSpan> known) {
-        return SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, List.of(), notes, known, List.of(), BUDGET);
+        return SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(log).withNotes(notes).withKnownPasses(known), BUDGET);
     }
 
     @Test
@@ -719,14 +721,13 @@ class SolveComparisonTest {
     void theirWordWinsWhenThePlayerSaysTheyWerentStuck() {
         List<WalkStep> steps = SolveWalkthrough.of(RULES, hard.getPuzzle()).steps().stream().filter(WalkStep::isPlacement).toList();
         List<Placement> log = withAFind(solversRoute(hard, steps), 5, 90_000, 1);
-        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, List.of(), List.of(),
-                List.of(log.get(5).t()), BUDGET);
+        SolveComparison comparison = SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(log).withNotStuck(List.of(log.get(5).t())), BUDGET);
         assertTrue(comparison.stuck().isEmpty());
         assertTrue(comparison.tips().isEmpty());
     }
 
     private static SolveComparison compare(List<Placement> log, List<Long> hints, List<NoteEdit> notes) {
-        return SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, hints, notes, BUDGET);
+        return SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(log).withHints(hints).withNotes(notes), BUDGET);
     }
 
     private static Mistake mistakeOf(List<Placement> log, List<NoteEdit> notes, int move) {
@@ -767,7 +768,7 @@ class SolveComparisonTest {
         log.add(new Placement(5_000, cell, guess));
         assertEquals(new Mistake(Why.SLIP, Unit.row(row), false), mistakeOf(log, List.of(new NoteEdit(500, cell, 1 << own)), log.size() - 1));
         // It's worked out from the digits, whatever the budget.
-        assertEquals(Why.SLIP, SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), log, Duration.ZERO).moves().getLast().mistake().why());
+        assertEquals(Why.SLIP, SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(log), Duration.ZERO).moves().getLast().mistake().why());
     }
 
     private static List<Placement> with(List<Placement> log, Placement next) {
@@ -883,7 +884,7 @@ class SolveComparisonTest {
         assertEquals(NOTHING, checkOf(n, n.notes((cell, mask) -> 0)));
         assertEquals(NOTHING, checkOf(n, List.of(new NoteEdit(before, elsewhere, 1 << hard.getSolution()[elsewhere / 9][elsewhere % 9]))));
         // Past the budget there's no telling either.
-        for (Analyzed m : SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), n.log(), List.of(), n.notes((cell, mask) -> mask), Duration.ZERO).moves()) {
+        for (Analyzed m : SolveComparison.of(RULES, hard.getPuzzle(), hard.getSolution(), PlayerLog.of(n.log()).withNotes(n.notes((cell, mask) -> mask)), Duration.ZERO).moves()) {
             assertEquals(NOTHING, m.check());
         }
     }

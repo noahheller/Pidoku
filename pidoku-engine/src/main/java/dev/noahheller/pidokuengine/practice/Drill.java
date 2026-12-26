@@ -48,12 +48,4 @@ public record Drill(StrategyEnum strategy, int[][] board, int[] notes, int step,
         }
         return state;
     }
-
-    /** Each cell's candidates on the board, in {@link #notes()}'s encoding. */
-    public static int[] notesOf(SolverSearchState state) {
-        int size = state.getSize();
-        int[] notes = new int[size * size];
-        for (int i = 0; i < notes.length; i++) notes[i] = state.candidateMask(i / size, i % size);
-        return notes;
-    }
 }

@@ -1,4 +1,4 @@
-package dev.noahheller.pidokuengine.searching;
+package dev.noahheller.pidokuengine.solving;
 
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.strategy.Move;

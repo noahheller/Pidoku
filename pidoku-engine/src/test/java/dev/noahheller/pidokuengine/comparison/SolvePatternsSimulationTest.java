@@ -1,9 +1,9 @@
-package dev.noahheller.pidokuengine.explain;
+package dev.noahheller.pidokuengine.comparison;
 
-import dev.noahheller.pidokuengine.explain.SolvePatterns.Group;
-import dev.noahheller.pidokuengine.explain.SolvePatterns.Moment;
-import dev.noahheller.pidokuengine.explain.SolvePatterns.Outcome;
-import dev.noahheller.pidokuengine.explain.SolvePatterns.Solve;
+import dev.noahheller.pidokuengine.comparison.SolvePatterns.Group;
+import dev.noahheller.pidokuengine.comparison.SolvePatterns.Moment;
+import dev.noahheller.pidokuengine.comparison.SolvePatterns.Outcome;
+import dev.noahheller.pidokuengine.comparison.SolvePatterns.Solve;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import org.junit.jupiter.api.Test;
 

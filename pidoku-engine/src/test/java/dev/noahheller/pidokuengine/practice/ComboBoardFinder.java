@@ -1,13 +1,13 @@
 package dev.noahheller.pidokuengine.practice;
 
-import dev.noahheller.pidokuengine.DifficultyProfile;
-import dev.noahheller.pidokuengine.PidokuBuilder;
-import dev.noahheller.pidokuengine.PidokuPuzzle;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver.NextMove;
+import dev.noahheller.pidokuengine.generation.DifficultyProfile;
+import dev.noahheller.pidokuengine.generation.PidokuBuilder;
 import dev.noahheller.pidokuengine.searching.SearchUtils;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver.NextMove;
+import dev.noahheller.pidokuengine.solving.PidokuPuzzle;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 
 import java.util.ArrayList;
@@ -81,7 +81,7 @@ public final class ComboBoardFinder {
         for (int step = 0; !SearchUtils.isSolved(state); step++) {
             NextMove next = HumanPidokuSolver.nextMove(state).orElseThrow();
             if (!next.strategy().placesDigits()) {
-                SolverSearchState after = Drill.state(rules, state.toArray(), Drill.notesOf(state));
+                SolverSearchState after = Drill.state(rules, state.toArray(), SearchUtils.notesOf(state));
                 next.move().applyTo(after);
                 Optional<NextMove> then = HumanPidokuSolver.nextMove(after);
                 if (then.isPresent() && then.get().strategy().isSingle()) {
@@ -89,7 +89,7 @@ public final class ComboBoardFinder {
                     for (StrategyEnum s : StrategyEnum.values()) if (s.isSingle()) singles += s.getStrategy().findAll(after).size();
                     out.add(new Found(profile.name, seed, givens.toString(), step, next.strategy(), then.get().strategy(),
                             next.strategy().getStrategy().findAll(state).size(), singles, SearchUtils.countEmpty(state),
-                            Arrays.stream(Drill.notesOf(state)).map(Integer::bitCount).sum()));
+                            Arrays.stream(SearchUtils.notesOf(state)).map(Integer::bitCount).sum()));
                 }
             }
             next.move().applyTo(state);

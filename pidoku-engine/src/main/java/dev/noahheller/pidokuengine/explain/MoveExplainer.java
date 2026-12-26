@@ -4,9 +4,9 @@ import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.searching.SearchUtils;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.searching.Unit;
 import dev.noahheller.pidokuengine.strategy.Move;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
-import dev.noahheller.pidokuengine.strategy.Unit;
 
 import java.util.ArrayList;
 import java.util.Arrays;

@@ -1,8 +1,7 @@
-package dev.noahheller.pidokuengine.searching;
+package dev.noahheller.pidokuengine.solving;
 
 import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
 import dev.noahheller.pidokuengine.strategy.Move;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import org.junit.jupiter.api.Test;
@@ -109,7 +108,7 @@ class DifficultyScorerTest {
             int[][] solution = fullSolution(seed);
             SolveTrace dense = solver.solve(punchHoles(solution, 20, seed)).getSolveTrace();
             SolveTrace sparse = solver.solve(punchHoles(solution, 35, seed)).getSolveTrace();
-            if (!dense.solved || !sparse.solved) continue;
+            if (!dense.isSolved() || !sparse.isSolved()) continue;
             pairs++;
             denseTotal += dense.getTotalScore();
             sparseTotal += sparse.getTotalScore();
@@ -122,7 +121,7 @@ class DifficultyScorerTest {
     void endgameStepsAreNotBottlenecks() {
         // Eight holes: every step has few options, but fewer than 10 cells are ever empty.
         SolveTrace trace = new HumanPidokuSolver(rules).solve(punchHoles(fullSolution(22), 8, 22)).getSolveTrace();
-        assertTrue(trace.solved);
+        assertTrue(trace.isSolved());
         assertEquals(0, trace.getBottleneckSteps());
     }
 
@@ -131,7 +130,7 @@ class DifficultyScorerTest {
         // On a moderately open board most placements can be read several ways;
         // the solver should mostly take the box reading rather than the naked one.
         SolveTrace trace = new HumanPidokuSolver(rules).solve(punchHoles(fullSolution(23), 35, 23)).getSolveTrace();
-        assertTrue(trace.solved);
+        assertTrue(trace.isSolved());
         assertTrue(trace.getUseCount(StrategyEnum.HIDDEN_SINGLE_BOX) > trace.getUseCount(StrategyEnum.NAKED_SINGLE),
                 trace.toString());
     }

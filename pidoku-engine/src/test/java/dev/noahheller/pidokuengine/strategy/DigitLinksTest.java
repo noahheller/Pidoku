@@ -2,9 +2,9 @@ package dev.noahheller.pidokuengine.strategy;
 
 import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
 import dev.noahheller.pidokuengine.searching.SearchUtils;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

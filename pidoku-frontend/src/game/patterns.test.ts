@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import solvePatternsSource from '../../../pidoku-engine/src/main/java/dev/noahheller/pidokuengine/explain/SolvePatterns.java?raw';
+import solvePatternsSource from '../../../pidoku-engine/src/main/java/dev/noahheller/pidokuengine/comparison/SolvePatterns.java?raw';
 import type { PlayerPatterns, TechniquePattern } from '../api/client';
 import { countedText, EARLY_SOLVES, earlyText, exampleLabel, heldUpInOrder, heldUpText, leftOutText, lessonLink, MIN_PUZZLES, MIN_TIMES, oneIn, techniques, viewOf, winsInOrder, winText } from './patterns';
 

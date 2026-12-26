@@ -9,6 +9,16 @@ public class BoardPosition {
         this.col = col;
     }
 
+    /** The cell at a row-major index: left to right, then top to bottom. */
+    public static BoardPosition ofIndex(int index, int size) {
+        return new BoardPosition(index / size, index % size);
+    }
+
+    /** Its row-major index on a board of this size, as {@link #ofIndex} takes. */
+    public int index(int size) {
+        return row * size + col;
+    }
+
     public int getRow() {
         return row;
     }

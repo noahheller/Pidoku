@@ -1,6 +1,7 @@
 package dev.noahheller.pidokuengine;
 
-import dev.noahheller.pidokuengine.generation.PidokuBacktrackSolver;
+import dev.noahheller.pidokuengine.solving.PidokuBacktrackSolver;
+import dev.noahheller.pidokuengine.solving.PidokuPuzzle;
 import dev.noahheller.pidokuengine.utils.ArrayUtils;
 
 import java.util.ArrayList;

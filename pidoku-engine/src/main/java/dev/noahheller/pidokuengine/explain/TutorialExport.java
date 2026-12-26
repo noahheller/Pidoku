@@ -4,13 +4,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver.NextMove;
 import dev.noahheller.pidokuengine.searching.SearchUtils;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.searching.Unit;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver.NextMove;
 import dev.noahheller.pidokuengine.strategy.Move;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
-import dev.noahheller.pidokuengine.strategy.Unit;
+import dev.noahheller.pidokuengine.utils.ArrayUtils;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -77,11 +78,9 @@ public final class TutorialExport {
         PidokuRules rules = new PidokuRules(9);
         int size = rules.getSize();
         int[] solution = SOLUTION.chars().map(c -> c - '0').toArray();
-        int[][] grid = new int[size][size];
-        for (int i = 0; i < size * size; i++) grid[i / size][i % size] = solution[i];
+        int[][] grid = ArrayUtils.toGrid(solution, size);
         for (int[] cell : EMPTY_CELLS) grid[cell[0]][cell[1]] = PidokuRules.EMPTY;
-        int[] givens = new int[size * size];
-        for (int i = 0; i < size * size; i++) givens[i] = grid[i / size][i % size];
+        int[] givens = ArrayUtils.flatten(grid);
 
         SolverSearchState state = SolverSearchState.from(rules, grid);
         if (!state.isValid()) throw new IllegalStateException("The tutorial board breaks the rules");
@@ -89,7 +88,7 @@ public final class TutorialExport {
         List<Map<String, Object>> steps = new ArrayList<>();
         for (Guided guided : GUIDED) {
             BoardPosition cell = new BoardPosition(guided.row(), guided.col());
-            int digit = solution[guided.row() * size + guided.col()];
+            int digit = solution[cell.index(size)];
             Move move = guided.strategy().getStrategy().findAll(state).stream()
                     .filter(m -> m.isPlacement() && m.getPosition().equals(cell) && m.getValue() == digit)
                     .filter(m -> m.getReason().units().getFirst().equals(guided.unit()))
@@ -103,11 +102,11 @@ public final class TutorialExport {
         while (!SearchUtils.isSolved(state)) {
             NextMove next = HumanPidokuSolver.nextMove(state)
                     .orElseThrow(() -> new IllegalStateException("The tutorial board can't be finished with logic"));
-            steps.add(step(next.explain(state), size, false));
+            steps.add(step(MoveExplainer.explain(next.strategy(), next.move(), state), size, false));
             next.move().applyTo(state);
         }
         for (int i = 0; i < size * size; i++) {
-            if (state.getValue(new BoardPosition(i / size, i % size)) != solution[i]) {
+            if (state.getValue(BoardPosition.ofIndex(i, size)) != solution[i]) {
                 throw new IllegalStateException("The solver finished the tutorial board differently at cell " + i);
             }
         }
@@ -137,14 +136,14 @@ public final class TutorialExport {
     static Map<String, Object> explained(Explanation explanation, int size) {
         Map<String, Object> step = new LinkedHashMap<>();
         step.put("strategy", explanation.strategy().name());
-        step.put("cell", explanation.cell() == null ? null : index(explanation.cell(), size));
+        step.put("cell", explanation.cell() == null ? null : explanation.cell().index(size));
         step.put("digit", explanation.digit());
         step.put("units", explanation.units().stream()
                 .map(u -> ordered("type", u.type().name().toLowerCase(), "index", u.index())).toList());
-        step.put("pattern", explanation.pattern().stream().map(p -> index(p, size)).toList());
-        step.put("blockers", explanation.blockers().stream().map(p -> index(p, size)).toList());
+        step.put("pattern", explanation.pattern().stream().map(p -> p.index(size)).toList());
+        step.put("blockers", explanation.blockers().stream().map(p -> p.index(size)).toList());
         step.put("eliminations", explanation.eliminations().stream()
-                .map(c -> ordered("cell", index(c.position(), size), "digit", c.value())).toList());
+                .map(c -> ordered("cell", c.position().index(size), "digit", c.value())).toList());
         step.put("text", explanation.text());
         return step;
     }
@@ -158,9 +157,5 @@ public final class TutorialExport {
         map.put(k1, v1);
         map.put(k2, v2);
         return map;
-    }
-
-    static int index(BoardPosition position, int size) {
-        return position.getRow() * size + position.getCol();
     }
 }

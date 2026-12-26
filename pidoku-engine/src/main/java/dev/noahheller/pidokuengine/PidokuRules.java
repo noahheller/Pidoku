@@ -7,8 +7,8 @@ import java.util.Arrays;
 public class PidokuRules {
 
     public static final int EMPTY = 0;
-    public final int MIN_VALUE;
-    public final int MAX_VALUE;
+    private final int minValue;
+    private final int maxValue;
     private final int[] uniqueDigits;
     private final int[] digitFrequencies;
     private final int size;
@@ -47,15 +47,25 @@ public class PidokuRules {
         uniqueDigits = Arrays.stream(digits).distinct().toArray();
 
         digitFrequencies = new int[10]; // indexed by digit 0-9
-        int maxValue = -1;
-        int minValue = 10;
+        int max = -1;
+        int min = 10;
         for (int value : digits) {
             digitFrequencies[value]++;
-            maxValue = Math.max(maxValue, value);
-            minValue = Math.min(minValue, value);
+            max = Math.max(max, value);
+            min = Math.min(min, value);
         }
-        MAX_VALUE = maxValue;
-        MIN_VALUE = minValue;
+        maxValue = max;
+        minValue = min;
+    }
+
+    /** The lowest digit used: 1 on a 9x9 board. */
+    public int getMinValue() {
+        return minValue;
+    }
+
+    /** The highest digit used: 9 on a 9x9 board. */
+    public int getMaxValue() {
+        return maxValue;
     }
 
     /** The width (and height) of a box: 3 on a 9x9 board. */

@@ -67,17 +67,17 @@ public class SolverSearchState {
         this.uniqueDigits = rules.getUniqueDigits();
 
         int totalBoxes = rules.totalBoxes();
-        this.rowDigitCounts = new int[size][rules.MAX_VALUE + 1];
-        this.colDigitCounts = new int[size][rules.MAX_VALUE + 1];
-        this.boxDigitCounts = new int[size][rules.MAX_VALUE + 1];
+        this.rowDigitCounts = new int[size][rules.getMaxValue() + 1];
+        this.colDigitCounts = new int[size][rules.getMaxValue() + 1];
+        this.boxDigitCounts = new int[size][rules.getMaxValue() + 1];
         this.rowFilled = new int[size];
         this.colFilled = new int[size];
         this.boxFilled = new int[totalBoxes];
         this.eliminatedCandidates = new int[size][size];
         this.candidateMasks = new int[size * size];
 
-        this.frequency = new int[rules.MAX_VALUE + 1];
-        for (int digit = 0; digit <= rules.MAX_VALUE; digit++) frequency[digit] = rules.getDigitFrequency(digit);
+        this.frequency = new int[rules.getMaxValue() + 1];
+        for (int digit = 0; digit <= rules.getMaxValue(); digit++) frequency[digit] = rules.getDigitFrequency(digit);
         this.rowAllowed = new int[size];
         this.colAllowed = new int[size];
         this.boxAllowed = new int[totalBoxes];
@@ -265,7 +265,7 @@ public class SolverSearchState {
         if (filled + 1 != size) return allowed;
 
         int completing = -1;
-        for (int digit = rules.MIN_VALUE; digit <= rules.MAX_VALUE; digit++) {
+        for (int digit = rules.getMinValue(); digit <= rules.getMaxValue(); digit++) {
             if (counts[digit] == frequency[digit]) continue;
             // A second digit off its frequency, or one more than a copy short: no digit completes it.
             if (completing != -1 || counts[digit] != frequency[digit] - 1) return 0;

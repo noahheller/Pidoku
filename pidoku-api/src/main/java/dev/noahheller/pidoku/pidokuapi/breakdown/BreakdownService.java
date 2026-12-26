@@ -26,17 +26,18 @@ import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLog.Marks;
 import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService;
 import dev.noahheller.pidoku.pidokuapi.web.ApiException;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.explain.SolveComparison;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Analyzed;
-import dev.noahheller.pidokuengine.explain.SolveComparison.NoteEdit;
-import dev.noahheller.pidokuengine.explain.SolveComparison.NotesSpan;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Placement;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Unstuck;
-import dev.noahheller.pidokuengine.strategy.Move;
+import dev.noahheller.pidokuengine.comparison.PlayerLog;
+import dev.noahheller.pidokuengine.comparison.SolveComparison;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Analyzed;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.NoteEdit;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.NotesSpan;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Placement;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Unstuck;
 import dev.noahheller.pidokuengine.explain.SolveWalkthrough;
+import dev.noahheller.pidokuengine.searching.Unit;
+import dev.noahheller.pidokuengine.strategy.Move;
 import dev.noahheller.pidokuengine.strategy.Move.Candidate;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
-import dev.noahheller.pidokuengine.strategy.Unit;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -161,9 +162,13 @@ public class BreakdownService {
 
         int size = puzzle.getSize();
         int[] givens = Grids.toCells(puzzle.getGivens());
+        PlayerLog played = PlayerLog.of(log.get().placements())
+                .withHints(log.get().hints())
+                .withNotes(noteEdits.orElse(List.of()))
+                .withKnownPasses(marks.notesKnown() ? marks.notesPasses() : List.of())
+                .withNotStuck(said);
         SolveComparison comparison = SolveComparison.of(new PidokuRules(size), Grids.toGrid(givens, size),
-                Grids.toGrid(Grids.toCells(puzzle.getSolution()), size), log.get().placements(), log.get().hints(),
-                noteEdits.orElse(List.of()), marks.notesKnown() ? marks.notesPasses() : List.of(), said, COMPARISON_BUDGET);
+                Grids.toGrid(Grids.toCells(puzzle.getSolution()), size), played, COMPARISON_BUDGET);
         // Only what this request told us, and only what's new of it.
         List<NotesSpan> spans = noteEdits.isEmpty() ? null
                 : comparison.notesPasses().stream().map(np -> new NotesSpan(np.from(), np.to())).toList();

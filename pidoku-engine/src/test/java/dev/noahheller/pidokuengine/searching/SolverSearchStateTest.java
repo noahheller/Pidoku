@@ -146,7 +146,7 @@ class SolverSearchStateTest {
     }
 
     private static boolean wouldComplete(PidokuRules rules, java.util.function.IntUnaryOperator counts, int value) {
-        for (int digit = rules.MIN_VALUE; digit <= rules.MAX_VALUE; digit++) {
+        for (int digit = rules.getMinValue(); digit <= rules.getMaxValue(); digit++) {
             if (counts.applyAsInt(digit) + (digit == value ? 1 : 0) != rules.getDigitFrequency(digit)) return false;
         }
         return true;

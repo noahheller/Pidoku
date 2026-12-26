@@ -13,7 +13,7 @@ java {
 }
 
 dependencies {
-    // Only used by the Main dev harness to dump puzzles as JSON.
+    // Only used by the developer tools that write JSON: Main, TutorialExport and LessonExport.
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.21.3'
 
     testImplementation platform('org.junit:junit-bom:5.13.4')

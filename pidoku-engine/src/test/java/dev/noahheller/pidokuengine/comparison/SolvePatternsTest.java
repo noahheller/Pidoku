@@ -1,20 +1,22 @@
-package dev.noahheller.pidokuengine.explain;
+package dev.noahheller.pidokuengine.comparison;
 
-import dev.noahheller.pidokuengine.DifficultyProfile;
-import dev.noahheller.pidokuengine.PidokuBuilder;
-import dev.noahheller.pidokuengine.PidokuPuzzle;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Analyzed;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Context;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Placement;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Stuck;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Unstuck;
-import dev.noahheller.pidokuengine.explain.SolvePatterns.Group;
-import dev.noahheller.pidokuengine.explain.SolvePatterns.Moment;
-import dev.noahheller.pidokuengine.explain.SolvePatterns.Outcome;
-import dev.noahheller.pidokuengine.explain.SolvePatterns.Solve;
-import dev.noahheller.pidokuengine.explain.SolvePatterns.Technique;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Analyzed;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Context;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Placement;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Stuck;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Unstuck;
+import dev.noahheller.pidokuengine.comparison.SolvePatterns.Group;
+import dev.noahheller.pidokuengine.comparison.SolvePatterns.Moment;
+import dev.noahheller.pidokuengine.comparison.SolvePatterns.Outcome;
+import dev.noahheller.pidokuengine.comparison.SolvePatterns.Solve;
+import dev.noahheller.pidokuengine.comparison.SolvePatterns.Technique;
+import dev.noahheller.pidokuengine.explain.Explanation;
+import dev.noahheller.pidokuengine.explain.SolveWalkthrough;
 import dev.noahheller.pidokuengine.explain.SolveWalkthrough.WalkStep;
+import dev.noahheller.pidokuengine.generation.DifficultyProfile;
+import dev.noahheller.pidokuengine.generation.PidokuBuilder;
+import dev.noahheller.pidokuengine.solving.PidokuPuzzle;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -25,9 +27,9 @@ import java.util.Collections;
 import java.util.List;
 
 import static dev.noahheller.pidokuengine.PidokuTestSupport.rules;
-import static dev.noahheller.pidokuengine.explain.SolvePatterns.Outcome.HELD_UP;
-import static dev.noahheller.pidokuengine.explain.SolvePatterns.Outcome.OWN;
-import static dev.noahheller.pidokuengine.explain.SolvePatterns.Outcome.UNSURE;
+import static dev.noahheller.pidokuengine.comparison.SolvePatterns.Outcome.HELD_UP;
+import static dev.noahheller.pidokuengine.comparison.SolvePatterns.Outcome.OWN;
+import static dev.noahheller.pidokuengine.comparison.SolvePatterns.Outcome.UNSURE;
 import static dev.noahheller.pidokuengine.strategy.StrategyEnum.HIDDEN_PAIR;
 import static dev.noahheller.pidokuengine.strategy.StrategyEnum.HIDDEN_SINGLE_BOX;
 import static dev.noahheller.pidokuengine.strategy.StrategyEnum.INTERSECTION_REMOVAL;
@@ -332,8 +334,7 @@ class SolvePatternsTest {
 
     private static List<Moment> read(PidokuRules rules, PidokuPuzzle puzzle, List<WalkStep> steps, long hardMs, List<Long> notStuck) {
         List<Placement> log = log(steps, hardMs);
-        SolveComparison comparison = SolveComparison.of(rules, puzzle.getPuzzle(), puzzle.getSolution(), log, List.of(), List.of(), List.of(),
-                notStuck, Duration.ofSeconds(5));
+        SolveComparison comparison = SolveComparison.of(rules, puzzle.getPuzzle(), puzzle.getSolution(), PlayerLog.of(log).withNotStuck(notStuck), Duration.ofSeconds(5));
         return Solve.of(HARD, log, comparison).moments();
     }
 

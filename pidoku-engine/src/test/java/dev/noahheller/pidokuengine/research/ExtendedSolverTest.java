@@ -2,9 +2,9 @@ package dev.noahheller.pidokuengine.research;
 
 import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
-import dev.noahheller.pidokuengine.searching.SolveTrace;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.solving.SolveTrace;
 import dev.noahheller.pidokuengine.strategy.Move;
 import org.junit.jupiter.api.Test;
 
@@ -27,10 +27,10 @@ class ExtendedSolverTest {
             int[][] puzzle = StrategyExperiment.minimalPuzzle(seed);
             SolveTrace trace = new HumanPidokuSolver(rules).solve(puzzle).getSolveTrace();
             ExtendedSolver.Result result = solver.solve(puzzle);
-            assertEquals(trace.solved, result.solved(), "seed " + seed);
+            assertEquals(trace.isSolved(), result.solved(), "seed " + seed);
             assertEquals(trace.getTotalSteps(), result.steps().size(), "seed " + seed);
             assertEquals(trace.getTotalScore(), result.score(), "seed " + seed);
-            if (trace.solved) assertEquals(trace.getHardestStrategy().name(), result.hardestName(), "seed " + seed);
+            if (trace.isSolved()) assertEquals(trace.getHardestStrategy().name(), result.hardestName(), "seed " + seed);
         }
     }
 

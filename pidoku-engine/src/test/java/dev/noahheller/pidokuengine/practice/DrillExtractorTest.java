@@ -1,16 +1,16 @@
 package dev.noahheller.pidokuengine.practice;
 
 import dev.noahheller.pidokuengine.BoardPosition;
-import dev.noahheller.pidokuengine.DifficultyProfile;
-import dev.noahheller.pidokuengine.PidokuBuilder;
-import dev.noahheller.pidokuengine.PidokuPuzzle;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.generation.DifficultyProfile;
+import dev.noahheller.pidokuengine.generation.PidokuBuilder;
 import dev.noahheller.pidokuengine.practice.DrillGrader.Place;
 import dev.noahheller.pidokuengine.practice.DrillGrader.Remove;
 import dev.noahheller.pidokuengine.practice.DrillGrader.Verdict;
 import dev.noahheller.pidokuengine.searching.SearchUtils;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.solving.PidokuPuzzle;
 import dev.noahheller.pidokuengine.strategy.Move;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import org.junit.jupiter.api.BeforeAll;
@@ -70,7 +70,7 @@ class DrillExtractorTest {
             if (c.drill().strategy().placesDigits()) {
                 // No notes needed: the digits alone leave these candidates, and this single.
                 singles = true;
-                assertArrayEquals(Drill.notesOf(digitsOnly), c.drill().notes());
+                assertArrayEquals(SearchUtils.notesOf(digitsOnly), c.drill().notes());
                 assertEquals(c.drill().strategy(), HumanPidokuSolver.nextMove(digitsOnly).orElseThrow().strategy());
             } else {
                 eliminations = true;
@@ -116,7 +116,7 @@ class DrillExtractorTest {
     @Test
     void notesSurviveTheRoundTrip() {
         for (Case c : CASES) {
-            assertArrayEquals(c.drill().notes(), Drill.notesOf(state(c.drill())));
+            assertArrayEquals(c.drill().notes(), SearchUtils.notesOf(state(c.drill())));
         }
         assertThrows(IllegalArgumentException.class, () -> Drill.state(RULES, CASES.getFirst().drill().board(), new int[3]));
     }

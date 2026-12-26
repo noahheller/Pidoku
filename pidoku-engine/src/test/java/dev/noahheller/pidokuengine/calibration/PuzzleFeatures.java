@@ -1,10 +1,10 @@
 package dev.noahheller.pidokuengine.calibration;
 
-import dev.noahheller.pidokuengine.PidokuPuzzle;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
-import dev.noahheller.pidokuengine.searching.DifficultyScorer;
-import dev.noahheller.pidokuengine.searching.SolveTrace;
+import dev.noahheller.pidokuengine.solving.DifficultyScorer;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.solving.PidokuPuzzle;
+import dev.noahheller.pidokuengine.solving.SolveTrace;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import dev.noahheller.pidokuengine.strategy.Tier;
 
@@ -109,7 +109,7 @@ final class PuzzleFeatures {
             v.put("uses_" + strategy.name(), (double) uses);
             v.merge("tier_" + strategy.getTier().name().toLowerCase(), (double) uses, Double::sum);
         }
-        return new PuzzleFeatures(trace.solved, trace.getTotalScore(), trace.getHardestStrategy(), v);
+        return new PuzzleFeatures(trace.isSolved(), trace.getTotalScore(), trace.getHardestStrategy(), v);
     }
 
     private static double topSum(double[] ascending, int n) {

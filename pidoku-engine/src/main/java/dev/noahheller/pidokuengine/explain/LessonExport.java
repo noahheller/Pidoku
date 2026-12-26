@@ -3,15 +3,16 @@ package dev.noahheller.pidokuengine.explain;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver.NextMove;
 import dev.noahheller.pidokuengine.practice.Drill;
 import dev.noahheller.pidokuengine.practice.DrillExtractor;
 import dev.noahheller.pidokuengine.practice.DrillGrader;
 import dev.noahheller.pidokuengine.searching.SearchUtils;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver.NextMove;
 import dev.noahheller.pidokuengine.strategy.Move;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
+import dev.noahheller.pidokuengine.utils.ArrayUtils;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -19,7 +20,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -253,7 +253,7 @@ public final class LessonExport {
      * {@code strategy}'s, and cuts the board there as {@link DrillExtractor} cuts drills.
      */
     private static Moment replay(PidokuRules rules, StrategyEnum strategy, Board board) {
-        SolverSearchState state = SolverSearchState.from(rules, grid(board.givens(), rules.getSize()));
+        SolverSearchState state = SolverSearchState.from(rules, ArrayUtils.toGrid(board.givens().chars().map(c -> c - '0').toArray(), rules.getSize()));
         if (!state.isValid()) throw new IllegalStateException("Lesson board breaks the rules: " + board);
         int[][] digits = null;
         int[] notes = null;
@@ -289,9 +289,9 @@ public final class LessonExport {
 
     private static Map<String, Object> board(int size, Moment moment, int[] notes, List<Map<String, Object>> moves, Explanation step) {
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("board", flat(moment.digits()));
+        out.put("board", ArrayUtils.flatten(moment.digits()));
         out.put("notes", notes);
-        out.put("solution", flat(moment.solution()));
+        out.put("solution", ArrayUtils.flatten(moment.solution()));
         out.put("moves", moves);
         out.put("step", TutorialExport.explained(step, size));
         return out;
@@ -335,7 +335,7 @@ public final class LessonExport {
         first.putAll(board(size, moment, moment.notes(), List.of(move(model, size)), MoveExplainer.explain(strategy, model, before)));
         Map<String, Object> then = new LinkedHashMap<>();
         then.put("strategy", next.strategy().name());
-        then.putAll(board(size, moment, Drill.notesOf(after), List.copyOf(singles.values()),
+        then.putAll(board(size, moment, SearchUtils.notesOf(after), List.copyOf(singles.values()),
                 MoveExplainer.explain(next.strategy(), next.move(), after)));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("first", first);
@@ -347,23 +347,13 @@ public final class LessonExport {
     private static Map<String, Object> move(Move move, int size) {
         Map<String, Object> out = new LinkedHashMap<>();
         if (move.isPlacement()) {
-            out.put("cell", TutorialExport.index(move.getPosition(), size));
+            out.put("cell", move.getPosition().index(size));
             out.put("digit", move.getValue());
         } else {
             out.put("eliminations", move.getEliminations().stream()
-                    .map(c -> TutorialExport.ordered("cell", TutorialExport.index(c.position(), size), "digit", c.value()))
+                    .map(c -> TutorialExport.ordered("cell", c.position().index(size), "digit", c.value()))
                     .toList());
         }
         return out;
-    }
-
-    private static int[][] grid(String digits, int size) {
-        int[][] grid = new int[size][size];
-        for (int i = 0; i < size * size; i++) grid[i / size][i % size] = digits.charAt(i) - '0';
-        return grid;
-    }
-
-    private static int[] flat(int[][] grid) {
-        return Arrays.stream(grid).flatMapToInt(Arrays::stream).toArray();
     }
 }

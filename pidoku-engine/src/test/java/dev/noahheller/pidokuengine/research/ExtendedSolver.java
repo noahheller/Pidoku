@@ -2,9 +2,9 @@ package dev.noahheller.pidokuengine.research;
 
 import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.searching.DifficultyScorer;
 import dev.noahheller.pidokuengine.searching.SearchUtils;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.solving.DifficultyScorer;
 import dev.noahheller.pidokuengine.strategy.ChainStrategy;
 import dev.noahheller.pidokuengine.strategy.Move;
 
@@ -16,7 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * {@link dev.noahheller.pidokuengine.generation.HumanPidokuSolver}'s rule over any list of
+ * {@link dev.noahheller.pidokuengine.solving.HumanPidokuSolver}'s rule over any list of
  * strategies: the cheapest placement if there is one, otherwise the first elimination in cost
  * order. With only the registered strategies it makes exactly the same moves.
  */

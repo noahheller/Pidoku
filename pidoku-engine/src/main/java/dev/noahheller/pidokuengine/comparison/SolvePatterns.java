@@ -1,9 +1,9 @@
-package dev.noahheller.pidokuengine.explain;
+package dev.noahheller.pidokuengine.comparison;
 
-import dev.noahheller.pidokuengine.explain.SolveComparison.Analyzed;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Placement;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Stuck;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Unstuck;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Analyzed;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Placement;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Stuck;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Unstuck;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 
 import java.util.ArrayList;

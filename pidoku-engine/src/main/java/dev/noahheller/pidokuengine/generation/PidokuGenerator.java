@@ -1,7 +1,6 @@
 package dev.noahheller.pidokuengine.generation;
 
-import dev.noahheller.pidokuengine.DifficultyProfile;
-import dev.noahheller.pidokuengine.PidokuPuzzle;
+import dev.noahheller.pidokuengine.solving.PidokuPuzzle;
 
 import java.util.random.RandomGenerator;
 

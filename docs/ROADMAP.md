@@ -1032,7 +1032,7 @@ solver's. Every browser records a full log of each solve of an API puzzle in Ind
 the game clock, diffed from board to board so undo, auto notes and sync need no special cases.
 The completion carries the digits and hint times, and the server keeps them for players who are
 supporters at that moment (`attempt_placements`, V22). The breakdown's `POST` sends the browser's
-log (or uses the kept one) and the engine's `explain/SolveComparison` labels each digit: the single
+log (or uses the kept one) and the engine's `comparison/SolveComparison` labels each digit: the single
 that placed it, or the hardest technique the solver needed to get there, within a 300 ms budget.
 Everyone gets one line on the result screen ("Longest time spent thinking: 2:10, before a digit that
 needed an X-Wing first"); supporters get a "Your solve" tab: time by technique, longest thinks,

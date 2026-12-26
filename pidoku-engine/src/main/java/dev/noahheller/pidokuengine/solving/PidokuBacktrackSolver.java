@@ -1,7 +1,6 @@
-package dev.noahheller.pidokuengine.generation;
+package dev.noahheller.pidokuengine.solving;
 
 import dev.noahheller.pidokuengine.BoardPosition;
-import dev.noahheller.pidokuengine.PidokuPuzzle;
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.searching.SearchUtils;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;

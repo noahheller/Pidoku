@@ -4,6 +4,8 @@ import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.searching.SearchUtils;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.searching.Unit;
+import dev.noahheller.pidokuengine.searching.UnitType;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -25,6 +27,9 @@ import java.util.Set;
  * between them, which can only go in two columns that need two each, is a <i>twin X-Wing</i>. Boxes
  * and lines mix too: two boxes in a band whose spots for a digit sit in the same two rows clear it
  * from those rows in the band's third box.
+ *
+ * <p>Not in {@link StrategyEnum}, so the game never uses it: only the strategy experiment
+ * ({@code ./gradlew :pidoku-engine:strategyExperiment}) does.
  */
 public class CountingFishStrategy implements Strategy {
 

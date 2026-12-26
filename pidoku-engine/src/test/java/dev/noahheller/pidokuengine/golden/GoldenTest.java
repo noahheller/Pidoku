@@ -1,10 +1,17 @@
 package dev.noahheller.pidokuengine.golden;
 
+import dev.noahheller.pidokuengine.comparison.SolveComparison;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Analyzed;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Tip;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Unstuck;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Why;
+import dev.noahheller.pidokuengine.comparison.SolvePatterns.Outcome;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -15,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * The engine still produces exactly the saved outputs (see {@link GoldenExport}). A failure means
- * generation, scoring, a strategy or an explanation changed. If that was the point of the change,
+ * generation, scoring, a strategy, an explanation or the solve comparison changed. If that was the point of the change,
  * regenerate the files; if it was meant to be a pure refactor, it isn't one.
  */
 class GoldenTest {
@@ -43,10 +50,55 @@ class GoldenTest {
 
     @Test
     void strategiesMatchTheGoldenFile() throws IOException {
-        assertTrue(Files.exists(GoldenExport.STRATEGIES), "Missing " + GoldenExport.STRATEGIES.toAbsolutePath() + UPDATE);
-        Map<String, String> expected =
-                GoldenExport.readStrategies(Files.readString(GoldenExport.STRATEGIES, StandardCharsets.UTF_8));
-        Map<String, String> actual = GoldenExport.strategyHashes();
+        assertMatches(GoldenExport.STRATEGIES, GoldenExport.strategyHashes());
+    }
+
+    @Test
+    void comparisonsMatchTheGoldenFile() throws IOException {
+        List<ComparisonCases.Case> cases = comparisonCases();
+        assertMatches(GoldenExport.COMPARISON, GoldenExport.comparisonHashes(cases));
+    }
+
+    /** The hashes only prove something about the parts of the comparison the made-up solves reach. */
+    @Test
+    void theComparedSolvesReachEveryPartOfTheComparison() throws IOException {
+        List<ComparisonCases.Case> cases = comparisonCases();
+        List<SolveComparison> all = cases.stream().map(ComparisonCases.Case::comparison).toList();
+        List<Analyzed> moves = all.stream().flatMap(c -> c.moves().stream()).toList();
+        List<Tip> tips = all.stream().flatMap(c -> c.tips().stream()).toList();
+
+        assertTrue(all.stream().anyMatch(SolveComparison::withinBudget), "within the budget");
+        assertTrue(all.stream().anyMatch(c -> !c.withinBudget()), "past the budget");
+        assertTrue(all.stream().anyMatch(c -> !c.notesPasses().isEmpty()), "notes passes");
+        for (Unstuck unstuck : Unstuck.values()) {
+            assertTrue(all.stream().flatMap(c -> c.stuck().stream()).anyMatch(s -> s.unstuck() == unstuck), "stuck, then " + unstuck);
+        }
+        assertTrue(all.stream().flatMap(c -> c.stuck().stream()).anyMatch(s -> s.digits() > 1), "a find of several digits");
+        for (Why why : Why.values()) {
+            assertTrue(moves.stream().anyMatch(m -> m.mistake() != null && m.mistake().why() == why), "a wrong digit: " + why);
+        }
+        assertTrue(moves.stream().anyMatch(m -> m.mistake() != null && m.mistake().againstNotes()), "a guess against the notes");
+        assertTrue(moves.stream().anyMatch(m -> m.found().size() > 1), "a digit that needed several eliminations");
+        assertTrue(moves.stream().anyMatch(m -> !m.check().credited().isEmpty()), "an elimination the notes show");
+        assertTrue(moves.stream().anyMatch(m -> m.check().unshown() != null), "an elimination the notes contradict");
+        assertTrue(moves.stream().anyMatch(m -> m.check().tried() != 0), "a wrong digit tried first");
+        assertTrue(tips.stream().anyMatch(t -> t.skipped() > 0), "a tip past what the notes show");
+        assertTrue(tips.stream().anyMatch(t -> !t.then().isEmpty()), "a tip of several moves");
+        assertTrue(tips.stream().anyMatch(Tip::sameCell), "a tip for the player's own digit");
+        assertTrue(tips.stream().anyMatch(Tip::easier), "a tip easier than the player's digit");
+        for (Outcome outcome : Outcome.values()) {
+            assertTrue(cases.stream().flatMap(c -> c.solve().moments().stream()).anyMatch(m -> m.outcome() == outcome), "a moment: " + outcome);
+        }
+    }
+
+    /** Of the saved puzzles rather than new ones: generating them again would take a while, and is checked above. */
+    private static List<ComparisonCases.Case> comparisonCases() throws IOException {
+        return ComparisonCases.of(GoldenExport.readGeneration(Files.readString(GoldenExport.GENERATION, StandardCharsets.UTF_8)));
+    }
+
+    private static void assertMatches(Path file, Map<String, String> actual) throws IOException {
+        assertTrue(Files.exists(file), "Missing " + file.toAbsolutePath() + UPDATE);
+        Map<String, String> expected = GoldenExport.readHashes(Files.readString(file, StandardCharsets.UTF_8));
 
         List<String> differences = new ArrayList<>();
         for (String key : actual.keySet()) {

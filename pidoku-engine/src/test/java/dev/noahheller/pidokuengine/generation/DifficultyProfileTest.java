@@ -1,4 +1,4 @@
-package dev.noahheller.pidokuengine;
+package dev.noahheller.pidokuengine.generation;
 
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import dev.noahheller.pidokuengine.strategy.Tier;
