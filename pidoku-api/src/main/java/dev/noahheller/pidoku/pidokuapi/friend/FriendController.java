@@ -1,15 +1,10 @@
 package dev.noahheller.pidoku.pidokuapi.friend;
 
-import dev.noahheller.pidoku.pidokuapi.friend.FriendRequestExceptions.RequestSentException;
 import dev.noahheller.pidoku.pidokuapi.friend.FriendRequestService.FriendRequests;
 import dev.noahheller.pidoku.pidokuapi.friend.FriendRequestService.SentRequest;
-import dev.noahheller.pidoku.pidokuapi.friend.FriendRequestService.Status;
 import dev.noahheller.pidoku.pidokuapi.friend.FriendRequestService.Suggestion;
-import dev.noahheller.pidoku.pidokuapi.player.FirebaseTokens;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.player.PlayerService;
-import dev.noahheller.pidoku.pidokuapi.profile.PlayerProfile;
-import dev.noahheller.pidoku.pidokuapi.profile.ProfileService;
 import dev.noahheller.pidoku.pidokuapi.web.ApiException;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -36,14 +31,11 @@ public class FriendController {
     private final FriendService friendService;
     private final FriendRequestService requestService;
     private final PlayerService playerService;
-    private final ProfileService profileService;
 
-    public FriendController(FriendService friendService, FriendRequestService requestService,
-                            PlayerService playerService, ProfileService profileService) {
+    public FriendController(FriendService friendService, FriendRequestService requestService, PlayerService playerService) {
         this.friendService = friendService;
         this.requestService = requestService;
         this.playerService = playerService;
-        this.profileService = profileService;
     }
 
     /**
@@ -54,42 +46,6 @@ public class FriendController {
     public List<Friend> list(@AuthenticationPrincipal Jwt token,
                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate today) {
         return friendService.friendsOf(playerService.forToken(token), today);
-    }
-
-    /**
-     * One friend's profile, e.g. {@code GET /api/friends/12?today=2026-11-17}. Kept for app
-     * versions from before {@code GET /api/players/{id}/profile}, which replaces it. 404 if they
-     * aren't friends, or their profile is private.
-     */
-    @GetMapping("/{friendId}")
-    public PlayerProfile profile(@AuthenticationPrincipal Jwt token, @PathVariable long friendId,
-                                 @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate today) {
-        Player viewer = playerService.forToken(token);
-        PlayerProfile profile = profileService.profile(viewer, FirebaseTokens.isGoogle(token), friendId, today);
-        if (profile.friendsSince() == null) {
-            throw new FriendNotFoundException(friendId);
-        }
-        return profile;
-    }
-
-    /** @param friendCode the other player's code, from {@code GET /api/players/me} */
-    public record AddRequest(String friendCode) {
-    }
-
-    /**
-     * Deprecated: from app versions before friend requests, which made friends by code at once.
-     * Sends a request instead: 200 with the friend if that made them friends (they'd asked
-     * first, or already were), otherwise 409 saying a request was sent, which old versions show
-     * as an error message. 403 without a Google sign-in.
-     */
-    @Deprecated
-    @PostMapping
-    public Friend add(@AuthenticationPrincipal Jwt token, @RequestBody AddRequest request) {
-        SentRequest sent = requestService.sendByCode(playerService.forToken(token), request.friendCode());
-        if (sent.status() != Status.FRIENDS) {
-            throw new RequestSentException(sent.friend().displayName());
-        }
-        return sent.friend();
     }
 
     /** The requests waiting for the player, and the ones they sent that are still waiting. */

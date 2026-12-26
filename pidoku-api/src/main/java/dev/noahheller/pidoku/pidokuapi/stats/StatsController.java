@@ -15,35 +15,14 @@ import java.time.LocalDate;
 @RestController
 public class StatsController {
 
-    private final StatsService statsService;
     private final SolvesService solvesService;
     private final DigitsService digitsService;
     private final PlayerService playerService;
 
-    public StatsController(StatsService statsService, SolvesService solvesService, DigitsService digitsService, PlayerService playerService) {
-        this.statsService = statsService;
+    public StatsController(SolvesService solvesService, DigitsService digitsService, PlayerService playerService) {
         this.solvesService = solvesService;
         this.digitsService = digitsService;
         this.playerService = playerService;
-    }
-
-    /**
-     * The signed-in player's stats per difficulty, e.g.
-     * {@code GET /api/players/me/stats?today=2026-11-26&source=daily&assisted=true}.
-     * {@code source} is all (the default), daily or random. Solves with hints or auto notes are
-     * left out unless {@code assisted=true}, so averages compare like with like. {@code today} is
-     * the player's local date, for the streak. 400 for an unknown source, or a {@code today} that
-     * isn't the date anywhere.
-     *
-     * <p>The app works its stats out from {@link #solves} since 2026-12; this stays for pages opened
-     * before then.
-     */
-    @GetMapping("/api/players/me/stats")
-    public PlayerStats stats(@AuthenticationPrincipal Jwt token,
-                             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate today,
-                             @RequestParam(defaultValue = "all") StatsSource source,
-                             @RequestParam(defaultValue = "false") boolean assisted) {
-        return statsService.forPlayer(playerService.forToken(token), source, assisted, today);
     }
 
     /**

@@ -59,16 +59,4 @@ final class FriendRequestExceptions {
             return problem;
         }
     }
-
-    /**
-     * The old {@code POST /api/friends} made friends at once; now it sends a request. 409, so app
-     * versions from before requests show the detail rather than a new friend.
-     */
-    static class RequestSentException extends ApiException {
-
-        RequestSentException(String name) {
-            super(HttpStatus.CONFLICT, "Friend request sent to " + (name == null ? "them" : name)
-                    + ". You'll be friends once they accept.");
-        }
-    }
 }

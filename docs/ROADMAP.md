@@ -202,18 +202,16 @@ the public read endpoints (and `/actuator/health`). Milestone 3 added Firebase t
 | `DELETE /api/players/me` | Deletes the player, their attempts and friendships (the app then deletes the Firebase account) | after v1 (done) |
 | `GET /api/players/me/streak?today=2026-11-17` | Current and best streak, as of the player's local date | 4 (done) |
 | `GET /api/puzzles/daily/{date}/leaderboard?difficulty=hard&friends=true&clean=true` | Fastest times for one of the day's dailies; `friends` for friends only, `clean` for solves with no mistakes only. Sign-in optional (needed for `friends`) | 5 (done) |
-| `GET /api/friends?today=…`, `POST /api/friends`, `DELETE /api/friends/{id}` | List (with each friend's current streak when `today` is given), add by friend code, remove | 5 (done) |
-| `GET /api/friends/{id}?today=…` | One friend's profile: streaks, dailies solved, clean rate, best time per difficulty, last 7 days of dailies. 404 unless you're friends | 5 (done) |
+| `GET /api/friends?today=…`, `DELETE /api/friends/{id}` | List (with each friend's current streak when `today` is given), remove. Friends are added by request (see "Friend requests") | 5 (done) |
+| `GET /api/players/{id}/profile?today=…` | A player's profile: streaks, dailies solved, clean rate, best time per difficulty, last 7 days of dailies. 404 unless their `profile_visibility` lets the viewer see it | 5 (done) |
 | `GET /api/puzzles/daily/{date}/summary` | For the home screen's cards: how many have solved each of the date's dailies and the fastest time; signed in, also how many friends have and the fastest among them. Counted like the leaderboards | after v1 (done) |
 | `PUT /api/attempts/{id}/progress` | The board, notes, mistakes and timer of an unfinished attempt, so it continues on another device. Handed back by `POST /api/attempts`; cleared on restart and on the solve | after v1 (done) |
 | `GET /api/players/me/recent` | The player's last 10 puzzles, unfinished first, for Recent | after v1 (done) |
 | `GET /api/puzzles/{shareCode}/leaderboard?friends=true&clean=true` | Any puzzle's fastest times by share code (challenge links), ranked like a daily's. A daily keeps its date rule; any other puzzle ranks every first solve | after v1 (done) |
-| `GET /api/players/me/stats?today=…&source=all\|daily\|random&assisted=true` | The player's own stats per difficulty (solved, average, median, best, clean, mistakes, last 30 days), each puzzle's first solve, ranked times. Assisted solves (hints or auto notes) left out unless `assisted=true` | after v1 (done) |
 | `GET /api/players/me/stats/solves?today=…`, `GET /api/players/me/stats/digits` | What the stats page and the Lab work from: every finished puzzle, and a supporter's kept solves digit by digit | after v1 (done) |
 | `POST /api/attempts/{id}/hint` | The board in, the next hint step out (where, what to look for, the answer), charged to the attempt | 6 (done) |
 | `POST /api/events` | Up to 50 analytics events (share, share_arrival, abandoned, tutorial_completed, tutorial_skipped) | after v1 (done) |
 | `GET /api/players/{id}/history?offset=…&inCommon=true` | A page (20) of the puzzles a player has solved, newest first, each with their first solve and the viewer's and the viewer's friends' solves of it. As the player's `history_visibility` allows | after v1 (done) |
-| `GET /api/players/me/stats?source=all\|daily\|random&today=…` | The player's stats page: solves, average and best times per difficulty, clean rate, streaks | after 6 |
 | `GET /api/puzzles/{shareCode}/leaderboard` | Fastest times for any puzzle, not just dailies (challenge links) | after 6 |
 | `POST /api/puzzles/{id}/hint` | Current grid in → easiest next move from the human solver, or "this cell is wrong" | 6 |
 | `POST /api/puzzles/generate` | A puzzle for the player's own difficulty settings | 7 |
@@ -647,9 +645,9 @@ alone.
   sharing it is fine among friends.
 
 ### Player stats page
-**Done 2026-11-26.** As built: `stats/StatsService` reads the player's first finished attempt per
-puzzle (a daily only if started once its date began, as on the leaderboards) and sums it up in
-Java: per difficulty, solves counted, assisted solves (always reported, so the page can say how
+**Done 2026-11-26**, and replaced 2026-12-23 by the next section. As built: `stats/StatsService` (since
+removed) read the player's first finished attempt per puzzle (a daily only if started once its date
+began, as on the leaderboards) and summed it up in Java: per difficulty, solves counted, assisted solves (always reported, so the page can say how
 many it left out), average, median, best (ranked times, penalties included), clean solves, average
 mistakes, and the last 30 days' count and average. "Random" means pool puzzles that never became a
 daily. The page (`/me/stats`, linked from the You page and from the result screen) has a source
@@ -682,8 +680,7 @@ detailed about themselves.
 - **Where the sums are done.** `GET /api/players/me/stats/solves` sends a row per finished puzzle and
   the browser does the rest (`game/solveStats.ts`, `tuning.ts`, `lab.ts`, `digitStats.ts`, `piDigits.ts`),
   so filters and settings ask for nothing. The server still decides which solve counts, as leaderboards
-  do. The old `GET /api/players/me/stats` stays for pages opened before this; **remove it in a later
-  release.**
+  do. The old `GET /api/players/me/stats` was kept for pages opened before this, and removed 2026-12-26.
 - **Everyone** gets `/me/stats`: play time (a calendar, by difficulty), when they play, times solve by solve
   and how they spread, where the time went, the π odometer (digits written) and curiosities.
 - **Supporters** can tune the times chart (outlier rule and strictness, with a notch at π, which average,
@@ -756,8 +753,8 @@ Every friendship is now a request the other player accepts. Friendships made bef
   "sent" for its sender (no rejection notice) and can't be repeated for 7 days. 20 a day.
 - **Leaderboards** carry `playerId` (for Google viewers, never on their own row) and `friend`,
   since `profileId` is null for private profiles and can't be the target of a request.
-- `V23__create_friend_requests.sql`; the old `POST /api/friends` (cached clients) sends a request
-  by code and answers 409 "Friend request sent" unless that made them friends.
+- `V23__create_friend_requests.sql`. The old `POST /api/friends` and `GET /api/friends/{id}`, kept a while for cached
+  clients, were removed 2026-12-26.
 
 ### Party races and co-op (built 2026-12, branch `friends-and-parties`)
 A host opens a party at `/party`, sends its link (`/r/{code}`), and everyone plays the same 1 to 3

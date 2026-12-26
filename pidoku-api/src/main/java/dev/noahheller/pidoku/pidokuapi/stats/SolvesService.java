@@ -17,8 +17,8 @@ import java.util.List;
 
 /**
  * The player's finished puzzles for the stats page and the Lab ({@link PlayerSolves}), read from
- * their attempts per request. Which solve of a puzzle counts is decided here, the same way as
- * {@link StatsService} and the leaderboards; everything else is worked out in the browser.
+ * their attempts per request. Which solve of a puzzle counts is decided here, the same way as on
+ * the leaderboards; everything else is worked out in the browser.
  *
  * <p>A race's solves are left out until it's over, since their share codes are kept back until then.
  */

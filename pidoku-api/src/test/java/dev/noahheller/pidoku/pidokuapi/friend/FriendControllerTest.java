@@ -17,7 +17,6 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import java.time.LocalDate;
 import java.util.List;
 
-import static dev.noahheller.pidoku.pidokuapi.support.TestTokens.googlePlayer;
 import static dev.noahheller.pidoku.pidokuapi.support.TestTokens.player;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -118,22 +117,7 @@ class FriendControllerTest extends IntegrationTest {
     }
 
     @Test
-    void theOldFriendProfileEndpointStillWorksForFriendsOnly() {
-        name("bob", "Bob");
-        befriend("alice", "bob");
-        codeOf("carol");
-
-        assertThat(mvc.get().uri("/api/friends/{id}?today={today}", idOf("bob"), dailyPuzzleService.today()).with(googlePlayer("alice", null)))
-                .hasStatusOk().bodyJson().extractingPath("$.displayName").isEqualTo("Bob");
-        jdbc.update("UPDATE players SET profile_visibility = 'public' WHERE firebase_uid = 'carol'");
-        assertThat(mvc.get().uri("/api/friends/{id}?today={today}", idOf("carol"), dailyPuzzleService.today()).with(googlePlayer("alice", null)))
-                .hasStatus(HttpStatus.NOT_FOUND);
-    }
-
-    @Test
     void needsAToken() {
         assertThat(mvc.get().uri("/api/friends")).hasStatus(HttpStatus.UNAUTHORIZED);
-        assertThat(mvc.post().uri("/api/friends").contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .hasStatus(HttpStatus.UNAUTHORIZED);
     }
 }
