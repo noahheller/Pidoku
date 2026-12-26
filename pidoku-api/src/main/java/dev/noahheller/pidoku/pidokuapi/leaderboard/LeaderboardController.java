@@ -1,7 +1,6 @@
 package dev.noahheller.pidoku.pidokuapi.leaderboard;
 
 import dev.noahheller.pidoku.pidokuapi.daily.DailySlot;
-import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.player.PlayerService;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
 import dev.noahheller.pidoku.pidokuapi.web.ApiException;
@@ -15,7 +14,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
-import java.util.Optional;
 
 @RestController
 public class LeaderboardController {
@@ -46,8 +44,8 @@ public class LeaderboardController {
                                    @RequestParam(defaultValue = "false") boolean clean,
                                    @RequestParam(defaultValue = "false") boolean autoNotes,
                                    @AuthenticationPrincipal Jwt token) {
-        Optional<Player> viewer = viewer(token, friends);
-        return leaderboardService.forDaily(new DailySlot(date, difficulty), viewer, friends, clean, autoNotes);
+        LeaderboardFilter filter = new LeaderboardFilter(friends, clean, autoNotes);
+        return leaderboardService.forDaily(new DailySlot(date, difficulty), viewer(token, filter), filter);
     }
 
     /**
@@ -65,16 +63,20 @@ public class LeaderboardController {
                                          @RequestParam(defaultValue = "false") boolean clean,
                                          @RequestParam(defaultValue = "false") boolean autoNotes,
                                          @AuthenticationPrincipal Jwt token) {
-        Optional<Player> viewer = viewer(token, friends);
-        return leaderboardService.forPuzzle(shareCode, viewer, friends, clean, autoNotes);
+        LeaderboardFilter filter = new LeaderboardFilter(friends, clean, autoNotes);
+        return leaderboardService.forPuzzle(shareCode, viewer(token, filter), filter);
     }
 
-    /** The signed-in player, if any. A friends-only board needs one. */
-    private Optional<Player> viewer(Jwt token, boolean friends) {
-        if (friends && token == null) {
+    /** A friends-only board needs a signed-in viewer: 401 without one. */
+    private Viewer viewer(Jwt token, LeaderboardFilter filter) {
+        if (filter.friendsOnly() && token == null) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Sign in to see your friends' times.");
         }
-        return playerService.find(token);
+        return viewer(token);
+    }
+
+    private Viewer viewer(Jwt token) {
+        return playerService.find(token).map(Viewer::of).orElse(Viewer.SIGNED_OUT);
     }
 
     /**
@@ -88,6 +90,6 @@ public class LeaderboardController {
     @GetMapping("/api/puzzles/daily/{date}/summary")
     public DailySummary summary(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                                 @AuthenticationPrincipal Jwt token) {
-        return leaderboardService.summary(date, playerService.find(token));
+        return leaderboardService.summary(date, viewer(token));
     }
 }

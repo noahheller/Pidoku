@@ -61,7 +61,7 @@ One container image runs in three modes, chosen by Spring profile; `default` is 
   `PlayerMergeTest` and `PlayerDeletionTest` find such tables in Postgres's catalog and fail on one that's missing.
 - Practice drills are free up to `PracticeService.FREE_DRILLS` (3) started per rolling 24 hours, unlimited
   for supporters, counted on the server (`pidoku-frontend/src/game/practice.ts` mirrors the number).
-  Lessons are free and graded in the browser.
+  Lessons are free and graded in the browser. The SQL is in `DrillRepository`.
 - Friendships are made only by request (`FriendRequestService`), and sending or accepting one needs Google.
 - Parties (`party/`, races and co-op) need Google to host, 3 per rolling week (`PartyService.FREE_PARTIES`,
   mirrored in `pidoku-frontend/src/game/party.ts`, checked by `party.test.ts`), unlimited for supporters.
@@ -73,7 +73,8 @@ One container image runs in three modes, chosen by Spring profile; `default` is 
 ## Supporters: breakdown, patterns and stats
 
 - Supporters (Ko-fi, `supporter/`) get `/p/{shareCode}/breakdown`. Its "Your solve" tab is
-  `BreakdownService` running `SolveComparison` within `COMPARISON_BUDGET` (300 ms; leave it as is).
+  `BreakdownService` running `SolveComparison` within `COMPARISON_BUDGET` (300 ms; leave it as is). It decides who
+  sees what; `SolveSubmission` checks what the browser sent, and `BreakdownMapper` turns the engine's result into JSON.
 - The browser keeps every player's move log and `POST`s it (digits, hint times and notes) from the result
   screen and the breakdown page. The server keeps only supporters' solves (`solvelog/`, `attempt_placements`,
   latest solve per puzzle): digits, hint times, when they filled in notes across the board, and the moments
