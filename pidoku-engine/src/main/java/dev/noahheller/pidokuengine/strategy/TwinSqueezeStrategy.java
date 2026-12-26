@@ -4,6 +4,8 @@ import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.searching.SearchUtils;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.searching.Unit;
+import dev.noahheller.pidokuengine.searching.UnitType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +24,9 @@ import java.util.List;
  *
  * <p>The usual case: a box needs two 5s in cells a, b and c. X is in a row with a and b, and that
  * row already has one 5. A 5 in X would leave only c for the box's two 5s.
+ *
+ * <p>Not in {@link StrategyEnum}, so the game never uses it: only the strategy experiment
+ * ({@code ./gradlew :pidoku-engine:strategyExperiment}) does.
  */
 public class TwinSqueezeStrategy implements Strategy {
 

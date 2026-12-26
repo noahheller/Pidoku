@@ -1,4 +1,4 @@
-package dev.noahheller.pidokuengine.searching;
+package dev.noahheller.pidokuengine.solving;
 
 import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
@@ -12,6 +12,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
+/** What {@link HumanPidokuSolver} did, step by step. Only the solver adds to it; to everyone else it's read-only. */
 public class SolveTrace {
 
     /** A step is a bottleneck when this many cells or fewer could be filled with a single... */
@@ -73,12 +74,9 @@ public class SolveTrace {
         }
     }
 
-    public boolean solved = false;
-
-    public boolean requiresGuessing = false;
-
-    /** The givens themselves break the rules (or use a digit this Pidoku doesn't have). */
-    public boolean invalid = false;
+    private boolean solved = false;
+    private boolean requiresGuessing = false;
+    private boolean invalid = false;
 
     private final Map<StrategyEnum, Integer> useCounts = new EnumMap<>(StrategyEnum.class);
 
@@ -95,7 +93,7 @@ public class SolveTrace {
      * @param options    cells that could be filled with a single at this step (0 if it needed an elimination)
      * @param emptyCells cells still empty before this step
      */
-    public void record(StrategyEnum strategy, StrategyResult result, double cost, int options, int emptyCells) {
+    void record(StrategyEnum strategy, StrategyResult result, double cost, int options, int emptyCells) {
         useCounts.merge(strategy, 1, Integer::sum);
         steps.add(new Step(strategy, result, cost, options));
         stepCosts.add(cost);
@@ -114,6 +112,17 @@ public class SolveTrace {
             hardestStrategy = strategy;
         }
     }
+
+    void markSolved()                               { solved = true; }
+    void markRequiresGuessing()                     { requiresGuessing = true; }
+    void markInvalid()                              { invalid = true; }
+
+    /** The solver got to the end. */
+    public boolean isSolved()                       { return solved; }
+    /** The solver ran out of moves with cells still empty. */
+    public boolean isRequiresGuessing()             { return requiresGuessing; }
+    /** The givens themselves break the rules (or use a digit this Pidoku doesn't have). */
+    public boolean isInvalid()                      { return invalid; }
 
     public int getTotalScore()                      { return DifficultyScorer.score(stepCosts, stepOptions, Math.max(0, initialEmptyCells), placementCount); }
     public int getTotalSteps()                      { return steps.size(); }

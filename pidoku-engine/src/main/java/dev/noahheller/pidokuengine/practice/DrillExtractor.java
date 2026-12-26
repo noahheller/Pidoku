@@ -1,11 +1,11 @@
 package dev.noahheller.pidokuengine.practice;
 
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver.NextMove;
 import dev.noahheller.pidokuengine.searching.SearchUtils;
-import dev.noahheller.pidokuengine.searching.SolveTrace;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver.NextMove;
+import dev.noahheller.pidokuengine.solving.SolveTrace;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 
 import java.util.ArrayList;
@@ -64,10 +64,10 @@ public final class DrillExtractor {
     public static Optional<Drill> drillAt(PidokuRules rules, SolverSearchState state, StrategyEnum solverStrategy, int step) {
         int[][] board = state.toArray();
         int empty = SearchUtils.countEmpty(state);
-        if (!solverStrategy.placesDigits()) return Optional.of(new Drill(solverStrategy, board, Drill.notesOf(state), step, empty));
+        if (!solverStrategy.placesDigits()) return Optional.of(new Drill(solverStrategy, board, SearchUtils.notesOf(state), step, empty));
         SolverSearchState digitsOnly = SolverSearchState.from(rules, board);
         return HumanPidokuSolver.nextMove(digitsOnly)
                 .filter(next -> next.strategy().placesDigits())
-                .map(next -> new Drill(next.strategy(), board, Drill.notesOf(digitsOnly), step, empty));
+                .map(next -> new Drill(next.strategy(), board, SearchUtils.notesOf(digitsOnly), step, empty));
     }
 }

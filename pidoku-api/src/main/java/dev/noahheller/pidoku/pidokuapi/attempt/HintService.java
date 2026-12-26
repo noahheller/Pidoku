@@ -6,10 +6,11 @@ import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
 import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.explain.Explanation;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver.NextMove;
-import dev.noahheller.pidokuengine.searching.DifficultyScorer;
+import dev.noahheller.pidokuengine.explain.MoveExplainer;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.solving.DifficultyScorer;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver.NextMove;
 import dev.noahheller.pidokuengine.strategy.Move;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import org.springframework.stereotype.Service;
@@ -91,7 +92,7 @@ public class HintService {
         // elsewhere made another move easier: the player is part-way through this one.
         NextMove next = sameMoveAsLastTime(state, attempt.getLastHint(), notes, size)
                 .orElseGet(() -> nextUnmadeMove(state, notes, size));
-        Explanation explanation = next.explain(state);
+        Explanation explanation = MoveExplainer.explain(next.strategy(), next.move(), state);
 
         List<int[]> eliminations = next.move().isPlacement() ? List.of()
                 : next.move().getEliminations().stream()

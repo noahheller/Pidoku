@@ -8,8 +8,8 @@ import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService;
 import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService.KeptSolve;
 import dev.noahheller.pidoku.pidokuapi.web.ApiException;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.explain.SolveComparison;
-import dev.noahheller.pidokuengine.explain.SolvePatterns;
+import dev.noahheller.pidokuengine.comparison.SolveComparison;
+import dev.noahheller.pidokuengine.comparison.SolvePatterns;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 

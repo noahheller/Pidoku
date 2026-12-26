@@ -1,8 +1,8 @@
-package dev.noahheller.pidokuengine;
+package dev.noahheller.pidokuengine.generation;
 
-import dev.noahheller.pidokuengine.generation.HumanPidokuGenerator;
-import dev.noahheller.pidokuengine.generation.PidokuBacktrackSolver;
-import dev.noahheller.pidokuengine.generation.PidokuGenerator;
+import dev.noahheller.pidokuengine.PidokuRules;
+import dev.noahheller.pidokuengine.solving.PidokuBacktrackSolver;
+import dev.noahheller.pidokuengine.solving.PidokuPuzzle;
 
 import java.time.Duration;
 import java.util.SplittableRandom;

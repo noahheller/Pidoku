@@ -3,6 +3,7 @@ package dev.noahheller.pidokuengine.strategy;
 import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.searching.Unit;
 
 import java.util.ArrayList;
 import java.util.List;

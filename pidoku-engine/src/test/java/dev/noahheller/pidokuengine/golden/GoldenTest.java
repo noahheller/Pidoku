@@ -1,11 +1,11 @@
 package dev.noahheller.pidokuengine.golden;
 
-import dev.noahheller.pidokuengine.explain.SolveComparison;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Analyzed;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Tip;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Unstuck;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Why;
-import dev.noahheller.pidokuengine.explain.SolvePatterns.Outcome;
+import dev.noahheller.pidokuengine.comparison.SolveComparison;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Analyzed;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Tip;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Unstuck;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Why;
+import dev.noahheller.pidokuengine.comparison.SolvePatterns.Outcome;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

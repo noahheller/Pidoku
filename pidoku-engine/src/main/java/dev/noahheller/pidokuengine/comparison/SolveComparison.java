@@ -1,16 +1,18 @@
-package dev.noahheller.pidokuengine.explain;
+package dev.noahheller.pidokuengine.comparison;
 
 import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver.NextMove;
-import dev.noahheller.pidokuengine.searching.DifficultyScorer;
+import dev.noahheller.pidokuengine.explain.Explanation;
+import dev.noahheller.pidokuengine.explain.MoveExplainer;
 import dev.noahheller.pidokuengine.searching.SearchUtils;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.searching.Unit;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver.NextMove;
+import dev.noahheller.pidokuengine.solving.OpenPlacements;
 import dev.noahheller.pidokuengine.strategy.Move;
 import dev.noahheller.pidokuengine.strategy.Move.Candidate;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
-import dev.noahheller.pidokuengine.strategy.Unit;
 import dev.noahheller.pidokuengine.utils.ArrayUtils;
 
 import java.time.Duration;
@@ -369,7 +371,7 @@ public record SolveComparison(List<Analyzed> moves, boolean withinBudget, List<T
         /** The first of the cell's units where as many other cells as the digit has copies hold it. */
         private static Unit fullUnit(PidokuRules rules, int cell, int digit, IntPredicate holds) {
             int size = rules.getSize();
-            for (Unit unit : Unit.unitsOf(new BoardPosition(cell / size, cell % size), rules)) {
+            for (Unit unit : Unit.unitsOf(BoardPosition.ofIndex(cell, size), rules)) {
                 int held = 0;
                 for (int i = 0; i < size; i++) {
                     int other = unit.rowOf(i, rules) * size + unit.colOf(i, rules);
@@ -437,8 +439,8 @@ public record SolveComparison(List<Analyzed> moves, boolean withinBudget, List<T
         List<Position> positions = new ArrayList<>(placements.size());
         List<NotesPass> notesPasses = new ArrayList<>();
         // Every digit written, wrong ones too: what a slip clashes with.
-        int[] written = flat(givens);
-        int[] solved = flat(solution);
+        int[] written = ArrayUtils.flatten(givens);
+        int[] solved = ArrayUtils.flatten(solution);
         boolean withinBudget = true;
         long previous = 0;
         for (int k = 0; k < placements.size(); k++) {
@@ -487,7 +489,7 @@ public record SolveComparison(List<Analyzed> moves, boolean withinBudget, List<T
                 Context before = null;
                 if (System.nanoTime() < deadline) {
                     SolverSearchState now = state(rules, board, facts, facts.size(), notesNow, solution);
-                    before = context(now, singles(now, -1, -1, PidokuRules.EMPTY));
+                    before = context(now, OpenPlacements.on(now));
                 }
                 moves.add(new Analyzed(p, false, before == null ? null : before.easiest(), false, thinkMs, null, List.of(), List.of(), 0,
                         before, false));
@@ -518,20 +520,25 @@ public record SolveComparison(List<Analyzed> moves, boolean withinBudget, List<T
             // against them). Whether it was straight off the board goes by the board they had.
             Supplier<SolverSearchState> fresh = () -> state(rules, at, facts, factCount, null, solution);
             SolverSearchState plain = fresh.get();
-            Singles onPlain = singles(plain, row, col, p.digit());
+            OpenPlacements onPlain = OpenPlacements.on(plain);
             SolverSearchState theirs = notesNow == null ? plain : state(rules, at, facts, factCount, notesNow, solution);
-            Singles open = notesNow == null ? onPlain : singles(theirs, row, col, p.digit());
+            OpenPlacements open = notesNow == null ? onPlain : OpenPlacements.on(theirs);
             Context before = context(theirs, open);
-            boolean direct = open.own() != null;
-            boolean cheapest = direct && open.ownCost() <= open.minCost() + 1e-9;
-            if (onPlain.own() != null) {
-                moves.add(new Analyzed(p, true, onPlain.own(), true, thinkMs, onPlain.own(), List.of(), List.of(), hinted, before, cheapest));
+            // The easiest single that places the digit, on the digits alone and on the board they had.
+            BoardPosition cell = new BoardPosition(row, col);
+            StrategyEnum plainSingle = onPlain.cheapestFor(cell, p.digit()).map(NextMove::strategy).orElse(null);
+            Optional<NextMove> own = open.cheapestFor(cell, p.digit());
+            StrategyEnum single = own.map(NextMove::strategy).orElse(null);
+            boolean direct = own.isPresent();
+            boolean cheapest = direct && own.get().cost() <= open.cheapest().orElseThrow().cost() + 1e-9;
+            if (plainSingle != null) {
+                moves.add(new Analyzed(p, true, plainSingle, true, thinkMs, plainSingle, List.of(), List.of(), hinted, before, cheapest));
             } else if (System.nanoTime() < deadline) {
                 Route route = routeTo(fresh, row, col, deadline);
                 if (route == null) {
                     // Stuck, or the budget ran out on the way.
                     if (System.nanoTime() >= deadline) withinBudget = false;
-                    moves.add(new Analyzed(p, true, direct ? open.own() : null, direct, thinkMs, direct ? open.own() : null, List.of(),
+                    moves.add(new Analyzed(p, true, single, direct, thinkMs, single, List.of(),
                             List.of(), hinted, before, cheapest));
                 } else {
                     facts.addAll(route.eliminated());
@@ -601,7 +608,7 @@ public record SolveComparison(List<Analyzed> moves, boolean withinBudget, List<T
             if (unstuck != null && !notStuck.contains(p.t())) {
                 Position at = positions.get(i);
                 SolverSearchState plain = state(rules, at.board(), facts, at.facts(), null, solution);
-                Context then = context(plain, singles(plain, -1, -1, PidokuRules.EMPTY));
+                Context then = context(plain, OpenPlacements.on(plain));
                 stuck.add(new Stuck(i, thinks[i], unstuck, then.easiest(), then.options() == 0, digits));
             }
         }
@@ -685,7 +692,7 @@ public record SolveComparison(List<Analyzed> moves, boolean withinBudget, List<T
         if (notes == null) return Shown.UNKNOWN;
         int seen = 0;
         for (Candidate c : removed) {
-            int cell = c.position().getRow() * rules.getSize() + c.position().getCol();
+            int cell = c.position().index(rules.getSize());
             if (written.sure()[cell] != PidokuRules.EMPTY || notes[cell] == 0) continue;
             // Ruled out by a digit since: the notes would leave it out anyway.
             if (!written.allows(rules, cell, c.value())) continue;
@@ -718,47 +725,14 @@ public record SolveComparison(List<Analyzed> moves, boolean withinBudget, List<T
         return state;
     }
 
-    /**
-     * The singles open on a board: the cheapest, how many cells they could fill, and the cheapest
-     * that puts {@code digit} in the cell ({@code own}, null if none does).
-     */
-    private record Singles(StrategyEnum cheapest, Move cheapestMove, double minCost, int options, StrategyEnum own, double ownCost) {
-    }
-
-    private static Singles singles(SolverSearchState state, int row, int col, int digit) {
-        PidokuRules rules = state.getRules();
-        StrategyEnum cheapest = null, own = null;
-        Move cheapestMove = null;
-        double minCost = Double.MAX_VALUE, ownCost = Double.MAX_VALUE;
-        Set<BoardPosition> cells = new HashSet<>();
-        for (StrategyEnum strategy : StrategyEnum.values()) {
-            if (!strategy.placesDigits()) continue;
-            for (Move move : strategy.getStrategy().findAll(state)) {
-                cells.add(move.getPosition());
-                double cost = DifficultyScorer.moveCost(strategy, move, rules);
-                if (cost < minCost) {
-                    cheapest = strategy;
-                    cheapestMove = move;
-                    minCost = cost;
-                }
-                BoardPosition at = move.getPosition();
-                if (at.getRow() == row && at.getCol() == col && move.getValue() == digit && cost < ownCost) {
-                    own = strategy;
-                    ownCost = cost;
-                }
-            }
-        }
-        return new Singles(cheapest, cheapestMove, minCost, cells.size(), own, ownCost);
-    }
-
     /** What the board offers: its cheapest single, or with none, the solver's next elimination. */
-    private static Context context(SolverSearchState state, Singles open) {
-        int size = state.getRules().getSize();
-        if (open.cheapest() != null) {
-            BoardPosition at = open.cheapestMove().getPosition();
-            return new Context(open.cheapest(), at.getRow() * size + at.getCol(), open.cheapestMove().getValue(), open.options());
+    private static Context context(SolverSearchState state, OpenPlacements open) {
+        Optional<NextMove> cheapest = open.cheapest();
+        if (cheapest.isEmpty()) {
+            return new Context(HumanPidokuSolver.nextMove(state).map(NextMove::strategy).orElse(null), -1, PidokuRules.EMPTY, 0);
         }
-        return new Context(HumanPidokuSolver.nextMove(state).map(NextMove::strategy).orElse(null), -1, PidokuRules.EMPTY, 0);
+        Move move = cheapest.get().move();
+        return new Context(cheapest.get().strategy(), move.getPosition().index(state.getSize()), move.getValue(), open.cells());
     }
 
     /**
@@ -852,37 +826,17 @@ public record SolveComparison(List<Analyzed> moves, boolean withinBudget, List<T
             if (!keep[i]) continue;
             for (Candidate c : made.get(i).removed()) state.eliminate(c.position().getRow(), c.position().getCol(), c.value());
         }
-        PidokuRules rules = state.getRules();
+        BoardPosition cell = new BoardPosition(row, col);
         StrategyEnum hardest = null;
-        while (state.isEmpty(row, col)) {
-            StrategyEnum best = null, forTarget = null;
-            Move bestMove = null, targetMove = null;
-            double bestCost = Double.MAX_VALUE, targetCost = Double.MAX_VALUE;
-            for (StrategyEnum strategy : StrategyEnum.values()) {
-                if (!strategy.placesDigits()) continue;
-                for (Move move : strategy.getStrategy().findAll(state)) {
-                    double cost = DifficultyScorer.moveCost(strategy, move, rules);
-                    BoardPosition at = move.getPosition();
-                    if (at.getRow() == row && at.getCol() == col && cost < targetCost) {
-                        forTarget = strategy;
-                        targetMove = move;
-                        targetCost = cost;
-                    }
-                    if (cost < bestCost) {
-                        best = strategy;
-                        bestMove = move;
-                        bestCost = cost;
-                    }
-                }
-            }
-            if (forTarget != null) {
-                if (hardest == null || HARDER.compare(forTarget, hardest) > 0) hardest = forTarget;
-                targetMove.applyTo(state);
-                return new Reached(forTarget, hardest);
-            }
-            if (best == null) return null;
-            if (hardest == null || HARDER.compare(best, hardest) > 0) hardest = best;
-            bestMove.applyTo(state);
+        while (state.isEmpty(cell)) {
+            OpenPlacements open = OpenPlacements.on(state);
+            Optional<NextMove> forCell = open.cheapestAt(cell);
+            Optional<NextMove> next = forCell.isPresent() ? forCell : open.cheapest();
+            if (next.isEmpty()) return null;
+            StrategyEnum strategy = next.get().strategy();
+            if (hardest == null || HARDER.compare(strategy, hardest) > 0) hardest = strategy;
+            if (forCell.isPresent()) return new Reached(strategy, hardest);
+            next.get().move().applyTo(state);
         }
         return null;
     }
@@ -933,23 +887,18 @@ public record SolveComparison(List<Analyzed> moves, boolean withinBudget, List<T
 
     /** One move of a tip before the player's digit {@code move} (index {@code i}), on the board as it stands. */
     private static Tip tipAt(PidokuRules rules, int i, Analyzed move, NextMove next, SolverSearchState state) {
-        int size = rules.getSize();
         Placement p = move.placement();
         boolean sameCell = next.move().isPlacement() && next.move().getValue() == p.digit()
-                && next.move().getPosition().getRow() * size + next.move().getPosition().getCol() == p.cell();
+                && next.move().getPosition().index(rules.getSize()) == p.cell();
         boolean easier = move.correct() && !sameCell && move.technique() != null && HARDER.compare(next.strategy(), move.technique()) < 0;
-        int[] notes = SolveWalkthrough.notesOf(state);
-        boolean needsNotes = !next.move().isPlacement() || !Arrays.equals(notes, SolveWalkthrough.notesOf(SolverSearchState.from(rules, state.toArray())));
+        int[] notes = SearchUtils.notesOf(state);
+        boolean needsNotes = !next.move().isPlacement() || !Arrays.equals(notes, SearchUtils.notesOf(SolverSearchState.from(rules, state.toArray())));
         // Any single finds a digit; an elimination is found by any move its technique makes.
         List<Move> answers = new ArrayList<>();
         for (StrategyEnum strategy : StrategyEnum.values()) {
             if (next.move().isPlacement() ? strategy.placesDigits() : strategy == next.strategy()) answers.addAll(strategy.getStrategy().findAll(state));
         }
-        return new Tip(i, next.strategy(), next.explain(state), next.options(), needsNotes ? notes : null, sameCell, easier, List.of(),
-                flat(state.toArray()), answers, 0);
-    }
-
-    private static int[] flat(int[][] grid) {
-        return Arrays.stream(grid).flatMapToInt(Arrays::stream).toArray();
+        return new Tip(i, next.strategy(), MoveExplainer.explain(next.strategy(), next.move(), state), next.options(), needsNotes ? notes : null, sameCell, easier, List.of(),
+                ArrayUtils.flatten(state.toArray()), answers, 0);
     }
 }

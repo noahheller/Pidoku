@@ -1,12 +1,12 @@
 package dev.noahheller.pidokuengine.bench;
 
-import dev.noahheller.pidokuengine.DifficultyProfile;
-import dev.noahheller.pidokuengine.PidokuBuilder;
-import dev.noahheller.pidokuengine.PidokuPuzzle;
 import dev.noahheller.pidokuengine.PidokuRules;
+import dev.noahheller.pidokuengine.generation.DifficultyProfile;
 import dev.noahheller.pidokuengine.generation.HumanPidokuGenerator;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
-import dev.noahheller.pidokuengine.generation.PidokuBacktrackSolver;
+import dev.noahheller.pidokuengine.generation.PidokuBuilder;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.solving.PidokuBacktrackSolver;
+import dev.noahheller.pidokuengine.solving.PidokuPuzzle;
 import dev.noahheller.pidokuengine.utils.ArrayUtils;
 
 import java.time.Duration;

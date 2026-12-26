@@ -6,7 +6,7 @@ import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
 import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLog.Marks;
-import dev.noahheller.pidokuengine.explain.SolveComparison.NotesSpan;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.NotesSpan;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;

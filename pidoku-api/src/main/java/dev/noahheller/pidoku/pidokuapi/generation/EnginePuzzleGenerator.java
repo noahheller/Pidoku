@@ -3,11 +3,11 @@ package dev.noahheller.pidoku.pidokuapi.generation;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
 import dev.noahheller.pidoku.pidokuapi.puzzle.GeneratedPuzzle;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
-import dev.noahheller.pidokuengine.DifficultyProfile;
-import dev.noahheller.pidokuengine.PidokuBuilder;
-import dev.noahheller.pidokuengine.PidokuPuzzle;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.searching.SolveTrace;
+import dev.noahheller.pidokuengine.generation.DifficultyProfile;
+import dev.noahheller.pidokuengine.generation.PidokuBuilder;
+import dev.noahheller.pidokuengine.solving.PidokuPuzzle;
+import dev.noahheller.pidokuengine.solving.SolveTrace;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import org.springframework.stereotype.Component;
 

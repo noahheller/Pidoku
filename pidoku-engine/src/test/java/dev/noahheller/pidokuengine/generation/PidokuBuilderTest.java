@@ -1,13 +1,13 @@
-package dev.noahheller.pidokuengine;
+package dev.noahheller.pidokuengine.generation;
 
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
-import dev.noahheller.pidokuengine.generation.PidokuBacktrackSolver;
-import dev.noahheller.pidokuengine.searching.SolveTrace;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.solving.PidokuBacktrackSolver;
+import dev.noahheller.pidokuengine.solving.PidokuPuzzle;
+import dev.noahheller.pidokuengine.solving.SolveTrace;
+import dev.noahheller.pidokuengine.strategy.Tier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-
-import dev.noahheller.pidokuengine.strategy.Tier;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -55,7 +55,7 @@ class PidokuBuilderTest {
 
         // Re-solve independently rather than trusting the trace the generator returned.
         SolveTrace trace = new HumanPidokuSolver(rules()).solve(givens).getSolveTrace();
-        assertTrue(trace.solved, "must be solvable without guessing");
+        assertTrue(trace.isSolved(), "must be solvable without guessing");
         assertTrue(profile.accepts(trace, countClues(givens)),
                 profile.name + " rejected its own puzzle: " + trace + ", clues=" + countClues(givens));
     }

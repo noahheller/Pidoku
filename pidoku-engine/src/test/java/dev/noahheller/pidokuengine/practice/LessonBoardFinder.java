@@ -1,9 +1,9 @@
 package dev.noahheller.pidokuengine.practice;
 
-import dev.noahheller.pidokuengine.DifficultyProfile;
-import dev.noahheller.pidokuengine.PidokuBuilder;
-import dev.noahheller.pidokuengine.PidokuPuzzle;
 import dev.noahheller.pidokuengine.PidokuRules;
+import dev.noahheller.pidokuengine.generation.DifficultyProfile;
+import dev.noahheller.pidokuengine.generation.PidokuBuilder;
+import dev.noahheller.pidokuengine.solving.PidokuPuzzle;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 
 import java.util.ArrayList;

@@ -4,8 +4,8 @@ import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService;
 import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService.KeptSolve;
 import dev.noahheller.pidoku.pidokuapi.web.ApiException;
-import dev.noahheller.pidokuengine.explain.SolveComparison.NotesSpan;
-import dev.noahheller.pidokuengine.explain.SolvePace;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.NotesSpan;
+import dev.noahheller.pidokuengine.comparison.SolvePace;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 

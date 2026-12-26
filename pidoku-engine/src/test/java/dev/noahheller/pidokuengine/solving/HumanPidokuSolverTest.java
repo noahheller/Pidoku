@@ -1,7 +1,5 @@
-package dev.noahheller.pidokuengine.generation;
+package dev.noahheller.pidokuengine.solving;
 
-import dev.noahheller.pidokuengine.PidokuPuzzle;
-import dev.noahheller.pidokuengine.searching.SolveTrace;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import org.junit.jupiter.api.Test;
 
@@ -23,8 +21,8 @@ class HumanPidokuSolverTest {
 
         SolveTrace trace = solver.solve(puzzle).getSolveTrace();
 
-        assertTrue(trace.solved);
-        assertFalse(trace.requiresGuessing);
+        assertTrue(trace.isSolved());
+        assertFalse(trace.isRequiresGuessing());
         assertEquals(1, trace.getPlacementCount());
         // A lone gap is a hidden single in a box, a row, a column and a naked single;
         // the solver should take the easiest reading of it.
@@ -41,7 +39,7 @@ class HumanPidokuSolverTest {
 
         PidokuPuzzle result = solver.solve(puzzle);
 
-        assertTrue(result.getSolveTrace().solved);
+        assertTrue(result.getSolveTrace().isSolved());
         assertEquals(20, result.getSolveTrace().getPlacementCount());
         assertArrayEquals(solution, result.getSolution());
     }
@@ -49,8 +47,8 @@ class HumanPidokuSolverTest {
     @Test
     void emptyBoardRequiresGuessing() {
         SolveTrace trace = solver.solve(new int[SIZE][SIZE]).getSolveTrace();
-        assertFalse(trace.solved);
-        assertTrue(trace.requiresGuessing);
+        assertFalse(trace.isSolved());
+        assertTrue(trace.isRequiresGuessing());
     }
 
     /** Regression: invalid givens used to be half-loaded and then "solved". */
@@ -86,8 +84,8 @@ class HumanPidokuSolverTest {
     private void assertInvalid(int[][] puzzle) {
         PidokuPuzzle result = solver.solve(puzzle);
         SolveTrace trace = result.getSolveTrace();
-        assertTrue(trace.invalid, trace.toString());
-        assertFalse(trace.solved);
+        assertTrue(trace.isInvalid(), trace.toString());
+        assertFalse(trace.isSolved());
         assertNull(result.getSolution(), "an unsolved trace must not pretend to have a solution");
     }
 

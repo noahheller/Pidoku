@@ -32,6 +32,9 @@ import java.util.Set;
  * </ul>
  * Chains are found breadth first, so each conclusion comes with its shortest chain, and moves are
  * returned shortest chain first.
+ *
+ * <p>Not in {@link StrategyEnum}, so the game never uses it: only the strategy experiment
+ * ({@code ./gradlew :pidoku-engine:strategyExperiment}) does.
  */
 public class ChainStrategy implements Strategy {
 

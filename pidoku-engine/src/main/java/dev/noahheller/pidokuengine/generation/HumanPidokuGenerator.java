@@ -1,9 +1,10 @@
 package dev.noahheller.pidokuengine.generation;
 
-import dev.noahheller.pidokuengine.DifficultyProfile;
-import dev.noahheller.pidokuengine.PidokuPuzzle;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.searching.SolveTrace;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.solving.PidokuBacktrackSolver;
+import dev.noahheller.pidokuengine.solving.PidokuPuzzle;
+import dev.noahheller.pidokuengine.solving.SolveTrace;
 import dev.noahheller.pidokuengine.utils.ArrayUtils;
 
 import java.util.ArrayList;
@@ -52,19 +53,26 @@ public class HumanPidokuGenerator implements PidokuGenerator {
         return swapRefine(best, solution, profile, random).solved();
     }
 
-    /**
-     * A puzzle the human solver has been run on, with how far its score is from the profile's
-     * target. Its grid ({@code solved.getPuzzle()}) is never changed: each stage works on copies.
-     */
+    /** A puzzle the human solver has solved, with how far its score is from the profile's target. */
     private record Candidate(PidokuPuzzle solved, long distance) {
 
-        Candidate(PidokuPuzzle solved, DifficultyProfile profile) {
-            this(solved, profile.distanceToTarget(solved.getSolveTrace().getTotalScore()));
+        SolveTrace trace() {
+            return solved.getSolveTrace();
         }
+    }
 
-        int[][] grid() {
-            return solved.getPuzzle();
-        }
+    /**
+     * {@code grid} with its solve, or null if it breaks a rule every puzzle on the way must keep,
+     * whether or not the profile accepts it: one solution, reachable with human strategies alone,
+     * none of them above the profile's ceiling.
+     */
+    private Candidate candidate(int[][] grid, DifficultyProfile profile) {
+        // Before the human solver, because the backtracker rejects ambiguous boards much faster.
+        if (solver.countSolutions(grid) != 1) return null;
+        PidokuPuzzle solved = humanSolver.solve(grid);
+        SolveTrace trace = solved.getSolveTrace();
+        if (!trace.isSolved() || !profile.withinCeiling(trace)) return null;
+        return new Candidate(solved, profile.distanceToTarget(trace.getTotalScore()));
     }
 
     /**
@@ -92,24 +100,8 @@ public class HumanPidokuGenerator implements PidokuGenerator {
 
             puzzle[row][col] = 0;
 
-            // Hard constraint: must still have a unique solution. Checked before the human
-            // solver because the backtracker rejects ambiguous boards much faster.
-            if (solver.countSolutions(puzzle) != 1) {
-                puzzle[row][col] = saved;
-                continue;
-            }
-
-            // Hard constraint: must still be solvable by human strategies alone.
-            PidokuPuzzle solved = humanSolver.solve(ArrayUtils.copy(puzzle));
-            SolveTrace trace = solved.getSolveTrace();
-            if (!trace.solved) {
-                puzzle[row][col] = saved;
-                continue;
-            }
-
-            // Hard constraint: must not need a strategy above the profile's ceiling.
-            if (trace.getHardestStrategy() != null
-                    && trace.getHardestStrategy().getTier().isHarderThan(profile.strategyTierCeiling)) {
+            Candidate candidate = candidate(puzzle, profile);
+            if (candidate == null) {
                 puzzle[row][col] = saved;
                 continue;
             }
@@ -117,8 +109,7 @@ public class HumanPidokuGenerator implements PidokuGenerator {
             // The removal is kept even when the profile doesn't accept this state, because
             // further removals may bring the score back into the acceptable window.
             clues--;
-            Candidate candidate = new Candidate(solved, profile);
-            if (profile.accepts(trace, clues) && (bestAccepted == null || candidate.distance() < bestAccepted.distance())) {
+            if (profile.accepts(candidate.trace(), clues) && (bestAccepted == null || candidate.distance() < bestAccepted.distance())) {
                 bestAccepted = candidate;
             }
         }
@@ -159,9 +150,10 @@ public class HumanPidokuGenerator implements PidokuGenerator {
         for (int iter = 0; iter < SWAP_ITERATIONS && current.distance() > 0; iter++) {
             hiddenCells.clear();
             revealedCells.clear();
+            int[][] grid = current.solved().getPuzzle();
             for (int r = 0; r < size; r++) {
                 for (int c = 0; c < size; c++) {
-                    if (current.grid()[r][c] == 0) {
+                    if (grid[r][c] == 0) {
                         hiddenCells.add(new int[]{r, c});
                     } else {
                         revealedCells.add(new int[]{r, c});
@@ -174,25 +166,15 @@ public class HumanPidokuGenerator implements PidokuGenerator {
             int[] toReveal = hiddenCells.get(random.nextInt(hiddenCells.size()));
             int[] toHide   = revealedCells.get(random.nextInt(revealedCells.size()));
 
-            // The swapped grid is a new copy, so current's stays as it was.
-            int[][] swapped = ArrayUtils.copy(current.grid());
-            swapped[toReveal[0]][toReveal[1]] = solution[toReveal[0]][toReveal[1]];
-            swapped[toHide[0]][toHide[1]]     = 0;
+            // The grid is a copy, so current's stays as it was.
+            grid[toReveal[0]][toReveal[1]] = solution[toReveal[0]][toReveal[1]];
+            grid[toHide[0]][toHide[1]]     = 0;
 
-            if (solver.countSolutions(swapped) != 1) continue;
+            Candidate candidate = candidate(grid, profile);
+            if (candidate == null) continue;
 
-            PidokuPuzzle solved = humanSolver.solve(swapped);
-            SolveTrace trace = solved.getSolveTrace();
-            if (!trace.solved) continue;
-
-            if (trace.getHardestStrategy() != null
-                    && trace.getHardestStrategy().getTier().isHarderThan(profile.strategyTierCeiling)) {
-                continue;
-            }
-
-            int clues = size * size - trace.getPlacementCount();
-            Candidate candidate = new Candidate(solved, profile);
-            if (profile.accepts(trace, clues) && candidate.distance() <= current.distance()) {
+            int clues = size * size - candidate.trace().getPlacementCount();
+            if (profile.accepts(candidate.trace(), clues) && candidate.distance() <= current.distance()) {
                 current = candidate;
             }
         }

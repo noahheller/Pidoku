@@ -1,14 +1,14 @@
 package dev.noahheller.pidokuengine.golden;
 
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.explain.SolveComparison;
-import dev.noahheller.pidokuengine.explain.SolveComparison.NoteEdit;
-import dev.noahheller.pidokuengine.explain.SolveComparison.NotesSpan;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Placement;
-import dev.noahheller.pidokuengine.explain.SolvePatterns;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
-import dev.noahheller.pidokuengine.searching.SolveTrace;
+import dev.noahheller.pidokuengine.comparison.SolveComparison;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.NoteEdit;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.NotesSpan;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Placement;
+import dev.noahheller.pidokuengine.comparison.SolvePatterns;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.solving.SolveTrace;
 import dev.noahheller.pidokuengine.strategy.Move;
 
 import java.lang.reflect.RecordComponent;

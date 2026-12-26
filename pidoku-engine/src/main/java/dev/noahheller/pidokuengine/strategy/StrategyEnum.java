@@ -1,5 +1,7 @@
 package dev.noahheller.pidokuengine.strategy;
 
+import dev.noahheller.pidokuengine.searching.UnitType;
+
 /**
  * Strategies in the order a person tends to look for them, cheapest first.
  * {@code cost} is how hard one use is to spot; see DifficultyScorer for how

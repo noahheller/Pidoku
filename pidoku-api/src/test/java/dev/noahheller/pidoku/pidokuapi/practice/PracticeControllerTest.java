@@ -8,8 +8,9 @@ import dev.noahheller.pidoku.pidokuapi.support.IntegrationTest;
 import dev.noahheller.pidoku.pidokuapi.support.TestPuzzles;
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.practice.Drill;
-import dev.noahheller.pidokuengine.searching.SolverSearchState;
 import dev.noahheller.pidokuengine.practice.DrillGrader;
+import dev.noahheller.pidokuengine.searching.SearchUtils;
+import dev.noahheller.pidokuengine.searching.SolverSearchState;
 import dev.noahheller.pidokuengine.strategy.Move;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import org.junit.jupiter.api.BeforeEach;
@@ -167,7 +168,7 @@ class PracticeControllerTest extends IntegrationTest {
         assertThat(first.get("notes")).hasSize(81);
         // A single is found from the digits alone, so its notes are just what the digits leave.
         assertThat(ints(first.get("notes")))
-                .isEqualTo(Drill.notesOf(SolverSearchState.from(RULES, Grids.toGrid(ints(first.get("board")), 9))));
+                .isEqualTo(SearchUtils.notesOf(SolverSearchState.from(RULES, Grids.toGrid(ints(first.get("board")), 9))));
         // Where to look: the box the single is in.
         assertThat(first.get("area")).hasSize(1);
         assertThat(first.get("area").get(0).get("type").asString()).isEqualTo("box");
@@ -477,7 +478,7 @@ class PracticeControllerTest extends IntegrationTest {
         jdbc.query("SELECT strategy, board, notes FROM drills", rs -> {
             var state = Drill.state(RULES, Grids.toGrid(Grids.toCells(rs.getString("board")), 9),
                     DrillBoards.decodeNotes(rs.getString("notes")));
-            assertThat(dev.noahheller.pidokuengine.generation.HumanPidokuSolver.nextMove(state).orElseThrow().strategy().name())
+            assertThat(dev.noahheller.pidokuengine.solving.HumanPidokuSolver.nextMove(state).orElseThrow().strategy().name())
                     .isEqualTo(rs.getString("strategy"));
         });
     }

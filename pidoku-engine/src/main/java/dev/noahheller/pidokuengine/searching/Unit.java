@@ -1,4 +1,4 @@
-package dev.noahheller.pidokuengine.strategy;
+package dev.noahheller.pidokuengine.searching;
 
 import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuRules;

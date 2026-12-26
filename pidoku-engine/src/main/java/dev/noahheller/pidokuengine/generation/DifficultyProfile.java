@@ -1,6 +1,6 @@
-package dev.noahheller.pidokuengine;
+package dev.noahheller.pidokuengine.generation;
 
-import dev.noahheller.pidokuengine.searching.SolveTrace;
+import dev.noahheller.pidokuengine.solving.SolveTrace;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import dev.noahheller.pidokuengine.strategy.Tier;
 
@@ -120,18 +120,20 @@ public class DifficultyProfile {
         return Math.abs((long) score - targetScore);
     }
 
+    /** No step of the solve needed a strategy above {@link #strategyTierCeiling}. */
+    public boolean withinCeiling(SolveTrace trace) {
+        return trace.getHardestStrategy() == null || !trace.getHardestStrategy().getTier().isHarderThan(strategyTierCeiling);
+    }
+
     public boolean accepts(SolveTrace trace, int clueCount) {
-        if (!trace.solved || trace.requiresGuessing) return false;
+        if (!trace.isSolved() || trace.isRequiresGuessing()) return false;
 
         if (clueCount >= 0 && (clueCount < minClues || clueCount > maxClues)) return false;
 
         int score = trace.getTotalScore();
         if (score < minScore || score > maxScore) return false;
 
-        if (trace.getHardestStrategy() != null
-                && trace.getHardestStrategy().getTier().isHarderThan(strategyTierCeiling)) {
-            return false;
-        }
+        if (!withinCeiling(trace)) return false;
 
         if (!trace.usedTierOrHigher(strategyTierFloor)) return false;
 

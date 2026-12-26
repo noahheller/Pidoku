@@ -4,6 +4,8 @@ import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.searching.SearchUtils;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.searching.Unit;
+import dev.noahheller.pidokuengine.searching.UnitType;
 
 import java.util.ArrayList;
 import java.util.List;

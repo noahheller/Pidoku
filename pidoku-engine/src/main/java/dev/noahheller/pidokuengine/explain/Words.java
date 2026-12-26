@@ -1,7 +1,7 @@
 package dev.noahheller.pidokuengine.explain;
 
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.strategy.Unit;
+import dev.noahheller.pidokuengine.searching.Unit;
 
 import java.util.List;
 import java.util.function.Function;

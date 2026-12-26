@@ -2,11 +2,11 @@ package dev.noahheller.pidokuengine.calibration;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.noahheller.pidokuengine.DifficultyProfile;
 import dev.noahheller.pidokuengine.PidokuEngine;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.generation.DifficultyProfile;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 
 import java.io.IOException;

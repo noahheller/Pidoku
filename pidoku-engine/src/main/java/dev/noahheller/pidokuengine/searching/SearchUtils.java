@@ -2,7 +2,6 @@ package dev.noahheller.pidokuengine.searching;
 
 import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.strategy.Unit;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -87,6 +86,14 @@ public final class SearchUtils {
             if ((mask & (1 << v)) != 0) result.add(v);
         }
         return result;
+    }
+
+    /** Every cell's candidates, row-major, bit {@code 1 << digit} per candidate (0 for a filled cell): the notes the frontend uses. */
+    public static int[] notesOf(SolverSearchState state) {
+        int size = state.getSize();
+        int[] notes = new int[size * size];
+        for (int i = 0; i < notes.length; i++) notes[i] = state.candidateMask(i / size, i % size);
+        return notes;
     }
 
     public static int countEmpty(SolverSearchState state) {

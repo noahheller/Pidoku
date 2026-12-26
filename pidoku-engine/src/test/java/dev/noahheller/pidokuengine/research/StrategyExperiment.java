@@ -2,7 +2,7 @@ package dev.noahheller.pidokuengine.research;
 
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.calibration.Csv;
-import dev.noahheller.pidokuengine.generation.PidokuBacktrackSolver;
+import dev.noahheller.pidokuengine.solving.PidokuBacktrackSolver;
 
 import java.io.IOException;
 import java.nio.file.Files;

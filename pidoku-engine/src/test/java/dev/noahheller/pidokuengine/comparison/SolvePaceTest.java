@@ -1,7 +1,7 @@
-package dev.noahheller.pidokuengine.explain;
+package dev.noahheller.pidokuengine.comparison;
 
-import dev.noahheller.pidokuengine.explain.SolveComparison.NotesSpan;
-import dev.noahheller.pidokuengine.explain.SolveComparison.Placement;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.NotesSpan;
+import dev.noahheller.pidokuengine.comparison.SolveComparison.Placement;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;

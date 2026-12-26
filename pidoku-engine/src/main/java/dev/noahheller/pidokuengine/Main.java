@@ -1,6 +1,9 @@
 package dev.noahheller.pidokuengine;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.noahheller.pidokuengine.generation.DifficultyProfile;
+import dev.noahheller.pidokuengine.generation.PidokuBuilder;
+import dev.noahheller.pidokuengine.solving.PidokuPuzzle;
 
 import java.io.FileWriter;
 import java.io.IOException;

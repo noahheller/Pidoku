@@ -1,22 +1,14 @@
-package dev.noahheller.pidokuengine.generation;
+package dev.noahheller.pidokuengine.solving;
 
-import dev.noahheller.pidokuengine.BoardPosition;
-import dev.noahheller.pidokuengine.PidokuPuzzle;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.explain.Explanation;
-import dev.noahheller.pidokuengine.explain.MoveExplainer;
-import dev.noahheller.pidokuengine.searching.DifficultyScorer;
 import dev.noahheller.pidokuengine.searching.SearchUtils;
-import dev.noahheller.pidokuengine.searching.SolveTrace;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
 import dev.noahheller.pidokuengine.strategy.Move;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import dev.noahheller.pidokuengine.strategy.StrategyResult;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Solves like a person: at each step it looks at every move available and takes
@@ -37,18 +29,18 @@ public class HumanPidokuSolver {
         // means there is nothing to solve. Without this the solver would work on a
         // half-loaded board and could report an impossible puzzle as solved.
         if (!state.isValid()) {
-            trace.invalid = true;
+            trace.markInvalid();
             return new PidokuPuzzle(puzzle, trace);
         }
 
         while (!SearchUtils.isSolved(state)) {
             if (!takeStep(state, trace)) {
-                trace.requiresGuessing = true;
+                trace.markRequiresGuessing();
                 return new PidokuPuzzle(puzzle, trace);
             }
         }
 
-        trace.solved = true;
+        trace.markSolved();
         return new PidokuPuzzle(puzzle, trace);
     }
 
@@ -58,11 +50,6 @@ public class HumanPidokuSolver {
      * @param options how many cells a single could fill at this point; 0 when the step needs an elimination
      */
     public record NextMove(StrategyEnum strategy, Move move, double cost, int options) {
-
-        /** The step as a player can follow it, as of {@code before}, the board before it's made. */
-        public Explanation explain(SolverSearchState before) {
-            return MoveExplainer.explain(strategy, move, before);
-        }
     }
 
     /**
@@ -70,30 +57,16 @@ public class HumanPidokuSolver {
      * strategy can make progress (the board is solved, or needs guessing). Doesn't change the board.
      */
     public static Optional<NextMove> nextMove(SolverSearchState state) {
-        PidokuRules rules = state.getRules();
-        // Placements first: every single counts as an option, and the cheapest one is taken.
-        NextMove best = null;
-        Set<BoardPosition> placeableCells = new HashSet<>();
-        for (StrategyEnum strategy : StrategyEnum.values()) {
-            if (!strategy.placesDigits()) continue;
-            for (Move move : strategy.getStrategy().findAll(state)) {
-                placeableCells.add(move.getPosition());
-                double cost = DifficultyScorer.moveCost(strategy, move, rules);
-                if (best == null || cost < best.cost()) {
-                    best = new NextMove(strategy, move, cost, 0);
-                }
-            }
-        }
-        if (best != null) {
-            return Optional.of(new NextMove(best.strategy(), best.move(), best.cost(), placeableCells.size()));
-        }
+        // Placements first, and the cheapest of them.
+        Optional<NextMove> placement = OpenPlacements.on(state).cheapest();
+        if (placement.isPresent()) return placement;
 
         // No singles: fall back to the first elimination strategy that applies.
         for (StrategyEnum strategy : StrategyEnum.values()) {
             if (strategy.placesDigits()) continue;
             List<Move> moves = strategy.getStrategy().findAll(state);
             if (moves.isEmpty()) continue;
-            return Optional.of(new NextMove(strategy, moves.getFirst(), DifficultyScorer.moveCost(strategy, moves.getFirst(), rules), 0));
+            return Optional.of(new NextMove(strategy, moves.getFirst(), DifficultyScorer.moveCost(strategy, moves.getFirst(), state.getRules()), 0));
         }
         return Optional.empty();
     }

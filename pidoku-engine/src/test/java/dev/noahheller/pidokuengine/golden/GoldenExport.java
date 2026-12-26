@@ -3,15 +3,16 @@ package dev.noahheller.pidokuengine.golden;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
-import dev.noahheller.pidokuengine.DifficultyProfile;
-import dev.noahheller.pidokuengine.PidokuBuilder;
-import dev.noahheller.pidokuengine.PidokuPuzzle;
 import dev.noahheller.pidokuengine.PidokuRules;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver;
-import dev.noahheller.pidokuengine.generation.HumanPidokuSolver.NextMove;
+import dev.noahheller.pidokuengine.explain.MoveExplainer;
+import dev.noahheller.pidokuengine.generation.DifficultyProfile;
+import dev.noahheller.pidokuengine.generation.PidokuBuilder;
 import dev.noahheller.pidokuengine.searching.SearchUtils;
-import dev.noahheller.pidokuengine.searching.SolveTrace;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
+import dev.noahheller.pidokuengine.solving.HumanPidokuSolver.NextMove;
+import dev.noahheller.pidokuengine.solving.PidokuPuzzle;
+import dev.noahheller.pidokuengine.solving.SolveTrace;
 import dev.noahheller.pidokuengine.strategy.Move;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 
@@ -152,7 +153,7 @@ public final class GoldenExport {
                 }
                 NextMove move = next.get();
                 update(nextMoves, at + move.strategy() + " " + move.move() + " " + move.cost() + " " + move.options() + "\n");
-                update(explanations, at + move.explain(state) + "\n");
+                update(explanations, at + MoveExplainer.explain(move.strategy(), move.move(), state) + "\n");
                 move.move().applyTo(state);
                 step++;
             }
