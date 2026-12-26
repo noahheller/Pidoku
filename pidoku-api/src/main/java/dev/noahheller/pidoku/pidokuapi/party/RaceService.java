@@ -3,21 +3,18 @@ package dev.noahheller.pidoku.pidokuapi.party;
 import dev.noahheller.pidoku.pidokuapi.attempt.Attempt;
 import dev.noahheller.pidoku.pidokuapi.attempt.AttemptRepository;
 import dev.noahheller.pidoku.pidokuapi.attempt.AttemptResponse;
-import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
 import dev.noahheller.pidoku.pidokuapi.party.PartyExceptions.InvalidPartyException;
 import dev.noahheller.pidoku.pidokuapi.party.PartyExceptions.NotAllowedException;
 import dev.noahheller.pidoku.pidokuapi.party.PartyExceptions.PartyConflictException;
 import dev.noahheller.pidoku.pidokuapi.party.PartyExceptions.TooEarlyException;
+import dev.noahheller.pidoku.pidokuapi.party.PartyRepository.PartyPuzzleRow;
 import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.PartyPuzzle;
 import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.PartyState;
-import dev.noahheller.pidoku.pidokuapi.party.PartyService.Party;
-import dev.noahheller.pidoku.pidokuapi.party.PartyService.PartyPuzzleRow;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleRepository;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleResponse;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,18 +32,18 @@ import java.util.List;
 @Service
 public class RaceService {
 
-    private final PartyService parties;
+    private final PartyService partyService;
+    private final PartyRepository parties;
     private final AttemptRepository attempts;
     private final PuzzleRepository puzzles;
-    private final JdbcClient jdbc;
     private final Clock clock;
 
-    public RaceService(PartyService parties, AttemptRepository attempts, PuzzleRepository puzzles, JdbcClient jdbc,
-                       Clock clock) {
+    public RaceService(PartyService partyService, PartyRepository parties, AttemptRepository attempts,
+                       PuzzleRepository puzzles, Clock clock) {
+        this.partyService = partyService;
         this.parties = parties;
         this.attempts = attempts;
         this.puzzles = puzzles;
-        this.jdbc = jdbc;
         this.clock = clock;
     }
 
@@ -62,9 +59,7 @@ public class RaceService {
     public PartyPuzzle puzzle(Player player, String code, int position) {
         Party party = racing(player, code);
         List<PartyPuzzleRow> rows = parties.puzzles(party.id());
-        if (position < 1 || position > rows.size()) {
-            throw new InvalidPartyException("This party has " + rows.size() + " puzzle" + (rows.size() == 1 ? "" : "s") + ".");
-        }
+        long puzzleId = PartyService.puzzleAt(rows, position).puzzleId();
         Instant startedAt = party.startsAt();
         if (position > 1) {
             long previousPuzzle = rows.get(position - 2).puzzleId();
@@ -72,7 +67,6 @@ public class RaceService {
                     .map(Attempt::getCompletedAt)
                     .orElseThrow(() -> new PartyConflictException("Solve puzzle " + (position - 1) + " first."));
         }
-        long puzzleId = rows.get(position - 1).puzzleId();
         // Asking again (a reload, another tab) answers with the attempt they have, solved or not:
         // inserting would start a second one beside a solved one (attempts_party_puzzle_key, V28).
         Instant from = startedAt;
@@ -98,29 +92,20 @@ public class RaceService {
      */
     @Transactional
     public PartyState progress(Player player, String code, int position, int filled) {
-        Party party = parties.settle(parties.find(code).orElseThrow(() -> new PartyExceptions.PartyNotFoundException(code)));
+        Party party = partyService.current(code);
         int count = parties.puzzles(party.id()).size();
         if (position < 1 || position > count || filled < 0 || filled > Grids.MAX_CELLS) {
             throw new InvalidPartyException("That isn't a place in this party's puzzles.");
         }
         if (party.status() == PartyStatus.RUNNING) {
-            jdbc.sql("""
-                            UPDATE party_members SET progress_position = :position, progress_filled = :filled, progress_at = :now
-                            WHERE party_id = :party AND player_id = :player AND left_at IS NULL
-                            """)
-                    .param("position", position)
-                    .param("filled", filled)
-                    .param("now", SqlTimes.utc(clock.instant()))
-                    .param("party", party.id())
-                    .param("player", player.getId())
-                    .update();
+            parties.saveProgress(party.id(), player.getId(), position, filled, clock.instant());
         }
-        return parties.state(player, party.code());
+        return partyService.state(player, party.code());
     }
 
     /** The party, if it's a race the player may play now. */
     private Party racing(Player player, String code) {
-        Party party = parties.settle(parties.find(code).orElseThrow(() -> new PartyExceptions.PartyNotFoundException(code)));
+        Party party = partyService.current(code);
         if (party.mode() != PartyMode.RACE) {
             throw new PartyConflictException("This party isn't a race.");
         }
@@ -130,8 +115,7 @@ public class RaceService {
         if (!party.started(clock.instant())) {
             throw new TooEarlyException(party.startsAt());
         }
-        boolean racing = parties.memberRow(party.id(), player.getId()).map(m -> m.leftAt() == null).orElse(false);
-        if (!racing) {
+        if (!parties.isPlaying(party.id(), player.getId())) {
             throw new NotAllowedException("You aren't in this race.");
         }
         return party;

@@ -17,7 +17,7 @@ checks. Where a lower one needs something of a higher one, it has an interface t
 - An error the API means to send is a subclass of `web/ApiException`, which becomes `application/problem+json`.
   The app shows its `detail` to players, so write it for them.
 - "Now" comes from the injected `Clock`, in SQL too (pass it as a parameter, not `now()`), so tests can set it.
-- Lock a row before changing it based on what was read (`AttemptRepository.findForUpdate`, `PartyService.lock`,
+- Lock a row before changing it based on what was read (`AttemptRepository.findForUpdate`, `PartyRepository.lock`,
   `PlayerLocks` for players).
   Hibernate writes every column of a changed entity, so a stale read can undo another request's change.
 - Entities are JPA; joins, reports and upserts are SQL through `JdbcClient`. Pass and read times with `SqlTimes`,
@@ -67,7 +67,8 @@ One container image runs in three modes, chosen by Spring profile; `default` is 
   mirrored in `pidoku-frontend/src/game/party.ts`, checked by `party.test.ts`), unlimited for supporters.
   They're polled at the server's `pollAfterMs` and moved on lazily as they're read (`PartyService.settle`),
   with no scheduler. Race solves are ordinary attempts (`attempts.party_id`) timed by the wall clock; co-op
-  makes no attempts.
+  makes no attempts. The SQL is in `PartyRepository` and `CoopRepository`; ranking, who's away and the team's time
+  are in `RaceStandings` and `CoopStandings`, tested without a database; `PartyStateAssembler` builds the response.
 
 ## Supporters: breakdown, patterns and stats
 
