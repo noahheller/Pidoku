@@ -51,9 +51,9 @@ class ProfileAccess {
      * @throws GoogleRequiredException  if it's someone else's and the viewer is anonymous
      * @throws ProfileNotFoundException if there's no such player, or the viewer may not see them
      */
-    Target target(Player viewer, boolean viewerUsesGoogle, long playerId) {
+    Target target(Player viewer, long playerId) {
         boolean you = viewer.getId() == playerId;
-        if (!you && !viewerUsesGoogle) {
+        if (!you && !viewer.isGoogle()) {
             throw new GoogleRequiredException("Sign in with Google to see other players' profiles.");
         }
         record Row(String displayName, String profileVisibility, String historyVisibility, Instant friendsSince,

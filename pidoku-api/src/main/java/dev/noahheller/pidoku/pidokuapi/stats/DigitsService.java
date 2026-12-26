@@ -32,7 +32,9 @@ public class DigitsService {
 
     /** @throws SupportersOnlyException if the player isn't a supporter */
     public PlayerDigits forPlayer(Player player) {
-        if (!player.isSupporter(clock.instant())) throw new SupportersOnlyException("The Lab is a thank-you for supporters.");
+        if (!player.isSupporter(clock.instant())) {
+            throw new SupportersOnlyException("The Lab is a thank-you for supporters.");
+        }
         return new PlayerDigits(solveLogs.recent(player, MAX_SOLVES).stream().map(DigitsService::read).toList());
     }
 

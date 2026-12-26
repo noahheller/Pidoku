@@ -47,7 +47,8 @@ public class GeneratorJob implements ApplicationRunner {
         int pooled = poolRefiller.refill();
         int drills = drillRefiller.refill();
         int pruned = solveLogs.prune();
-        log.info("Generator job finished in {} s: {} puzzles added to the pool, {} daily slots filled, {} drills added, {} solve logs pruned",
+        log.info("Generator job finished in {} s: {} puzzles added to the pool, {} daily slots filled, "
+                        + "{} drills added, {} solve logs pruned",
                 (System.nanoTime() - start) / 1_000_000_000, pooled, dailies, drills, pruned);
     }
 }

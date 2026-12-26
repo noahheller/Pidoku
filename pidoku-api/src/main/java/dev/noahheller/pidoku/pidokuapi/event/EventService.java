@@ -75,7 +75,9 @@ public class EventService {
 
     /** When the event happened, as claimed but never in the future or more than {@link #MAX_DELAY} ago. */
     static Instant occurredAt(Instant claimed, Instant now) {
-        if (claimed == null || claimed.isAfter(now)) return now;
+        if (claimed == null || claimed.isAfter(now)) {
+            return now;
+        }
         Instant earliest = now.minus(MAX_DELAY);
         return claimed.isBefore(earliest) ? earliest : claimed;
     }

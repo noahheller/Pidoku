@@ -22,7 +22,8 @@ import java.util.Set;
 
 /**
  * Reads and assigns daily puzzles: each day has one per difficulty in
- * {@link DailyProperties#difficulties()}. Players ask for their own local date; the injected {@link Clock} (UTC) limits which dates are served.
+ * {@link DailyProperties#difficulties()}. Players ask for their own local date; the injected
+ * {@link Clock} (UTC) limits which dates are served.
  */
 @Service
 public class DailyPuzzleService {

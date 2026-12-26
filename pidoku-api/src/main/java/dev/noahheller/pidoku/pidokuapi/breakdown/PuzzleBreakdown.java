@@ -128,7 +128,8 @@ public record PuzzleBreakdown(
      * @param skipped  the solver's eliminations before this move that the player's notes already
      *                 showed, so the tip moved on past them; 0 when it's the easiest move
      */
-    public record Tip(int move, boolean sameCell, boolean easier, Step step, List<Tip> then, int[] board, List<Answer> answers, int skipped) {
+    public record Tip(int move, boolean sameCell, boolean easier, Step step, List<Tip> then, int[] board,
+                      List<Answer> answers, int skipped) {
     }
 
     /**

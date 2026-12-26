@@ -1,10 +1,9 @@
 package dev.noahheller.pidoku.pidokuapi.breakdown;
 
-import dev.noahheller.pidoku.pidokuapi.player.PlayerService;
+import dev.noahheller.pidoku.pidokuapi.player.CurrentPlayer;
+import dev.noahheller.pidoku.pidokuapi.player.Player;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -12,11 +11,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class PatternsController {
 
     private final PatternsService patternsService;
-    private final PlayerService playerService;
 
-    public PatternsController(PatternsService patternsService, PlayerService playerService) {
+    public PatternsController(PatternsService patternsService) {
         this.patternsService = patternsService;
-        this.playerService = playerService;
     }
 
     /**
@@ -25,8 +22,8 @@ public class PatternsController {
      * isn't a supporter.
      */
     @GetMapping("/api/players/me/patterns")
-    public ResponseEntity<PlayerPatterns> patterns(@AuthenticationPrincipal Jwt token) {
+    public ResponseEntity<PlayerPatterns> patterns(@CurrentPlayer Player player) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
-                .body(patternsService.forPlayer(playerService.forToken(token)));
+                .body(patternsService.forPlayer(player));
     }
 }

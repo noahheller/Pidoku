@@ -1,8 +1,7 @@
 package dev.noahheller.pidoku.pidokuapi.supporter;
 
-import dev.noahheller.pidoku.pidokuapi.player.PlayerService;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
+import dev.noahheller.pidoku.pidokuapi.player.CurrentPlayer;
+import dev.noahheller.pidoku.pidokuapi.player.Player;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -10,11 +9,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class SupporterController {
 
     private final SupporterService supporterService;
-    private final PlayerService playerService;
 
-    public SupporterController(SupporterService supporterService, PlayerService playerService) {
+    public SupporterController(SupporterService supporterService) {
         this.supporterService = supporterService;
-        this.playerService = playerService;
     }
 
     /**
@@ -23,7 +20,7 @@ public class SupporterController {
      * makes them a supporter.
      */
     @PostMapping("/api/players/me/supporter-code")
-    public SupporterService.SupporterCode newCode(@AuthenticationPrincipal Jwt token) {
-        return supporterService.newCode(playerService.forToken(token));
+    public SupporterService.SupporterCode newCode(@CurrentPlayer Player player) {
+        return supporterService.newCode(player);
     }
 }

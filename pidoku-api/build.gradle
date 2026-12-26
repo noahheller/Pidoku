@@ -83,6 +83,7 @@ jib {
 
 // The bean set is fixed at build time, including its profile: "api" (application-api.properties) is
 // the Cloud Run service, and AOT mode turns it on at runtime. Runs from build/aot-work rather than
+// pidoku-api/, so a local .env (spring.config.import in application.properties) is never loaded.
 tasks.named('processAot') {
     args('--spring.profiles.active=api')
     def dir = layout.buildDirectory.dir('aot-work')

@@ -93,7 +93,9 @@ public class DrillRefiller {
         PidokuRules rules = new PidokuRules(source.size());
         int[][] givens = Grids.toGrid(Grids.toCells(source.givens()), source.size());
         Map<Integer, Drill> fresh = new HashMap<>();
-        for (Drill drill : sample(DrillExtractor.extract(rules, givens))) fresh.put(drill.step(), drill);
+        for (Drill drill : sample(DrillExtractor.extract(rules, givens))) {
+            fresh.put(drill.step(), drill);
+        }
 
         List<Stored> stored = jdbc.sql("""
                         SELECT id, step, strategy, board, notes FROM drills
@@ -116,14 +118,18 @@ public class DrillRefiller {
             }
         }
         for (Drill drill : fresh.values()) {
-            if (insert(source.id(), drill)) added.merge(drill.strategy(), 1, Integer::sum);
+            if (insert(source.id(), drill)) {
+                added.merge(drill.strategy(), 1, Integer::sum);
+            }
         }
     }
 
     /** At most {@value #PER_STRATEGY} of each technique, evenly spaced through the solve. */
     static List<Drill> sample(List<Drill> drills) {
         Map<StrategyEnum, List<Drill>> byStrategy = new EnumMap<>(StrategyEnum.class);
-        for (Drill drill : drills) byStrategy.computeIfAbsent(drill.strategy(), s -> new ArrayList<>()).add(drill);
+        for (Drill drill : drills) {
+            byStrategy.computeIfAbsent(drill.strategy(), s -> new ArrayList<>()).add(drill);
+        }
         List<Drill> kept = new ArrayList<>();
         for (List<Drill> ofStrategy : byStrategy.values()) {
             int n = ofStrategy.size();
@@ -132,7 +138,9 @@ public class DrillRefiller {
                 continue;
             }
             // First, last and evenly between: early boards are harder to scan, later ones quicker.
-            for (int i = 0; i < PER_STRATEGY; i++) kept.add(ofStrategy.get(i * (n - 1) / (PER_STRATEGY - 1)));
+            for (int i = 0; i < PER_STRATEGY; i++) {
+                kept.add(ofStrategy.get(i * (n - 1) / (PER_STRATEGY - 1)));
+            }
         }
         return kept;
     }

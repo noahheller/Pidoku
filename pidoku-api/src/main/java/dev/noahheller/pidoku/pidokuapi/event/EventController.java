@@ -43,8 +43,12 @@ public class EventController {
     /** Records a batch of the player's events. 204 with no body. */
     @PostMapping("/api/events")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void record(@AuthenticationPrincipal Jwt token, @RequestBody @Size(max = MAX_BATCH) List<@Valid @NotNull EventRequest> events) {
-        if (events.isEmpty()) return;
+    public void record(@AuthenticationPrincipal Jwt token,
+                       @RequestBody @Size(max = MAX_BATCH) List<@Valid @NotNull EventRequest> events) {
+        if (events.isEmpty()) {
+            return;
+        }
+        // Not @CurrentPlayer: the limits on the parameter are checked last, and a refused batch creates no player.
         eventService.record(playerService.forToken(token), events.stream()
                 .map(e -> new EventService.NewEvent(e.type(), e.puzzleId(), e.detail(), e.occurredAt()))
                 .toList());

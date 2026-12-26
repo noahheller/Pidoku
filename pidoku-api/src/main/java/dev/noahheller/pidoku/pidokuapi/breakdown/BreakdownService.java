@@ -83,7 +83,9 @@ public class BreakdownService {
      */
     public PuzzleBreakdown compare(Player player, String shareCode, SolveSubmission sent) {
         Puzzle puzzle = puzzleService.byShareCode(shareCode);
-        if (!attempts.existsCompleted(player, puzzle.getId())) throw new NotSolvedException();
+        if (!attempts.existsCompleted(player, puzzle.getId())) {
+            throw new NotSolvedException();
+        }
 
         int size = puzzle.getSize();
         int[] givens = Grids.toCells(puzzle.getGivens());
@@ -100,7 +102,9 @@ public class BreakdownService {
         Optional<SolveLog> fromDevice = sent.log(puzzle);
         Optional<SolveLog> kept = supporter ? solveLogs.latest(player, puzzle) : Optional.empty();
         SolveLog log = fromDevice.or(() -> kept).orElse(null);
-        if (log == null) return null;
+        if (log == null) {
+            return null;
+        }
 
         // The notes only go with the log they came with: a kept log has none, only when they were filled in.
         Optional<List<NoteEdit>> noteEdits = fromDevice.isPresent() ? sent.noteEdits(puzzle.getSize()) : Optional.empty();
@@ -120,7 +124,9 @@ public class BreakdownService {
         if (isKept) {
             // Only what this request told us, and only what's new of it.
             List<NotesSpan> passes = noteEdits.isEmpty() ? null : spans(comparison);
-            if (Objects.equals(passes, marks.notesPasses())) passes = null;
+            if (Objects.equals(passes, marks.notesPasses())) {
+                passes = null;
+            }
             if (passes != null || !added.isEmpty() || !removed.isEmpty()) {
                 isKept = solveLogs.mark(player, puzzle, log, passes, added, removed);
             }

@@ -81,7 +81,9 @@ public class RecentService {
                         rs.getInt("hints_used"), rs.getBoolean("late"), rs.getBoolean("auto_notes_used"),
                         SqlTimes.instant(rs, "last_played")))
                 .list();
-        if (rows.isEmpty()) return List.of();
+        if (rows.isEmpty()) {
+            return List.of();
+        }
 
         List<Long> ids = rows.stream().map(Row::puzzleId).toList();
         Map<Long, Puzzle> byId = puzzles.findAllById(ids).stream().collect(Collectors.toMap(Puzzle::getId, Function.identity()));

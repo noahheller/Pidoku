@@ -75,8 +75,11 @@ public class HintService {
         List<Integer> wrong = new ArrayList<>();
         boolean full = true;
         for (int i = 0; i < values.length; i++) {
-            if (values[i] == 0) full = false;
-            else if (values[i] != solution[i]) wrong.add(i);
+            if (values[i] == 0) {
+                full = false;
+            } else if (values[i] != solution[i]) {
+                wrong.add(i);
+            }
         }
         if (!wrong.isEmpty()) {
             throw new WrongDigitsException(wrong);
@@ -105,7 +108,9 @@ public class HintService {
 
     /** The move hinted last time, if it can still be made on this board and the notes don't show it made. */
     private static Optional<NextMove> sameMoveAsLastTime(SolverSearchState state, LastHint last, int[] notes, int size) {
-        if (last == null) return Optional.empty();
+        if (last == null) {
+            return Optional.empty();
+        }
         return Strategies.find(last.key().split(":", 2)[0]).stream()
                 .flatMap(strategy -> strategy.getStrategy().findAll(state).stream()
                         .map(move -> new NextMove(strategy, move, DifficultyScorer.moveCost(strategy, move, state.getRules()), 0)))
@@ -129,10 +134,14 @@ public class HintService {
 
     /** Every cell the elimination clears has notes, and none of them has the digit cleared. */
     private static boolean madeInNotes(Move move, int[] notes, int size) {
-        if (notes == null) return false;
+        if (notes == null) {
+            return false;
+        }
         for (Move.Candidate candidate : move.getEliminations()) {
             int cellNotes = notes[candidate.position().index(size)];
-            if (cellNotes == 0 || (cellNotes & (1 << candidate.value())) != 0) return false;
+            if (cellNotes == 0 || (cellNotes & (1 << candidate.value())) != 0) {
+                return false;
+            }
         }
         return true;
     }

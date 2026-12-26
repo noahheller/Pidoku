@@ -52,16 +52,14 @@ public class ProfileService {
      * on that one player's rows: the player (with any friendship with the viewer), and their first
      * solve of each daily (as ranked on leaderboards: started once the date had begun somewhere).
      *
-     * @param viewerUsesGoogle whether the viewer is signed in with Google: only then may they see
-     *                         other players' profiles
-     * @param today            the viewer's local date, for the streak and what counts as recent
+     * @param today the viewer's local date, for the streak and what counts as recent
      * @throws GoogleRequiredException  if it's someone else's and the viewer is anonymous
      * @throws ProfileNotFoundException if there's no such player, or the viewer may not see them
      * @throws InvalidTodayException    if {@code today} isn't the date anywhere in the world right now
      */
     @Transactional(readOnly = true)
-    public PlayerProfile profile(Player viewer, boolean viewerUsesGoogle, long playerId, LocalDate today) {
-        ProfileAccess.Target target = access.target(viewer, viewerUsesGoogle, playerId);
+    public PlayerProfile profile(Player viewer, long playerId, LocalDate today) {
+        ProfileAccess.Target target = access.target(viewer, playerId);
         Streak streak = streakService.forPlayer(playerId, today);
 
         record Solve(LocalDate puzzleDate, String difficulty, long elapsedMs, long penaltyMs, int mistakes,
@@ -117,8 +115,11 @@ public class ProfileService {
                 .list()
                 .forEach(l -> {
                     Optional<StrategyEnum> combo = ComboLessons.comboOf(l.strategy());
-                    if (combo.isPresent()) combos.add(new PlayerProfile.Lesson(combo.get().name(), l.completedAt()));
-                    else if (Strategies.find(l.strategy()).isPresent()) lessons.add(l);
+                    if (combo.isPresent()) {
+                        combos.add(new PlayerProfile.Lesson(combo.get().name(), l.completedAt()));
+                    } else if (Strategies.find(l.strategy()).isPresent()) {
+                        lessons.add(l);
+                    }
                 });
         Comparator<PlayerProfile.Lesson> easiestFirst = Comparator.comparing(l -> StrategyEnum.valueOf(l.strategy()));
         lessons.sort(easiestFirst);

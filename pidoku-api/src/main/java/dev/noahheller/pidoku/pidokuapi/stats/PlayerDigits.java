@@ -15,6 +15,7 @@ public record PlayerDigits(List<Solve> solves) {
      * @param moves      {@code [t, cell, digit, paceMs]} for each right digit the first time it went
      *                   in; {@code paceMs} is null when it isn't judged (the engine's SolvePace)
      */
-    public record Solve(Difficulty difficulty, Instant completedAt, int size, boolean notesKnown, boolean complete, List<List<Long>> moves) {
+    public record Solve(Difficulty difficulty, Instant completedAt, int size, boolean notesKnown, boolean complete,
+                        List<List<Long>> moves) {
     }
 }

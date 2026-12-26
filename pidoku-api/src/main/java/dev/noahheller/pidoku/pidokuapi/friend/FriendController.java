@@ -3,6 +3,7 @@ package dev.noahheller.pidoku.pidokuapi.friend;
 import dev.noahheller.pidoku.pidokuapi.friend.FriendRequestService.FriendRequests;
 import dev.noahheller.pidoku.pidokuapi.friend.FriendRequestService.SentRequest;
 import dev.noahheller.pidoku.pidokuapi.friend.FriendRequestService.Suggestion;
+import dev.noahheller.pidoku.pidokuapi.player.CurrentPlayer;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.player.PlayerService;
 import dev.noahheller.pidoku.pidokuapi.web.ApiException;
@@ -43,15 +44,15 @@ public class FriendController {
      * their current daily streak; 400 if that isn't the date anywhere in the world.
      */
     @GetMapping
-    public List<Friend> list(@AuthenticationPrincipal Jwt token,
-                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate today) {
-        return friendService.friendsOf(playerService.forToken(token), today);
+    public List<Friend> list(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate today,
+                             @CurrentPlayer Player player) {
+        return friendService.friendsOf(player, today);
     }
 
     /** The requests waiting for the player, and the ones they sent that are still waiting. */
     @GetMapping("/requests")
-    public FriendRequests requests(@AuthenticationPrincipal Jwt token) {
-        return requestService.requests(playerService.forToken(token));
+    public FriendRequests requests(@CurrentPlayer Player player) {
+        return requestService.requests(player);
     }
 
     /**
@@ -71,6 +72,7 @@ public class FriendController {
         if ((request.playerId() == null) == (request.friendCode() == null)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Give either a playerId or a friendCode.");
         }
+        // Not @CurrentPlayer: a request refused above creates no player.
         Player player = playerService.forToken(token);
         return request.playerId() != null
                 ? requestService.send(player, request.playerId())
@@ -79,27 +81,27 @@ public class FriendController {
 
     /** Accepts the player's request. 403 without a Google sign-in, 404 if they haven't asked. */
     @PostMapping("/requests/{playerId}/accept")
-    public Friend accept(@AuthenticationPrincipal Jwt token, @PathVariable long playerId) {
-        return requestService.accept(playerService.forToken(token), playerId);
+    public Friend accept(@PathVariable long playerId, @CurrentPlayer Player player) {
+        return requestService.accept(player, playerId);
     }
 
     /** Declines the player's request, or cancels the one sent to them. 204, also if there's none. */
     @DeleteMapping("/requests/{playerId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void removeRequest(@AuthenticationPrincipal Jwt token, @PathVariable long playerId) {
-        requestService.remove(playerService.forToken(token), playerId);
+    public void removeRequest(@PathVariable long playerId, @CurrentPlayer Player player) {
+        requestService.remove(player, playerId);
     }
 
     /** People the player may know: friends of their friends, most in common first. */
     @GetMapping("/suggestions")
-    public List<Suggestion> suggestions(@AuthenticationPrincipal Jwt token) {
-        return requestService.suggestions(playerService.forToken(token));
+    public List<Suggestion> suggestions(@CurrentPlayer Player player) {
+        return requestService.suggestions(player);
     }
 
     /** Removes a friend, for both players. */
     @DeleteMapping("/{friendId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void remove(@AuthenticationPrincipal Jwt token, @PathVariable long friendId) {
-        friendService.remove(playerService.forToken(token), friendId);
+    public void remove(@PathVariable long friendId, @CurrentPlayer Player player) {
+        friendService.remove(player, friendId);
     }
 }

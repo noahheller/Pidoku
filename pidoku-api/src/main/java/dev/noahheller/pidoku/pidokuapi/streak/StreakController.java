@@ -1,9 +1,8 @@
 package dev.noahheller.pidoku.pidokuapi.streak;
 
-import dev.noahheller.pidoku.pidokuapi.player.PlayerService;
+import dev.noahheller.pidoku.pidokuapi.player.CurrentPlayer;
+import dev.noahheller.pidoku.pidokuapi.player.Player;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -14,11 +13,9 @@ import java.time.LocalDate;
 public class StreakController {
 
     private final StreakService streakService;
-    private final PlayerService playerService;
 
-    public StreakController(StreakService streakService, PlayerService playerService) {
+    public StreakController(StreakService streakService) {
         this.streakService = streakService;
-        this.playerService = playerService;
     }
 
     /**
@@ -28,8 +25,8 @@ public class StreakController {
      * the date anywhere in the world.
      */
     @GetMapping("/api/players/me/streak")
-    public Streak streak(@AuthenticationPrincipal Jwt token,
-                         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate today) {
-        return streakService.forPlayer(playerService.forToken(token).getId(), today);
+    public Streak streak(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate today,
+                         @CurrentPlayer Player player) {
+        return streakService.forPlayer(player.getId(), today);
     }
 }

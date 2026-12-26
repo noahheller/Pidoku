@@ -68,7 +68,9 @@ public class SolveLogService {
     @Transactional
     public boolean keep(Player player, long attemptId, Puzzle puzzle, Instant completedAt,
                         List<List<Long>> placements, List<Long> hints) {
-        if (placements == null || !player.isSupporter(clock.instant())) return false;
+        if (placements == null || !player.isSupporter(clock.instant())) {
+            return false;
+        }
         Optional<SolveLog> parsed = SolveLog.parse(placements, hints, puzzle);
         if (parsed.isEmpty()) {
             log.debug("Dropped an invalid solve log for attempt {}", attemptId);
@@ -82,14 +84,18 @@ public class SolveLogService {
                 .param("puzzle", puzzle.getId())
                 .param("completedAt", SqlTimes.utc(completedAt))
                 .query(Boolean.class).single();
-        if (laterKept) return false;
+        if (laterKept) {
+            return false;
+        }
 
         jdbc.sql("""
                         INSERT INTO attempt_placements AS p (attempt_id, placements, hints, created_at)
                         VALUES (:attempt, CAST(:placements AS jsonb), CAST(:hints AS jsonb), :at)
                         ON CONFLICT (attempt_id) DO UPDATE SET placements = EXCLUDED.placements, hints = EXCLUDED.hints,
-                            notes_passes = CASE WHEN p.placements = EXCLUDED.placements AND p.hints = EXCLUDED.hints THEN p.notes_passes END,
-                            not_stuck = CASE WHEN p.placements = EXCLUDED.placements AND p.hints = EXCLUDED.hints THEN p.not_stuck END
+                            notes_passes = CASE WHEN p.placements = EXCLUDED.placements AND p.hints = EXCLUDED.hints
+                                                THEN p.notes_passes END,
+                            not_stuck = CASE WHEN p.placements = EXCLUDED.placements AND p.hints = EXCLUDED.hints
+                                             THEN p.not_stuck END
                         """)
                 .param("attempt", attemptId)
                 .param("placements", json.writeValueAsString(parsed.get().placementTriples()))
@@ -120,8 +126,11 @@ public class SolveLogService {
      * @return whether the solve is kept, and so its marks now are
      */
     @Transactional
-    public boolean mark(Player player, Puzzle puzzle, SolveLog log, List<NotesSpan> notesPasses, List<Long> notStuck, List<Long> takenBack) {
-        if (!player.isSupporter(clock.instant())) return false;
+    public boolean mark(Player player, Puzzle puzzle, SolveLog log, List<NotesSpan> notesPasses, List<Long> notStuck,
+                        List<Long> takenBack) {
+        if (!player.isSupporter(clock.instant())) {
+            return false;
+        }
         return jdbc.sql("""
                         UPDATE attempt_placements p SET
                             notes_passes = COALESCE(CAST(:notesPasses AS jsonb), p.notes_passes),
@@ -150,7 +159,8 @@ public class SolveLogService {
     @Transactional(readOnly = true)
     public Optional<SolveLog> latest(Player player, Puzzle puzzle) {
         return jdbc.sql("""
-                        SELECT p.placements, p.hints, p.notes_passes, p.not_stuck FROM attempt_placements p JOIN attempts a ON a.id = p.attempt_id
+                        SELECT p.placements, p.hints, p.notes_passes, p.not_stuck
+                        FROM attempt_placements p JOIN attempts a ON a.id = p.attempt_id
                         WHERE a.player_id = :player AND a.puzzle_id = :puzzle
                         ORDER BY a.completed_at DESC LIMIT 1
                         """)
@@ -198,9 +208,11 @@ public class SolveLogService {
                     int[] givens = Grids.toCells(rs.getString("givens")), solution = Grids.toCells(rs.getString("solution"));
                     Optional<SolveLog> log = SolveLog.parse(json.readValue(rs.getString("placements"), LISTS),
                             json.readValue(rs.getString("hints"), TIMES), size, givens, solution);
-                    if (log.isEmpty()) return Optional.<KeptSolve>empty();
-                    return Optional.of(new KeptSolve(rs.getString("share_code"), Difficulty.valueOf(rs.getString("difficulty")), size, givens,
-                            solution, SqlTimes.instant(rs, "completed_at"), rs.getBoolean("auto_notes_used"),
+                    if (log.isEmpty()) {
+                        return Optional.<KeptSolve>empty();
+                    }
+                    return Optional.of(new KeptSolve(rs.getString("share_code"), Difficulty.valueOf(rs.getString("difficulty")),
+                            size, givens, solution, SqlTimes.instant(rs, "completed_at"), rs.getBoolean("auto_notes_used"),
                             log.get().withMarks(marks(rs.getString("notes_passes"), rs.getString("not_stuck")))));
                 })
                 .list().stream().flatMap(Optional::stream).toList();
@@ -209,7 +221,8 @@ public class SolveLogService {
     /** The marks as stored: {@code [[from, to], ...]} and {@code [t, ...]}, either null while it isn't known. */
     private Marks marks(String notesPasses, String notStuck) {
         return new Marks(
-                notesPasses == null ? null : json.readValue(notesPasses, LISTS).stream().map(s -> new NotesSpan(s.get(0), s.get(1))).toList(),
+                notesPasses == null ? null : json.readValue(notesPasses, LISTS).stream()
+                        .map(s -> new NotesSpan(s.get(0), s.get(1))).toList(),
                 notStuck == null ? List.of() : json.readValue(notStuck, TIMES));
     }
 

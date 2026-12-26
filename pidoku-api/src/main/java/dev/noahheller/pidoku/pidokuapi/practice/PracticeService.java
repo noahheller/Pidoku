@@ -125,7 +125,9 @@ public class PracticeService {
      * @throws NoComboException        if the technique has no combo lesson
      */
     public JsonNode combo(Player player, StrategyEnum strategy) {
-        if (!player.isSupporter(clock.instant())) throw new SupportersOnlyException("Combo lessons are a thank-you for supporters.");
+        if (!player.isSupporter(clock.instant())) {
+            throw new SupportersOnlyException("Combo lessons are a thank-you for supporters.");
+        }
         return combos.combo(strategy).orElseThrow(() -> new NoComboException(strategy));
     }
 
@@ -150,7 +152,9 @@ public class PracticeService {
         Instant now = clock.instant();
         // One start at a time per player, so two at once can't both take the last free drill.
         playerLocks.lock(player.getId());
-        if (!drills.hasFinishedLesson(player.getId(), strategy.name())) throw new LessonRequiredException(strategy);
+        if (!drills.hasFinishedLesson(player.getId(), strategy.name())) {
+            throw new LessonRequiredException(strategy);
+        }
 
         Optional<DrillAttemptRow> open = drills.findOpen(player.getId(), strategy);
         if (open.isPresent()) {
@@ -163,7 +167,9 @@ public class PracticeService {
         }
 
         Remaining remaining = remaining(player, now);
-        if (remaining.none()) throw new DrillLimitException(remaining.nextAt());
+        if (remaining.none()) {
+            throw new DrillLimitException(remaining.nextAt());
+        }
 
         Optional<DrillRow> unseen = pick(drills.unseen(player.getId(), strategy, CANDIDATES), strategy);
         DrillRow drill = unseen.or(() -> pick(drills.seenLongestAgo(player.getId(), strategy, CANDIDATES), strategy))
@@ -195,7 +201,9 @@ public class PracticeService {
         int size = attempt.board().size();
         Answer answer = toAnswer(cell, digit, eliminations, size);
         SolverSearchState state = attempt.board().state();
-        if (modelMove(attempt, state).isEmpty()) throw new DrillOutdatedException();
+        if (modelMove(attempt, state).isEmpty()) {
+            throw new DrillOutdatedException();
+        }
         int[][] solution = Grids.toGrid(Grids.toCells(attempt.solution()), size);
         DrillGrader.Result result;
         try {
@@ -223,7 +231,9 @@ public class PracticeService {
      */
     @Transactional
     public PracticeResponses.Hint hint(Player player, long attemptId, int level) {
-        if (level < 1 || level > HINTS) throw new InvalidDrillAnswerException("A hint's level is 1 to " + HINTS + ".");
+        if (level < 1 || level > HINTS) {
+            throw new InvalidDrillAnswerException("A hint's level is 1 to " + HINTS + ".");
+        }
         DrillAttemptRow attempt = lockUnfinished(player, attemptId);
         SolverSearchState state = attempt.board().state();
         Move move = modelMove(attempt, state).orElseThrow(DrillOutdatedException::new);
@@ -241,7 +251,9 @@ public class PracticeService {
     @Transactional
     public Result reveal(Player player, long attemptId) {
         DrillAttemptRow attempt = lock(player, attemptId);
-        if (!attempt.finished()) drills.finishAttempt(attemptId, Outcome.REVEALED, clock.instant());
+        if (!attempt.finished()) {
+            drills.finishAttempt(attemptId, Outcome.REVEALED, clock.instant());
+        }
         SolverSearchState state = attempt.board().state();
         Step step = modelMove(attempt, state).map(m -> explain(attempt, m, state)).orElse(null);
         return new Result("REVEALED", attempt.wrongTries(), step);
@@ -264,7 +276,9 @@ public class PracticeService {
      */
     private DrillAttemptRow lockUnfinished(Player player, long attemptId) {
         DrillAttemptRow attempt = lock(player, attemptId);
-        if (attempt.finished()) throw new DrillFinishedException();
+        if (attempt.finished()) {
+            throw new DrillFinishedException();
+        }
         return attempt;
     }
 
@@ -275,8 +289,12 @@ public class PracticeService {
             throw new InvalidDrillAnswerException("Send either a cell and a digit, or eliminations.");
         }
         if (place) {
-            if (cell == null || digit == null) throw new InvalidDrillAnswerException("A placement needs both a cell and a digit.");
-            if (!new PidokuRules(size).isPlayableValue(digit)) throw new InvalidDrillAnswerException(digit + " isn't a Pidoku digit.");
+            if (cell == null || digit == null) {
+                throw new InvalidDrillAnswerException("A placement needs both a cell and a digit.");
+            }
+            if (!new PidokuRules(size).isPlayableValue(digit)) {
+                throw new InvalidDrillAnswerException(digit + " isn't a Pidoku digit.");
+            }
             return new DrillGrader.Place(position(cell, size), digit);
         }
         return new DrillGrader.Remove(eliminations.stream()
@@ -285,13 +303,17 @@ public class PracticeService {
     }
 
     private static BoardPosition position(int cell, int size) {
-        if (cell < 0 || cell >= size * size) throw new InvalidDrillAnswerException("There's no cell " + cell + ".");
+        if (cell < 0 || cell >= size * size) {
+            throw new InvalidDrillAnswerException("There's no cell " + cell + ".");
+        }
         return BoardPosition.ofIndex(cell, size);
     }
 
     /** How many drills the player can still start. */
     private Remaining remaining(Player player, Instant now) {
-        if (player.isSupporter(now)) return Remaining.UNLIMITED;
+        if (player.isSupporter(now)) {
+            return Remaining.UNLIMITED;
+        }
         return LIMIT.remaining(drills.startedAfter(player.getId(), LIMIT.since(now)));
     }
 

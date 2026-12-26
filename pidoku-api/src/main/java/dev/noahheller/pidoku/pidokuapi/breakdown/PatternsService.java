@@ -47,7 +47,9 @@ public class PatternsService {
     }
 
     PlayerPatterns forPlayer(Player player, Duration budget) {
-        if (!player.isSupporter(clock.instant())) throw new SupportersOnlyException("Your patterns are a thank-you for supporters.");
+        if (!player.isSupporter(clock.instant())) {
+            throw new SupportersOnlyException("Your patterns are a thank-you for supporters.");
+        }
         List<KeptSolve> kept = solveLogs.recent(player, MAX_SOLVES);
         List<KeptSolve> known = kept.stream().filter(k -> k.log().marks().notesKnown()).toList();
 
@@ -55,11 +57,15 @@ public class PatternsService {
         List<SolvePatterns.Solve> solves = new ArrayList<>(known.size());
         for (KeptSolve k : known) {
             Duration left = Duration.ofNanos(deadline - System.nanoTime());
-            if (!left.isPositive()) break;
+            if (!left.isPositive()) {
+                break;
+            }
             boolean cutShort = left.compareTo(BreakdownService.COMPARISON_BUDGET) < 0;
             SolveComparison comparison = compare(k, cutShort ? left : BreakdownService.COMPARISON_BUDGET);
             // Out of time for all of them partway through this one: it wasn't read.
-            if (cutShort && !comparison.withinBudget()) break;
+            if (cutShort && !comparison.withinBudget()) {
+                break;
+            }
             solves.add(read(k, comparison));
         }
         SolvePatterns patterns = SolvePatterns.of(solves);

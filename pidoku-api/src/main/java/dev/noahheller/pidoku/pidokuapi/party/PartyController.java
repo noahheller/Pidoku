@@ -6,11 +6,10 @@ import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.CoopPuzzle;
 import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.MoveResult;
 import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.PartyPuzzle;
 import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.PartyState;
-import dev.noahheller.pidoku.pidokuapi.player.PlayerService;
+import dev.noahheller.pidoku.pidokuapi.player.CurrentPlayer;
+import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -34,20 +33,17 @@ public class PartyController {
     private final PartyService partyService;
     private final RaceService raceService;
     private final CoopService coopService;
-    private final PlayerService playerService;
 
-    public PartyController(PartyService partyService, RaceService raceService, CoopService coopService,
-                           PlayerService playerService) {
+    public PartyController(PartyService partyService, RaceService raceService, CoopService coopService) {
         this.partyService = partyService;
         this.raceService = raceService;
         this.coopService = coopService;
-        this.playerService = playerService;
     }
 
     /** How many more parties the player may host this week. */
     @GetMapping("/allowance")
-    public Allowance allowance(@AuthenticationPrincipal Jwt token) {
-        return partyService.allowance(playerService.forToken(token));
+    public Allowance allowance(@CurrentPlayer Player player) {
+        return partyService.allowance(player);
     }
 
     /**
@@ -68,8 +64,8 @@ public class PartyController {
      */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public PartyState create(@AuthenticationPrincipal Jwt token, @RequestBody CreateRequest request) {
-        return partyService.create(playerService.forToken(token), request.mode(), request.difficulties(), request.notesShared());
+    public PartyState create(@RequestBody CreateRequest request, @CurrentPlayer Player player) {
+        return partyService.create(player, request.mode(), request.difficulties(), request.notesShared());
     }
 
     /**
@@ -77,10 +73,8 @@ public class PartyController {
      * anyone else; 409 once it has started or closed; 400 for no puzzles or too many.
      */
     @PutMapping("/{code}/settings")
-    public PartyState settings(@AuthenticationPrincipal Jwt token, @PathVariable String code,
-                               @RequestBody CreateRequest request) {
-        return partyService.settings(playerService.forToken(token), code, request.mode(), request.difficulties(),
-                request.notesShared());
+    public PartyState settings(@PathVariable String code, @RequestBody CreateRequest request, @CurrentPlayer Player player) {
+        return partyService.settings(player, code, request.mode(), request.difficulties(), request.notesShared());
     }
 
     /**
@@ -90,27 +84,27 @@ public class PartyController {
      * {@code nextPartyAt} once the host's parties for the week are used.
      */
     @PostMapping("/{code}/rematch")
-    public PartyState rematch(@AuthenticationPrincipal Jwt token, @PathVariable String code) {
-        return partyService.rematch(playerService.forToken(token), code);
+    public PartyState rematch(@PathVariable String code, @CurrentPlayer Player player) {
+        return partyService.rematch(player, code);
     }
 
     /** The party as the player sees it: polled by everyone in it. 404 for an unknown code. */
     @GetMapping("/{code}")
-    public PartyState state(@AuthenticationPrincipal Jwt token, @PathVariable String code) {
-        return partyService.state(playerService.forToken(token), code);
+    public PartyState state(@PathVariable String code, @CurrentPlayer Player player) {
+        return partyService.state(player, code);
     }
 
     /** Joins the party's lobby. 409 once it has started or closed, or when it's full. */
     @PostMapping("/{code}/join")
-    public PartyState join(@AuthenticationPrincipal Jwt token, @PathVariable String code) {
-        return partyService.join(playerService.forToken(token), code);
+    public PartyState join(@PathVariable String code, @CurrentPlayer Player player) {
+        return partyService.join(player, code);
     }
 
     /** Leaves the party; once it has started, that's giving up. 204. */
     @PostMapping("/{code}/leave")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void leave(@AuthenticationPrincipal Jwt token, @PathVariable String code) {
-        partyService.leave(playerService.forToken(token), code);
+    public void leave(@PathVariable String code, @CurrentPlayer Player player) {
+        partyService.leave(player, code);
     }
 
     /**
@@ -119,8 +113,8 @@ public class PartyController {
      * for the week are used; 503 if the pool has no puzzle to give them.
      */
     @PostMapping("/{code}/start")
-    public PartyState start(@AuthenticationPrincipal Jwt token, @PathVariable String code) {
-        return partyService.start(playerService.forToken(token), code);
+    public PartyState start(@PathVariable String code, @CurrentPlayer Player player) {
+        return partyService.start(player, code);
     }
 
     /**
@@ -128,8 +122,8 @@ public class PartyController {
      * {@code startsAt} before the start; 409 until the one before is solved; 403 if not racing.
      */
     @GetMapping("/{code}/puzzles/{position}")
-    public PartyPuzzle racePuzzle(@AuthenticationPrincipal Jwt token, @PathVariable String code, @PathVariable int position) {
-        return raceService.puzzle(playerService.forToken(token), code, position);
+    public PartyPuzzle racePuzzle(@PathVariable String code, @PathVariable int position, @CurrentPlayer Player player) {
+        return raceService.puzzle(player, code, position);
     }
 
     /**
@@ -141,15 +135,15 @@ public class PartyController {
 
     /** A racer's progress, for the others' bars; answers with the party, so it doubles as their poll. */
     @PutMapping("/{code}/progress")
-    public PartyState progress(@AuthenticationPrincipal Jwt token, @PathVariable String code,
-                               @RequestBody ProgressRequest request) {
-        return raceService.progress(playerService.forToken(token), code, request.position(), request.filled());
+    public PartyState progress(@PathVariable String code, @RequestBody ProgressRequest request,
+                               @CurrentPlayer Player player) {
+        return raceService.progress(player, code, request.position(), request.filled());
     }
 
     /** One of a co-op party's puzzles with its shared board. 425 before the start; 403 if not playing. */
     @GetMapping("/{code}/boards/{position}")
-    public CoopPuzzle coopPuzzle(@AuthenticationPrincipal Jwt token, @PathVariable String code, @PathVariable int position) {
-        return coopService.puzzle(playerService.forToken(token), code, position);
+    public CoopPuzzle coopPuzzle(@PathVariable String code, @PathVariable int position, @CurrentPlayer Player player) {
+        return coopService.puzzle(player, code, position);
     }
 
     /**
@@ -169,19 +163,22 @@ public class PartyController {
      * 400 for a cell or digit not on the board.
      */
     @PostMapping("/{code}/boards/{position}/notes")
-    public CoopBoard notes(@AuthenticationPrincipal Jwt token, @PathVariable String code, @PathVariable int position,
-                           @RequestBody NotesRequest request) {
-        return coopService.notes(playerService.forToken(token), code, position, request.changes());
+    public CoopBoard notes(@PathVariable String code, @PathVariable int position, @RequestBody NotesRequest request,
+                           @CurrentPlayer Player player) {
+        return coopService.notes(player, code, position, request.changes());
     }
 
-    /** @param cell row-major index; @param digit 1 to 9 */
+    /**
+     * @param cell  row-major index
+     * @param digit 1 to 9
+     */
     public record MoveRequest(int cell, int digit) {
     }
 
     /** Places a digit on a co-op board: checked, and shared with everyone if it's right. */
     @PostMapping("/{code}/boards/{position}/moves")
-    public MoveResult move(@AuthenticationPrincipal Jwt token, @PathVariable String code, @PathVariable int position,
-                           @RequestBody MoveRequest request) {
-        return coopService.move(playerService.forToken(token), code, position, request.cell(), request.digit());
+    public MoveResult move(@PathVariable String code, @PathVariable int position, @RequestBody MoveRequest request,
+                           @CurrentPlayer Player player) {
+        return coopService.move(player, code, position, request.cell(), request.digit());
     }
 }

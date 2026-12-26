@@ -16,6 +16,10 @@ checks. Where a lower one needs something of a higher one, it has an interface t
 
 - An error the API means to send is a subclass of `web/ApiException`, which becomes `application/problem+json`.
   The app shows its `detail` to players, so write it for them.
+- Endpoints that need a player take `@CurrentPlayer Player player` as their **last** parameter: it creates the player
+  on their first request, and a request refused before that creates none (`CurrentPlayerTest` checks). One with a
+  constraint directly on a parameter, or its own check in the method, calls `PlayerService.forToken` itself, and one
+  that works signed out uses `PlayerService.find`, which never creates a player.
 - "Now" comes from the injected `Clock`, in SQL too (pass it as a parameter, not `now()`), so tests can set it.
 - Lock a row before changing it based on what was read (`AttemptRepository.findForUpdate`, `PartyRepository.lock`,
   `PlayerLocks` for players).

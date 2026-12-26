@@ -27,7 +27,8 @@ final class PracticeExceptions {
 
         private static ProblemDetail problem(Instant nextDrillAt) {
             ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS,
-                    "You've used your " + PracticeService.FREE_DRILLS + " free drills for the last 24 hours. Supporters get unlimited drills.");
+                    "You've used your " + PracticeService.FREE_DRILLS + " free drills for the last 24 hours. "
+                            + "Supporters get unlimited drills.");
             problem.setProperty("nextDrillAt", nextDrillAt.toString());
             problem.setProperty("limit", PracticeService.FREE_DRILLS);
             return problem;

@@ -1,10 +1,9 @@
 package dev.noahheller.pidoku.pidokuapi.breakdown;
 
-import dev.noahheller.pidoku.pidokuapi.player.PlayerService;
+import dev.noahheller.pidoku.pidokuapi.player.CurrentPlayer;
+import dev.noahheller.pidoku.pidokuapi.player.Player;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,11 +16,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class BreakdownController {
 
     private final BreakdownService breakdownService;
-    private final PlayerService playerService;
 
-    public BreakdownController(BreakdownService breakdownService, PlayerService playerService) {
+    public BreakdownController(BreakdownService breakdownService) {
         this.breakdownService = breakdownService;
-        this.playerService = playerService;
     }
 
     /**
@@ -32,8 +29,8 @@ public class BreakdownController {
      * ({@code /api/puzzles/{shareCode}}) is cached by the CDN, so this says so explicitly.
      */
     @GetMapping("/api/puzzles/{shareCode}/breakdown")
-    public ResponseEntity<PuzzleBreakdown> breakdown(@AuthenticationPrincipal Jwt token, @PathVariable String shareCode) {
-        return answer(breakdownService.breakdown(playerService.forToken(token), shareCode));
+    public ResponseEntity<PuzzleBreakdown> breakdown(@PathVariable String shareCode, @CurrentPlayer Player player) {
+        return answer(breakdownService.breakdown(player, shareCode));
     }
 
     /**
@@ -42,9 +39,9 @@ public class BreakdownController {
      * {@code notStuck} or {@code takenBack} alone is about that one.
      */
     @PostMapping("/api/puzzles/{shareCode}/breakdown")
-    public ResponseEntity<PuzzleBreakdown> compare(@AuthenticationPrincipal Jwt token, @PathVariable String shareCode,
-                                                   @RequestBody SolveSubmission sent) {
-        return answer(breakdownService.compare(playerService.forToken(token), shareCode, sent));
+    public ResponseEntity<PuzzleBreakdown> compare(@PathVariable String shareCode, @RequestBody SolveSubmission sent,
+                                                   @CurrentPlayer Player player) {
+        return answer(breakdownService.compare(player, shareCode, sent));
     }
 
     private static ResponseEntity<PuzzleBreakdown> answer(PuzzleBreakdown breakdown) {

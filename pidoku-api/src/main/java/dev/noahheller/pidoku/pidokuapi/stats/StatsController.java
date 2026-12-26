@@ -1,11 +1,10 @@
 package dev.noahheller.pidoku.pidokuapi.stats;
 
-import dev.noahheller.pidoku.pidokuapi.player.PlayerService;
+import dev.noahheller.pidoku.pidokuapi.player.CurrentPlayer;
+import dev.noahheller.pidoku.pidokuapi.player.Player;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,12 +16,10 @@ public class StatsController {
 
     private final SolvesService solvesService;
     private final DigitsService digitsService;
-    private final PlayerService playerService;
 
-    public StatsController(SolvesService solvesService, DigitsService digitsService, PlayerService playerService) {
+    public StatsController(SolvesService solvesService, DigitsService digitsService) {
         this.solvesService = solvesService;
         this.digitsService = digitsService;
-        this.playerService = playerService;
     }
 
     /**
@@ -31,10 +28,10 @@ public class StatsController {
      * isn't the date anywhere.
      */
     @GetMapping("/api/players/me/stats/solves")
-    public ResponseEntity<PlayerSolves> solves(@AuthenticationPrincipal Jwt token,
-                                               @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate today) {
+    public ResponseEntity<PlayerSolves> solves(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate today,
+                                               @CurrentPlayer Player player) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
-                .body(solvesService.forPlayer(playerService.forToken(token), today));
+                .body(solvesService.forPlayer(player, today));
     }
 
     /**
@@ -42,8 +39,8 @@ public class StatsController {
      * 403 for anyone who isn't a supporter.
      */
     @GetMapping("/api/players/me/stats/digits")
-    public ResponseEntity<PlayerDigits> digits(@AuthenticationPrincipal Jwt token) {
+    public ResponseEntity<PlayerDigits> digits(@CurrentPlayer Player player) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
-                .body(digitsService.forPlayer(playerService.forToken(token)));
+                .body(digitsService.forPlayer(player));
     }
 }
