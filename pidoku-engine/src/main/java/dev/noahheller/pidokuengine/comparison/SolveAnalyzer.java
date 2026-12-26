@@ -4,9 +4,7 @@ import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.comparison.SolveComparison.Analyzed;
 import dev.noahheller.pidokuengine.comparison.SolveComparison.Context;
-import dev.noahheller.pidokuengine.comparison.SolveComparison.NoteEdit;
 import dev.noahheller.pidokuengine.comparison.SolveComparison.NotesPass;
-import dev.noahheller.pidokuengine.comparison.SolveComparison.NotesSpan;
 import dev.noahheller.pidokuengine.comparison.SolveComparison.Placement;
 import dev.noahheller.pidokuengine.searching.SolverSearchState;
 import dev.noahheller.pidokuengine.solving.HumanPidokuSolver.NextMove;
@@ -31,7 +29,7 @@ final class SolveAnalyzer {
     private final PidokuRules rules;
     private final int[][] givens;
     private final int[][] solution;
-    private final List<Placement> placements;
+    private final PlayerLog log;
     /** When the player took hint steps, in order. */
     private final long[] hints;
     private final NotesReplay notes;
@@ -50,32 +48,31 @@ final class SolveAnalyzer {
     private final List<Analyzed> moves;
     private final List<PlayerBoard> boards;
 
-    /** The parameters are those of {@link SolveComparison#of(PidokuRules, int[][], int[][], List, List, List, List, List, Duration)}. */
-    SolveAnalyzer(PidokuRules rules, int[][] givens, int[][] solution, List<Placement> placements, List<Long> hints,
-                  List<NoteEdit> notes, List<NotesSpan> known, Duration budget) {
+    /** The parameters are those of {@link SolveComparison#of}. */
+    SolveAnalyzer(PidokuRules rules, int[][] givens, int[][] solution, PlayerLog log, Duration budget) {
         this.rules = rules;
         this.givens = givens;
         this.solution = solution;
-        this.placements = placements;
-        this.hints = hints.stream().mapToLong(Long::longValue).sorted().toArray();
-        this.notes = new NotesReplay(rules.getSize(), notes, known);
+        this.log = log;
+        this.hints = log.hints().stream().mapToLong(Long::longValue).sorted().toArray();
+        this.notes = new NotesReplay(rules.getSize(), log.notes(), log.knownPasses());
         this.deadline = System.nanoTime() + budget.toNanos();
         this.board = ArrayUtils.copy(givens);
-        this.moves = new ArrayList<>(placements.size());
-        this.boards = new ArrayList<>(placements.size());
+        this.moves = new ArrayList<>(log.placements().size());
+        this.boards = new ArrayList<>(log.placements().size());
     }
 
-    /** @param notStuck the times of moves the player said they weren't stuck before */
-    SolveComparison compare(Set<Long> notStuck) {
+    SolveComparison compare() {
         replay();
         List<Analyzed> judged = MoveJudge.judge(moves, boards);
         List<NotesPass> notesPasses = notes.passes();
-        StuckFinder.Result found = StuckFinder.find(judged, boards, notesPasses, notStuck);
+        StuckFinder.Result found = StuckFinder.find(judged, boards, notesPasses, Set.copyOf(log.notStuck()));
         return new SolveComparison(judged, withinBudget, TipFinder.find(found.stuck(), judged, boards), found.stuck(), notesPasses,
                 found.thresholdMs());
     }
 
     private void replay() {
+        List<Placement> placements = log.placements();
         int[] solved = ArrayUtils.flatten(solution);
         // Every digit written, wrong ones too: what a slip clashes with.
         int[] written = ArrayUtils.flatten(givens);

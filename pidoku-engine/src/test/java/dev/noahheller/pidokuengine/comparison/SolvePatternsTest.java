@@ -334,8 +334,7 @@ class SolvePatternsTest {
 
     private static List<Moment> read(PidokuRules rules, PidokuPuzzle puzzle, List<WalkStep> steps, long hardMs, List<Long> notStuck) {
         List<Placement> log = log(steps, hardMs);
-        SolveComparison comparison = SolveComparison.of(rules, puzzle.getPuzzle(), puzzle.getSolution(), log, List.of(), List.of(), List.of(),
-                notStuck, Duration.ofSeconds(5));
+        SolveComparison comparison = SolveComparison.of(rules, puzzle.getPuzzle(), puzzle.getSolution(), PlayerLog.of(log).withNotStuck(notStuck), Duration.ofSeconds(5));
         return Solve.of(HARD, log, comparison).moments();
     }
 

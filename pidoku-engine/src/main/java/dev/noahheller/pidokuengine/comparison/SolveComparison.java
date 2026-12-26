@@ -9,7 +9,6 @@ import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.Set;
 
 /**
  * A player's solve set against the engine's: for each digit they wrote, what the board needed for
@@ -299,45 +298,13 @@ public record SolveComparison(List<Analyzed> moves, boolean withinBudget, List<T
     /** A notes pass puts notes into at least this many cells (and half the empty ones). */
     static final int NOTES_PASS_MIN_CELLS = 4;
 
-    /** {@link #of(PidokuRules, int[][], int[][], List, List, List, List, Duration)} for a solve with no hint steps and no notes sent. */
-    public static SolveComparison of(PidokuRules rules, int[][] givens, int[][] solution, List<Placement> placements, Duration budget) {
-        return of(rules, givens, solution, placements, List.of(), List.of(), List.of(), budget);
-    }
-
-    /** {@link #of(PidokuRules, int[][], int[][], List, List, List, List, Duration)} without the player's notes. */
-    public static SolveComparison of(PidokuRules rules, int[][] givens, int[][] solution, List<Placement> placements, List<Long> hints,
-                                     Duration budget) {
-        return of(rules, givens, solution, placements, hints, List.of(), List.of(), budget);
-    }
-
-    /** {@link #of(PidokuRules, int[][], int[][], List, List, List, List, Duration)} with nothing the player said they weren't stuck at. */
-    public static SolveComparison of(PidokuRules rules, int[][] givens, int[][] solution, List<Placement> placements, List<Long> hints,
-                                     List<NoteEdit> notes, Duration budget) {
-        return of(rules, givens, solution, placements, hints, notes, List.of(), budget);
-    }
-
-    /** {@link #of(PidokuRules, int[][], int[][], List, List, List, List, List, Duration)} with no notes passes known from earlier. */
-    public static SolveComparison of(PidokuRules rules, int[][] givens, int[][] solution, List<Placement> placements, List<Long> hints,
-                                     List<NoteEdit> notes, List<Long> notStuck, Duration budget) {
-        return of(rules, givens, solution, placements, hints, notes, List.of(), notStuck, budget);
-    }
-
     /**
-     * @param givens     the puzzle
-     * @param solution   its solution
-     * @param placements what the player did, in order (validated by the caller); {@link Placement#RESUMED}
-     *                   markers only reset the think clock and aren't in {@code moves}
-     * @param hints      when the player took hint steps, on the same clock (one time per step)
-     * @param notes      the player's notes as they changed, in order; empty when there are none to go
-     *                   by (a log from the account, or one whose notes stopped being recorded). A
-     *                   note that leaves out a cell's digit is a mistake of theirs and is ignored
-     * @param known      notes passes found earlier, in order, for a solve whose notes aren't at hand;
-     *                   ignored when {@code notes} has any, which show them better
-     * @param notStuck   the times of moves the player said they weren't stuck before (their word wins)
-     * @param budget     time allowed for the solver runs, all together
+     * @param givens   the puzzle
+     * @param solution its solution
+     * @param log      what the player did
+     * @param budget   time allowed for the solver runs, all together
      */
-    public static SolveComparison of(PidokuRules rules, int[][] givens, int[][] solution, List<Placement> placements, List<Long> hints,
-                                     List<NoteEdit> notes, List<NotesSpan> known, List<Long> notStuck, Duration budget) {
-        return new SolveAnalyzer(rules, givens, solution, placements, hints, notes, known, budget).compare(Set.copyOf(notStuck));
+    public static SolveComparison of(PidokuRules rules, int[][] givens, int[][] solution, PlayerLog log, Duration budget) {
+        return new SolveAnalyzer(rules, givens, solution, log, budget).compare();
     }
 }

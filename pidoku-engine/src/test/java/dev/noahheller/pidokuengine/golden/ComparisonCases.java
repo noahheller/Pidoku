@@ -1,6 +1,7 @@
 package dev.noahheller.pidokuengine.golden;
 
 import dev.noahheller.pidokuengine.PidokuRules;
+import dev.noahheller.pidokuengine.comparison.PlayerLog;
 import dev.noahheller.pidokuengine.comparison.SolveComparison;
 import dev.noahheller.pidokuengine.comparison.SolveComparison.NoteEdit;
 import dev.noahheller.pidokuengine.comparison.SolveComparison.NotesSpan;
@@ -81,22 +82,17 @@ final class ComparisonCases {
         int[][] givens = grid(digits, rules.getSize());
         int[][] solution = new HumanPidokuSolver(rules).solve(givens).getSolution();
         for (int i = 0; i < LOGS; i++) {
-            Log log = new Player(rules, givens, solution, i).play();
+            PlayerLog log = new Player(rules, givens, solution, i).play();
             String name = puzzle + "/log" + i;
             cases.add(compare(name + "/full", rules, givens, solution, log, UNLIMITED));
             cases.add(compare(name + "/no-time", rules, givens, solution, log, Duration.ZERO));
         }
     }
 
-    private static Case compare(String name, PidokuRules rules, int[][] givens, int[][] solution, Log log, Duration budget) {
-        SolveComparison comparison = SolveComparison.of(rules, givens, solution, log.placements(), log.hints(), log.notes(),
-                log.known(), log.notStuck(), budget);
+    private static Case compare(String name, PidokuRules rules, int[][] givens, int[][] solution, PlayerLog log, Duration budget) {
+        SolveComparison comparison = SolveComparison.of(rules, givens, solution, log, budget);
         SolvePatterns.Group group = new SolvePatterns.Group("ANY", !comparison.notesPasses().isEmpty());
         return new Case(name, comparison, SolvePatterns.Solve.of(group, log.placements(), comparison));
-    }
-
-    /** What the browser would send. */
-    private record Log(List<Placement> placements, List<Long> hints, List<NoteEdit> notes, List<NotesSpan> known, List<Long> notStuck) {
     }
 
     /** Plays one solve, every choice drawn from the seed. */
@@ -142,7 +138,7 @@ final class ComparisonCases {
             toFill.addAll(cells);
         }
 
-        Log play() {
+        PlayerLog play() {
             while (!toFill.isEmpty()) {
                 int cell = toFill.poll();
                 long before = now;
@@ -166,7 +162,7 @@ final class ComparisonCases {
                 }
                 if (now - before > 30_000 && chance(0.15)) notStuck.add(placements.getLast().t());
             }
-            return new Log(placements, hints, notes, takesNotes ? List.of() : known, notStuck);
+            return new PlayerLog(placements, hints, notes, takesNotes ? List.of() : known, notStuck);
         }
 
         private boolean chance(double p) {

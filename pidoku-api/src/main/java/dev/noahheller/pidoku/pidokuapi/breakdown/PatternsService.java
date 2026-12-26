@@ -8,6 +8,7 @@ import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService;
 import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService.KeptSolve;
 import dev.noahheller.pidoku.pidokuapi.web.ApiException;
 import dev.noahheller.pidokuengine.PidokuRules;
+import dev.noahheller.pidokuengine.comparison.PlayerLog;
 import dev.noahheller.pidokuengine.comparison.SolveComparison;
 import dev.noahheller.pidokuengine.comparison.SolvePatterns;
 import org.springframework.http.HttpStatus;
@@ -69,9 +70,12 @@ public class PatternsService {
     }
 
     private static SolveComparison compare(KeptSolve k, Duration budget) {
-        return SolveComparison.of(new PidokuRules(k.size()), Grids.toGrid(k.givens(), k.size()),
-                Grids.toGrid(k.solution(), k.size()), k.log().placements(), k.log().hints(), List.of(), k.log().marks().notesPasses(),
-                k.log().marks().notStuck(), budget);
+        PlayerLog played = PlayerLog.of(k.log().placements())
+                .withHints(k.log().hints())
+                .withKnownPasses(k.log().marks().notesPasses())
+                .withNotStuck(k.log().marks().notStuck());
+        return SolveComparison.of(new PidokuRules(k.size()), Grids.toGrid(k.givens(), k.size()), Grids.toGrid(k.solution(), k.size()),
+                played, budget);
     }
 
     private static SolvePatterns.Solve read(KeptSolve k, SolveComparison comparison) {
