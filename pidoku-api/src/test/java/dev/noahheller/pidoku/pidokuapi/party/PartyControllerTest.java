@@ -6,6 +6,7 @@ import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleService;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleSource;
 import dev.noahheller.pidoku.pidokuapi.support.IntegrationTest;
+import dev.noahheller.pidoku.pidokuapi.support.OverlappingRequests;
 import dev.noahheller.pidoku.pidokuapi.support.TestPuzzles;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -17,6 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.time.Instant;
 import java.util.Arrays;
@@ -34,6 +36,9 @@ class PartyControllerTest extends IntegrationTest {
 
     @Autowired
     PuzzleService puzzleService;
+
+    @Autowired
+    PlatformTransactionManager transactionManager;
 
     Puzzle easy1;
     Puzzle easy2;
@@ -205,6 +210,22 @@ class PartyControllerTest extends IntegrationTest {
 
             assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.status").isEqualTo("cancelled");
             assertThat(state(player("bob"), code)).bodyJson().extractingPath("$.pollAfterMs").isNull();
+        }
+
+        @Test
+        void aPollSeeingItExpiredDoesntCloseItOnceTheHostHasStarted() throws Exception {
+            String code = party("host", "race", "easy");
+            join(player("bob"), code);
+            jdbc.update("UPDATE parties SET created_at = now() - interval '31 minutes'");
+
+            // Expired to the poll, just in time to the host.
+            MvcTestResult poll = new OverlappingRequests(jdbc, transactionManager).run(() -> {
+                jdbc.update("UPDATE parties SET created_at = now()");
+                assertThat(start(google("host"), code)).hasStatusOk();
+            }, () -> state(player("bob"), code));
+
+            assertThat(poll).hasStatusOk().bodyJson().extractingPath("$.status").isEqualTo("running");
+            assertThat(state(google("host"), code)).bodyJson().extractingPath("$.status").isEqualTo("running");
         }
 
         @Test

@@ -3,6 +3,7 @@ package dev.noahheller.pidoku.pidokuapi.practice;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import dev.noahheller.pidoku.pidokuapi.attempt.HintResponse.CandidateRef;
 import dev.noahheller.pidoku.pidokuapi.attempt.HintResponse.UnitRef;
+import dev.noahheller.pidoku.pidokuapi.web.ApiIds;
 import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.explain.Explanation;
 import dev.noahheller.pidokuengine.strategy.Move;
@@ -116,7 +117,7 @@ public final class PracticeResponses {
         }
 
         public static List<UnitRef> units(Explanation explanation) {
-            return explanation.units().stream().map(u -> new UnitRef(u.type().name().toLowerCase(), u.index())).toList();
+            return explanation.units().stream().map(u -> new UnitRef(ApiIds.of(u.type()), u.index())).toList();
         }
     }
 

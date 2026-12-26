@@ -3,6 +3,7 @@ package dev.noahheller.pidoku.pidokuapi.attempt;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
+import dev.noahheller.pidoku.pidokuapi.web.ApiIds;
 import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.explain.Explanation;
@@ -160,7 +161,7 @@ public class HintService {
 
     private static HintResponse response(Explanation explanation, int step, int size, Attempt attempt) {
         List<HintResponse.UnitRef> units = explanation.units().stream()
-                .map(u -> new HintResponse.UnitRef(u.type().name().toLowerCase(), u.index()))
+                .map(u -> new HintResponse.UnitRef(ApiIds.of(u.type()), u.index()))
                 .toList();
         boolean what = step >= 2;
         boolean answer = step >= 3;

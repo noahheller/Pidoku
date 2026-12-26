@@ -98,6 +98,14 @@ class EventControllerTest extends IntegrationTest {
     }
 
     @Test
+    void refusesADetailTheDatabaseCantStore() {
+        // Postgres has no NUL character in text or jsonb. A 500 would have the app send the batch again and again.
+        assertThat(post("alice", "[{\"type\": \"share\", \"detail\": {\"text\": \"a\\u0000b\"}}]")).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(post("alice", "[{\"type\": \"share\", \"detail\": {\"a\\u0000b\": 1}}]")).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(count("SELECT count(*) FROM events")).isZero();
+    }
+
+    @Test
     void refusesTooManyAtOnce() {
         String one = "{\"type\": \"share\"}";
         String many = "[" + String.join(",", java.util.Collections.nCopies(EventController.MAX_BATCH + 1, one)) + "]";

@@ -55,6 +55,15 @@ public interface AttemptRepository extends JpaRepository<Attempt, Long> {
     @Query("SELECT a FROM Attempt a WHERE a.player = :player AND a.puzzle.id = :puzzleId AND a.completedAt IS NULL")
     Optional<Attempt> findOpen(@Param("player") Player player, @Param("puzzleId") long puzzleId);
 
+    /**
+     * {@link #findOpen}, row-locked for the rest of the transaction, to change it: read without the
+     * lock, a completion arriving at the same time would be overwritten by the older copy. If one is
+     * being recorded this waits for it, and then finds no unfinished attempt.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM Attempt a WHERE a.player = :player AND a.puzzle.id = :puzzleId AND a.completedAt IS NULL")
+    Optional<Attempt> findOpenForUpdate(@Param("player") Player player, @Param("puzzleId") long puzzleId);
+
     /** Whether the player has solved the puzzle (finished an attempt at it, at any time). */
     @Query("SELECT COUNT(a) > 0 FROM Attempt a WHERE a.player = :player AND a.puzzle.id = :puzzleId AND a.completedAt IS NOT NULL")
     boolean existsCompleted(@Param("player") Player player, @Param("puzzleId") long puzzleId);

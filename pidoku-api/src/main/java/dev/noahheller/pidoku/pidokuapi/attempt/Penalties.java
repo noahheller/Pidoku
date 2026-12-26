@@ -24,6 +24,12 @@ public final class Penalties {
 
     public static final int HINT_STEPS = HINT_STEP_MS.length;
 
+    /**
+     * Most mistakes a request may claim. Far more than anyone makes on one puzzle; it only keeps the
+     * square within what {@code attempts.penalty_ms} holds.
+     */
+    public static final int MAX_MISTAKES = 100_000;
+
     private Penalties() {
     }
 

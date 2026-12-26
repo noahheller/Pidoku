@@ -323,7 +323,7 @@ public class PartyService {
         }
         if (party.status() == PartyStatus.LOBBY) {
             if (Objects.equals(party.hostId(), player.getId())) {
-                setStatus(party.id(), PartyStatus.CANCELLED, null);
+                setStatus(party.id(), PartyStatus.LOBBY, PartyStatus.CANCELLED, null);
             } else {
                 jdbc.sql("DELETE FROM party_members WHERE party_id = :party AND player_id = :player")
                         .param("party", party.id()).param("player", player.getId()).update();
@@ -454,12 +454,15 @@ public class PartyService {
      * {@link #TIME_LIMIT} after its start. Unfinished race attempts of a finished party are
      * deleted, so their puzzles aren't left open on the party's clock.
      *
+     * <p>Polls call this without locking the party, so it may have moved on since {@code party} was
+     * read (the host started it, another poll finished it). Then it's left as it is now.
+     *
      * @return the party as it is now
      */
     Party settle(Party party) {
         Instant now = clock.instant();
         if (party.status() == PartyStatus.LOBBY && party.createdAt().plus(LOBBY_TTL).isBefore(now)) {
-            setStatus(party.id(), PartyStatus.CANCELLED, null);
+            setStatus(party.id(), PartyStatus.LOBBY, PartyStatus.CANCELLED, null);
             return find(party.code()).orElseThrow();
         }
         if (party.status() != PartyStatus.RUNNING || !party.started(now)) {
@@ -497,17 +500,20 @@ public class PartyService {
         if (finishedAt == null) {
             return party;
         }
-        setStatus(party.id(), PartyStatus.FINISHED, finishedAt);
-        jdbc.sql("DELETE FROM attempts WHERE party_id = :party AND completed_at IS NULL").param("party", party.id()).update();
+        if (setStatus(party.id(), PartyStatus.RUNNING, PartyStatus.FINISHED, finishedAt)) {
+            jdbc.sql("DELETE FROM attempts WHERE party_id = :party AND completed_at IS NULL").param("party", party.id()).update();
+        }
         return find(party.code()).orElseThrow();
     }
 
-    private void setStatus(long partyId, PartyStatus status, Instant finishedAt) {
-        jdbc.sql("UPDATE parties SET status = :status, finished_at = :finishedAt WHERE id = :id AND status IN ('LOBBY', 'RUNNING')")
-                .param("status", status.name())
+    /** @return false if the party wasn't in {@code from} any more, which changes nothing */
+    private boolean setStatus(long partyId, PartyStatus from, PartyStatus to, Instant finishedAt) {
+        return jdbc.sql("UPDATE parties SET status = :to, finished_at = :finishedAt WHERE id = :id AND status = :from")
+                .param("to", to.name())
+                .param("from", from.name())
                 .param("finishedAt", finishedAt == null ? null : at(finishedAt))
                 .param("id", partyId)
-                .update();
+                .update() > 0;
     }
 
     // --- Race standings --------------------------------------------------------------------------

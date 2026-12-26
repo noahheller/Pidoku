@@ -46,7 +46,7 @@ public class EventService {
      * Records the player's events. A puzzle id that doesn't exist is recorded as no puzzle rather
      * than refused, so one stale event doesn't sink the batch.
      *
-     * @throws ApiException 400 if a detail is too long
+     * @throws ApiException 400 if a detail is too long or has a NUL character, which Postgres can't store
      */
     @Transactional
     public void record(Player player, List<NewEvent> events) {
@@ -56,6 +56,9 @@ public class EventService {
             if (detail.length() > MAX_DETAIL_LENGTH) {
                 throw new ApiException(HttpStatus.BAD_REQUEST,
                         "An event's detail can be at most " + MAX_DETAIL_LENGTH + " characters of JSON.");
+            }
+            if (detail.contains("\\u0000")) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "An event's detail can't contain a NUL character.");
             }
             jdbc.sql("""
                             INSERT INTO events (player_id, type, puzzle_id, detail, created_at)

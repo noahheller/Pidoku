@@ -12,6 +12,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -45,9 +48,11 @@ public class DrillRefiller {
 
     private final JdbcClient jdbc;
     private final TransactionTemplate transaction;
+    private final Clock clock;
 
-    public DrillRefiller(JdbcClient jdbc, PlatformTransactionManager transactionManager) {
+    public DrillRefiller(JdbcClient jdbc, PlatformTransactionManager transactionManager, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
         this.transaction = new TransactionTemplate(transactionManager);
     }
 
@@ -140,7 +145,9 @@ public class DrillRefiller {
                         """)
                 .param("id", drillId).update();
         if (deleted == 0) {
-            jdbc.sql("UPDATE drills SET retired_at = now() WHERE id = :id").param("id", drillId).update();
+            jdbc.sql("UPDATE drills SET retired_at = :now WHERE id = :id")
+                    .param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
+                    .param("id", drillId).update();
         }
     }
 

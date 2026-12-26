@@ -6,6 +6,7 @@ import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleService;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleSource;
 import dev.noahheller.pidoku.pidokuapi.support.IntegrationTest;
+import dev.noahheller.pidoku.pidokuapi.support.OverlappingRequests;
 import dev.noahheller.pidoku.pidokuapi.support.TestPuzzles;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -16,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.util.Arrays;
 
@@ -307,6 +309,16 @@ class AttemptControllerTest extends IntegrationTest {
         }
 
         @Test
+        void moreMistakesThanAnyoneCouldMakeAreABadRequest() {
+            // Their penalty grows with the square, and would overflow attempts.penalty_ms.
+            long id = started("alice");
+
+            assertThat(complete("alice", id, SOLVED, Integer.MAX_VALUE)).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(saveProgress("alice", id, progressJson(Integer.MAX_VALUE, 1000, false))).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(complete("alice", id, SOLVED, 500)).hasStatusOk();
+        }
+
+        @Test
         void needsAToken() {
             long id = started("alice");
 
@@ -314,6 +326,55 @@ class AttemptControllerTest extends IntegrationTest {
                     .contentType(MediaType.APPLICATION_JSON)
                     .content("{\"grid\": %s, \"mistakes\": 0}".formatted(SOLVED)))
                     .hasStatus(HttpStatus.UNAUTHORIZED);
+        }
+    }
+
+    /** The same player on two devices: a restart arrives while a completion is being recorded. */
+    @Nested
+    class RestartDuringACompletion {
+
+        @Autowired
+        PlatformTransactionManager transactionManager;
+
+        private MvcTestResult restart(String uid, long puzzleId) {
+            return mvc.post().uri("/api/attempts").with(player(uid))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"puzzleId\": %d, \"restart\": true}".formatted(puzzleId))
+                    .exchange();
+        }
+
+        private MvcTestResult restartWhileCompleting(long puzzleId, long attemptId) throws Exception {
+            return new OverlappingRequests(jdbc, transactionManager).run(
+                    () -> assertThat(complete("alice", attemptId, SOLVED, 2)).hasStatusOk(),
+                    () -> restart("alice", puzzleId));
+        }
+
+        private void assertSolveKeptAndNewAttemptOpen(long solvedId) {
+            assertThat(jdbc.queryForObject("SELECT completed_at IS NOT NULL AND mistakes = 2 FROM attempts WHERE id = ?",
+                    Boolean.class, solvedId)).as("the solve is still there").isTrue();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM attempts WHERE completed_at IS NULL AND id <> ?",
+                    Integer.class, solvedId)).as("and a new attempt is open").isOne();
+        }
+
+        @Test
+        void keepsTheSolveAndStartsANewAttempt() throws Exception {
+            long id = started("alice");
+
+            assertThat(restartWhileCompleting(puzzle.getId(), id)).hasStatusOk();
+
+            assertSolveKeptAndNewAttemptOpen(id);
+        }
+
+        @Test
+        void keepsADailysSolveToo() throws Exception {
+            jdbc.update("UPDATE puzzles SET source = 'DAILY'");
+            long id = started("alice");
+            // A hint being shown, which restarting a daily forgets.
+            jdbc.update("UPDATE attempts SET last_hint = '{\"key\": \"NAKED_SINGLE:1=2\", \"step\": 1, \"eliminations\": []}'");
+
+            assertThat(restartWhileCompleting(puzzle.getId(), id)).hasStatusOk();
+
+            assertSolveKeptAndNewAttemptOpen(id);
         }
     }
 

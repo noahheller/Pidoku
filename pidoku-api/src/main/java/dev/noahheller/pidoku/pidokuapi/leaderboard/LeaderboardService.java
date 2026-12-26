@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -69,13 +70,15 @@ public class LeaderboardService {
     private final DailyPuzzleService dailyPuzzleService;
     private final PuzzleService puzzleService;
     private final List<Difficulty> dailyDifficulties;
+    private final Clock clock;
 
     public LeaderboardService(JdbcClient jdbc, DailyPuzzleService dailyPuzzleService, PuzzleService puzzleService,
-                              DailyProperties dailyProperties) {
+                              DailyProperties dailyProperties, Clock clock) {
         this.jdbc = jdbc;
         this.dailyPuzzleService = dailyPuzzleService;
         this.puzzleService = puzzleService;
         this.dailyDifficulties = dailyProperties.difficulties();
+        this.clock = clock;
     }
 
     /**
@@ -256,7 +259,7 @@ public class LeaderboardService {
                                    f.mistakes, f.hints_used, f.auto_notes_used, f.late,
                                    -- Matches Player.isSupporter.
                                    (p.supporter_since IS NOT NULL
-                                    AND (p.supporter_until IS NULL OR p.supporter_until > now())) AS supporter,
+                                    AND (p.supporter_until IS NULL OR p.supporter_until > :now)) AS supporter,
                                    f.player_id IN (SELECT friend_id FROM friendships WHERE player_id = :viewerId) AS friend,
                                    COALESCE(f.mistakes = 0 AND f.hints_used = 0 AND f.ranked_ms
                                             = MIN(f.ranked_ms) FILTER (WHERE f.mistakes = 0 AND f.hints_used = 0) OVER (),
@@ -284,6 +287,7 @@ public class LeaderboardService {
                         """)
                 .param("puzzleId", puzzle.getId())
                 .param("viewerId", viewerId)
+                .param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
                 .param("top", TOP);
         if (opensAt != null) {
             query = query.param("opensAt", OffsetDateTime.ofInstant(opensAt, ZoneOffset.UTC));

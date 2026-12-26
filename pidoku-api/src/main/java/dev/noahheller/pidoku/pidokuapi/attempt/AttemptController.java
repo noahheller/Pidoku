@@ -4,6 +4,7 @@ import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.player.PlayerService;
 import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -61,7 +62,8 @@ public class AttemptController {
      *                      out, or is too long, is dropped by SolveLog, never the solve
      * @param hints         when the hint steps were taken, on the game clock; may be left out
      */
-    public record CompleteRequest(@NotNull @Size(max = 625) List<@NotNull Integer> grid, @Min(0) int mistakes,
+    public record CompleteRequest(@NotNull @Size(max = 625) List<@NotNull Integer> grid,
+                                  @Min(0) @Max(Penalties.MAX_MISTAKES) int mistakes,
                                   @Min(0) Long activeMs, @Min(0) Long lateByMs, Boolean autoNotesUsed,
                                   List<List<Long>> placements, List<Long> hints) {
     }
@@ -73,7 +75,8 @@ public class AttemptController {
      */
     public record ProgressRequest(@NotNull @Size(max = 625) List<@NotNull Integer> values,
                                   @NotNull @Size(max = 625) List<@NotNull Integer> notes,
-                                  @Min(0) int mistakes, @Min(0) long activeMs, Boolean autoNotesUsed) {
+                                  @Min(0) @Max(Penalties.MAX_MISTAKES) int mistakes, @Min(0) long activeMs,
+                                  Boolean autoNotesUsed) {
 
         AttemptProgress toProgress() {
             return new AttemptProgress(values.stream().mapToInt(Integer::intValue).toArray(),

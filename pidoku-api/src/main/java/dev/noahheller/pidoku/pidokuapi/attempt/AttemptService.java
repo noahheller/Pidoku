@@ -56,7 +56,7 @@ public class AttemptService {
         Puzzle puzzle = puzzles.findById(puzzleId)
                 .orElseThrow(() -> new PuzzleNotFoundException("No puzzle has the id " + puzzleId + "."));
         boolean restartable = restart && puzzle.getSource() != PuzzleSource.DAILY;
-        return attempts.findOpen(player, puzzleId)
+        return (restart ? attempts.findOpenForUpdate(player, puzzleId) : attempts.findOpen(player, puzzleId))
                 .map(open -> {
                     if (restartable && open.getPartyId() == null) {
                         open.restart(clock.instant());

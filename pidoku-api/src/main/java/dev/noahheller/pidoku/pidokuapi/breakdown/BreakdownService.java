@@ -40,7 +40,6 @@ import dev.noahheller.pidokuengine.strategy.Move.Candidate;
 import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -67,6 +66,8 @@ import java.util.stream.Stream;
  *
  * <p>Worked out per request: one human solve and its explanations, a few milliseconds, plus the
  * comparison, which is held to {@link #COMPARISON_BUDGET}. Nothing like the seconds generation takes.
+ * Not in a transaction, so that time isn't spent holding a database connection (there are 5): each
+ * read, and {@link SolveLogService#mark}, is its own.
  */
 @Service
 public class BreakdownService {
@@ -92,7 +93,6 @@ public class BreakdownService {
      * @throws dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleNotFoundException for an unknown share code
      * @throws NotSolvedException if the player hasn't solved the puzzle
      */
-    @Transactional(readOnly = true)
     public PuzzleBreakdown breakdown(Player player, String shareCode) {
         return work(player, shareCode, null, null, null, null, null);
     }
@@ -116,7 +116,6 @@ public class BreakdownService {
      * @throws dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleNotFoundException for an unknown share code
      * @throws NotSolvedException if the player hasn't solved the puzzle
      */
-    @Transactional
     public PuzzleBreakdown compare(Player player, String shareCode, List<List<Long>> placements, List<Long> hints, List<List<Long>> notes,
                                    List<Long> notStuck, List<Long> takenBack) {
         return work(player, shareCode, placements, hints, notes, notStuck, takenBack);

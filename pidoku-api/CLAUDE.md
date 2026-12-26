@@ -81,3 +81,5 @@ One container image runs in three modes, chosen by Spring profile; `default` is 
 ## Tests
 
 API tests extend `support/IntegrationTest` (full app + Testcontainers Postgres, tables truncated per test).
+For two requests arriving at once, `support/OverlappingRequests` holds the first one's transaction open until the
+second is waiting on its lock, so a race happens the same way on every run.

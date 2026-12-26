@@ -5,7 +5,10 @@ import dev.noahheller.pidoku.pidokuapi.player.ProfileVisibility;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 /**
  * Who may see whose profile, and the history on it: the one check behind both
@@ -15,9 +18,11 @@ import java.time.Instant;
 class ProfileAccess {
 
     private final JdbcClient jdbc;
+    private final Clock clock;
 
-    ProfileAccess(JdbcClient jdbc) {
+    ProfileAccess(JdbcClient jdbc, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
     /**
@@ -57,7 +62,7 @@ class ProfileAccess {
         // The badge as the leaderboards show it: from the first tip until any end date.
         Row row = jdbc.sql("""
                         SELECT p.display_name, p.profile_visibility, p.history_visibility, f.created_at AS friends_since,
-                               CASE WHEN p.supporter_until IS NULL OR p.supporter_until > now()
+                               CASE WHEN p.supporter_until IS NULL OR p.supporter_until > :now
                                     THEN p.supporter_since END AS supporter_since,
                                p.banned_at IS NOT NULL AS banned
                         FROM players p
@@ -66,6 +71,7 @@ class ProfileAccess {
                         """)
                 .param("viewerId", viewer.getId())
                 .param("playerId", playerId)
+                .param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
                 .query(Row.class)
                 .optional()
                 .orElseThrow(() -> new ProfileNotFoundException(playerId));
