@@ -86,5 +86,7 @@ What crosses modules:
   `pidoku-frontend/CLAUDE.md`.
 - The engine writes `tutorial.json`, `lessons.json` and `combos.json` into the other two modules. Never edit
   them by hand.
+- Remove an endpoint the frontend no longer calls instead of keeping it as deprecated, but in a later release than
+  the frontend change: a merge deploys the API before the frontend, so the live app would still be calling it.
 - Changing generation or scoring needs an engine version bump, and adding a strategy touches the engine and the
   frontend: both are in `pidoku-engine/CLAUDE.md`.

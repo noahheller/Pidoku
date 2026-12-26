@@ -22,9 +22,11 @@ Change both sides together. In `game/`:
 | `rules.ts` | `PidokuRules` | no |
 | `strategies.ts` | `StrategyEnum` | `strategies.test.ts` |
 | `patterns.ts` | `SolvePatterns.MIN_TIMES`, `MIN_PUZZLES` | `patterns.test.ts` |
-| `party.ts` | `PartyService.FREE_PARTIES` | `party.test.ts` |
-| `practice.ts` | `PracticeService.FREE_DRILLS` | no |
+| `party.ts` | `PartyService.FREE_PARTIES`, `WINDOW`, `MAX_PUZZLES`; `ShareCodeGenerator.ALPHABET`, `LENGTH` | `party.test.ts` |
+| `practice.ts` | `PracticeService.FREE_DRILLS`, `HINTS` | no |
 | `penalties.ts` | `Penalties` | no |
+
+Those tests import the Java files by path, so moving or renaming one fails `npm test` while Gradle still passes.
 
 ## Routes and prerendering
 
