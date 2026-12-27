@@ -1,7 +1,7 @@
 import { EMPTY } from './rules';
 
 /**
- * A solve as it happened, kept in this browser (see game/solveHistory.ts): every digit written or
+ * A solve as it happened, kept in this browser (see storage/solveHistory.ts): every digit written or
  * erased, every change to the notes, and every hint step, on the game clock (so pauses don't
  * count). The breakdown's "Your solve" sets it against how the engine solves the puzzle. The digits
  * and hint times go to the server (`placementsOf`), which keeps them for supporters; the breakdown

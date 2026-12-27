@@ -1,4 +1,4 @@
-import { loadPendingCompletions, savePendingCompletions, type PendingCompletion } from '../game/storage';
+import { loadPendingCompletions, savePendingCompletions, type PendingCompletion } from '../storage/storage';
 import { completeAttempt, isRefusedForGood, type Attempt } from './client';
 
 /**

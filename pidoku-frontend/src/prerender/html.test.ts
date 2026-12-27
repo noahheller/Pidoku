@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import template from '../../index.html?raw';
-import { INDEXED_PATHS, SITE_URL } from '../seo';
+import { INDEXED_PATHS, SITE_URL } from '../app/seo';
 import { escapeHtml, fileFor, pageHtml, sitemap } from './html';
 
 describe('pageHtml', () => {

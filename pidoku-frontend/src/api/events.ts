@@ -1,4 +1,4 @@
-import { read, remove, write } from '../game/storage';
+import { read, remove, write } from '../storage/storage';
 import { isRefusedForGood, postEvents, type ApiEvent } from './client';
 
 /**

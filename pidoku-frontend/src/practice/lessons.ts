@@ -1,6 +1,6 @@
 import type { ExplainedMove } from '../api/client';
-import type { DrillBoardDef, DrillMove } from '../game/practice';
 import file from './lessons.json';
+import type { DrillBoardDef, DrillMove } from './practice';
 
 /**
  * The practice lessons: for each technique, a worked example and three boards to try, all moments

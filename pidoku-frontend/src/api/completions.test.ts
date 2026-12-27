@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadPendingCompletions, savePendingCompletions } from '../game/storage';
+import { loadPendingCompletions, savePendingCompletions } from '../storage/storage';
 import { ApiError, completeAttempt, type Attempt } from './client';
 import { recordCompletion, sendPendingCompletions } from './completions';
 

@@ -1,8 +1,8 @@
 import { Coffee, Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { KOFI_URL } from '../support';
 import { Card } from '../ui/Card';
+import { KOFI_URL } from './support';
 
 /**
  * In place of something only supporters get: what it is, and how to support Pidoku (when there's a

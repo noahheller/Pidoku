@@ -1,5 +1,5 @@
 import type { Auth, AuthError, User } from 'firebase/auth';
-import { hasAccount, markHasAccount } from '../game/storage';
+import { hasAccount, markHasAccount } from '../storage/storage';
 import { firebaseConfig } from './firebaseConfig';
 
 /**

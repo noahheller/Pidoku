@@ -1,7 +1,7 @@
 import { fetchStreak } from '../api/client';
 import { useLoad } from '../api/useLoad';
 import { localDate } from '../game/daily';
-import { saveStreak, type CachedStreak } from '../game/storage';
+import { saveStreak, type CachedStreak } from '../storage/storage';
 
 /**
  * The player's streak as of today, once the server has said, and kept in this browser for next

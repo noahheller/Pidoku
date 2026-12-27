@@ -165,7 +165,7 @@ payer is stored: `kofi_payments` holds the transaction id and, once linked, the 
 
 Setting it up (once):
 
-1. Set `KOFI_URL` in `pidoku-frontend/src/support.ts` to the Ko-fi page. While it's `null` the
+1. Set `KOFI_URL` in `pidoku-frontend/src/player/support.ts` to the Ko-fi page. While it's `null` the
    Support card stays hidden.
 2. Ko-fi → Settings → API → Webhooks: set the URL to `https://<site>/api/kofi/webhook` (Firebase
    Hosting passes `/api/**` to Cloud Run) and copy the verification token.

@@ -12,7 +12,7 @@
  * Hints keep their own one-sentence wording in game/strategies.ts; this is longer on purpose.
  */
 
-import { techniqueNoun } from '../game/practice';
+import { techniqueNoun } from './practice';
 
 /** A bullet: plain text, or text with a bold label in front ("Pointing: ..."). */
 export type LessonPoint = string | { label: string; text: string };

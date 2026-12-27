@@ -860,7 +860,7 @@ export async function fetchStreak(signal?: AbortSignal, now: Date = new Date()):
 /** Which puzzles the stats page counts: all, dailies only, or random ones only. */
 export type StatsSource = 'all' | 'daily' | 'random';
 
-/** One difficulty on the stats page, summed up in the browser (game/solveStats.ts). Times are ranked times, penalties included. */
+/** One difficulty on the stats page, summed up in the browser (stats/solveStats.ts). Times are ranked times, penalties included. */
 export interface DifficultyStats {
   difficulty: Difficulty;
   /** Solves counted: each puzzle's first solve, of the chosen source, assisted ones only if asked for. */
@@ -1505,7 +1505,7 @@ export async function updateCoopNotes(code: string, position: number, changes: N
   return request<CoopBoard>(`/api/parties/${encodeURIComponent(code)}/boards/${position}/notes`, { method: 'POST', body: { changes }, token: await requireToken() }, BUSY);
 }
 
-/** A party puzzle as the game plays it: kept in this browser under the party, not its share code (game/party.ts partyPuzzleId). */
+/** A party puzzle as the game plays it: kept in this browser under the party, not its share code (party/party.ts partyPuzzleId). */
 export function partyPuzzleDef(code: string, position: number, puzzle: RacePuzzle['puzzle']): PuzzleDef {
   return { ...toPuzzleDef({ ...puzzle, shareCode: '' }, `Puzzle ${position}`), id: `party-${code}-${position}`, shareCode: undefined };
 }

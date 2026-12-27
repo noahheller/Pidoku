@@ -1,8 +1,8 @@
 import { StrictMode } from 'react';
 import { prerender } from 'react-dom/static';
 import { StaticRouter } from 'react-router';
-import App from '../App';
-import { INDEXED_PATHS } from '../seo';
+import App from '../app/App';
+import { INDEXED_PATHS } from '../app/seo';
 import { fileFor, pageHtml, sitemap } from './html';
 
 /**

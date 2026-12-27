@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { GoogleButton } from '../components/GoogleButton';
+import { GoogleButton } from './GoogleButton';
 
 interface SignInCardProps {
   icon: LucideIcon;

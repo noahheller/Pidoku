@@ -46,7 +46,7 @@ generation or scoring changes.** Past bumps came with a migration that regenerat
 - `comparison/SolvePatterns` adds up many `SolveComparison`s into "Your patterns", the only part that gives
   a player advice. `SolvePatternsSimulationTest` measures how often it's wrong: rerun it and update the
   numbers in `SolvePatterns` after changing a threshold or the stuck detection.
-  `pidoku-frontend/src/game/patterns.ts` mirrors `MIN_TIMES` and `MIN_PUZZLES`, checked by `patterns.test.ts`.
+  `pidoku-frontend/src/stats/patterns.ts` mirrors `MIN_TIMES` and `MIN_PUZZLES`, checked by `patterns.test.ts`.
 - The rules for all of this are in `docs/ROADMAP.md`, "Rules for comparing with the solver": one solve is
   described, never advised on, and when unsure, say nothing.
 
@@ -63,6 +63,6 @@ It touches several places:
 4. Lesson boards in `LessonExport.BOARDS`, picked with `./gradlew :pidoku-engine:lessonBoards --args=150`.
    If an engine change moves a lesson board off its technique, `exportLessons` fails and names it.
 5. In `pidoku-frontend/src`: a `TECHNIQUES` entry in `game/strategies.ts` (`strategies.test.ts` reads
-   `StrategyEnum.java`'s source and fails if one is missing), the lesson in `game/practice.ts`
+   `StrategyEnum.java`'s source and fails if one is missing), the lesson in `practice/practice.ts`
    (`LESSON_TECHNIQUES`, and `PLACING` for one that places digits), `practice/lessonText.ts` and a badge
-   drawing in `components/LessonBadge.tsx`. Tests fail while any is missing.
+   drawing in `practice/LessonBadge.tsx`. Tests fail while any is missing.

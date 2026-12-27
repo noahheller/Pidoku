@@ -2,7 +2,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, fetchStreak } from '../api/client';
-import { loadStreak, saveStreak } from '../game/storage';
+import { loadStreak, saveStreak } from '../storage/storage';
 import { useStreak } from './useStreak';
 
 vi.mock('../api/client', async (original) => ({ ...(await original<typeof import('../api/client')>()), fetchStreak: vi.fn() }));

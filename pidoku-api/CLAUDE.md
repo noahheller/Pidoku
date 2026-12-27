@@ -64,11 +64,11 @@ One container image runs in three modes, chosen by Spring profile; `default` is 
   anonymous player signs in to a Google one and when a player is deleted), and gets a row in `support/PlayerRows`.
   `PlayerMergeTest` and `PlayerDeletionTest` find such tables in Postgres's catalog and fail on one that's missing.
 - Practice drills are free up to `PracticeService.FREE_DRILLS` (3) started per rolling 24 hours, unlimited
-  for supporters, counted on the server (`pidoku-frontend/src/game/practice.ts` mirrors the number).
+  for supporters, counted on the server (`pidoku-frontend/src/practice/practice.ts` mirrors the number).
   Lessons are free and graded in the browser. The SQL is in `DrillRepository`.
 - Friendships are made only by request (`FriendRequestService`), and sending or accepting one needs Google.
 - Parties (`party/`, races and co-op) need Google to host, 3 per rolling week (`PartyService.FREE_PARTIES`,
-  mirrored in `pidoku-frontend/src/game/party.ts`, checked by `party.test.ts`), unlimited for supporters.
+  mirrored in `pidoku-frontend/src/party/party.ts`, checked by `party.test.ts`), unlimited for supporters.
   They're polled at the server's `pollAfterMs` and moved on lazily as they're read (`PartyService.settle`),
   with no scheduler. Race solves are ordinary attempts (`attempts.party_id`) timed by the wall clock; co-op
   makes no attempts. The SQL is in `PartyRepository` and `CoopRepository`; ranking, who's away and the team's time
@@ -85,7 +85,7 @@ One container image runs in three modes, chosen by Spring profile; `default` is 
   they marked "I wasn't stuck". **Never the notes themselves.** Null marks mean "not known", which isn't "none".
 - The `POST` saves the marks when its log is the kept solve; `GET` changes nothing. Marks are sent as
   changes (`notStuck`, `takenBack`).
-- What's kept is listed on the privacy page (`pidoku-frontend/src/components/PrivacyPage.tsx`): keep the two
+- What's kept is listed on the privacy page (`pidoku-frontend/src/app/PrivacyPage.tsx`): keep the two
   in step. Prefer sending what the analysis needs in the request over storing new data.
 - `/me/patterns` is `PatternsService`: the latest 100 kept solves in one query, 1.5 s for all of them,
   nothing stored.

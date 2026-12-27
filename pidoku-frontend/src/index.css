@@ -254,7 +254,7 @@
     }
   }
 
-  /* A lesson badge, just earned (components/Practice.tsx). */
+  /* A lesson badge, just earned (practice/PracticePage.tsx). */
   --animate-badge-pop: badge-pop 650ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
 
   @keyframes badge-pop {
@@ -264,7 +264,7 @@
     }
   }
 
-  /* Pi, the lessons' guide, when the player finds the move (components/PiGuide.tsx). */
+  /* Pi, the lessons' guide, when the player finds the move (board/PiGuide.tsx). */
   --animate-pi-hop: pi-hop 520ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
 
   @keyframes pi-hop {
@@ -273,7 +273,7 @@
     }
   }
 
-  /* Solve celebrations (components/Celebration.tsx). */
+  /* Solve celebrations (board/Celebration.tsx). */
   --animate-pi-fall: pi-fall 1700ms cubic-bezier(0.45, 0, 0.75, 1) both;
   --animate-pie-burst: pie-burst 1800ms cubic-bezier(0.15, 0.7, 0.3, 1) both;
   --animate-pie-pop: pie-pop 3300ms ease-out both;
@@ -383,7 +383,7 @@
   --digit-variation: 'CASL' 0;
 }
 [data-digits='mono'] {
-  /* Loaded on demand (components/cosmetics.ts); the casual font stands in until it arrives. */
+  /* Loaded on demand (player/cosmetics.ts); the casual font stands in until it arrives. */
   --digit-font: 'Pidoku Mono', var(--font-hand);
   --digit-variation: 'MONO' 1;
 }

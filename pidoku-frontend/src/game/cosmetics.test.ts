@@ -1,9 +1,9 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearPlayerCaches, loadCosmetics, loadSupporterFlag, saveCosmetics, saveSupporterFlag } from '../storage/storage';
 import { CELEBRATIONS, DEFAULT_COSMETICS, DIGIT_STYLES, hasLockedChoice, INKS, inkColor, inkOption, parseCosmetics, PI_STREAM, resolveCosmetics, THEMES, type Cosmetics } from './cosmetics';
 import { PI_DIGITS } from './rules';
-import { clearPlayerCaches, loadCosmetics, loadSupporterFlag, saveCosmetics, saveSupporterFlag } from './storage';
 
 const fancy: Cosmetics = { theme: 'chalkboard', ink: 'teal', digitStyle: 'mono', celebration: 'pi-cascade' };
 
