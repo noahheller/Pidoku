@@ -4,8 +4,6 @@ import { Link, useNavigate } from 'react-router';
 import { ApiError, createParty, errorMessage, fetchPartyAllowance } from '../../api/client';
 import { useLoad } from '../../api/useLoad';
 import { normalizePartyCode, partiesLeftText } from '../../game/party';
-import { clearPlayerCaches } from '../../game/storage';
-import { reloadCosmetics } from '../cosmetics';
 import { GoogleButton } from '../GoogleButton';
 import { Card, LoadStatus, SubPage } from '../SubPage';
 import { PartySettingsFields, type PartySettings } from './PartySettingsFields';
@@ -51,16 +49,7 @@ export function NewPartyPage() {
             <p className="text-sm text-base-content/70">
               Hosting needs a Google sign-in. Anyone you send the link to can join without one.
             </p>
-            <GoogleButton
-              className="btn btn-primary"
-              onDone={(result) => {
-                if (result === 'switched') {
-                  clearPlayerCaches();
-                  reloadCosmetics();
-                }
-                reload();
-              }}
-            />
+            <GoogleButton className="btn btn-primary" onDone={reload} />
           </div>
         </section>
       )}

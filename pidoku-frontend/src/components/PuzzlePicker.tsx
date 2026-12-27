@@ -1,11 +1,13 @@
 import { CircleAlert, Dumbbell, Flame, GraduationCap, PartyPopper, Puzzle, RotateCw, Shuffle, Timer, Trophy, UserRound, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { DAILY_DIFFICULTIES, DIFFICULTIES, errorMessage, fetchDailySummary, fetchIncomingRequestCount, fetchRecent, fetchStreak, localDate, type DailyStats, type Difficulty } from '../api/client';
+import { errorMessage, fetchDailySummary, fetchIncomingRequestCount, fetchRecent, fetchStreak, type DailyStats } from '../api/client';
 import { pickRandom } from '../api/random';
 import { useDaily } from '../api/useDaily';
 import { useLoad, type Load } from '../api/useLoad';
+import { localDate } from '../game/daily';
 import { cardStats, solvedElsewhere } from '../game/dailyStats';
+import { DAILY_DIFFICULTIES, DIFFICULTIES, type Difficulty } from '../game/difficulty';
 import { formatDate, formatPenalty, formatTime } from '../game/format';
 import type { PuzzleDef } from '../game/puzzleFile';
 import type { TimeToBeat } from '../game/leaderboardStats';

@@ -1,6 +1,7 @@
 import { Dices, Pause, Pi, Play, Route, TrendingDown } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { DIFFICULTIES, type Difficulty, type StatsSolve } from '../../api/client';
+import type { StatsSolve } from '../../api/client';
+import { DIFFICULTIES, type Difficulty } from '../../game/difficulty';
 import { capitalize, formatTime } from '../../game/format';
 import { chanceUnder, fitLearning, formatChance, learningSolves, MIN_FOR_LEARNING, MIN_FOR_ODDS, MIN_FOR_PI, outlook, perDoubling, piFromTimes, timeAtChance, type Learning } from '../../game/lab';
 import { MAX_WALK, piDigits, piWalk } from '../../game/piDigits';

@@ -1,8 +1,7 @@
 import type { BreakdownStep, BreakdownTip, CompareBody, MoveMistake, PuzzleBreakdown, SolveLogBody, StuckMomentDto, StuckSummary, YourMove, YourSolveBreakdown } from '../api/client';
-import type { BoardHighlight } from '../components/Board';
 import { formatTime } from './format';
 import { newGame, type GameState } from './game';
-import { cellsOfUnits } from './hints';
+import { cellsOfUnits, type BoardHighlight } from './hints';
 import { boardAt as logBoardAt, DIGIT, NOTES, placementsOf, RESUMED, SYNC_NOTES, type LogEvent, type MoveLog } from './moveLog';
 import { placesDigits, techniqueNoun, type DrillBoardDef, type DrillMove } from './practice';
 import { EMPTY, rulesFor } from './rules';

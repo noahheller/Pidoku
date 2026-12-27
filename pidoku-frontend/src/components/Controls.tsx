@@ -30,7 +30,7 @@ const BUTTON =
 const THIRD = 'col-span-2 sm:col-span-1';
 
 /** The span of each button after the first row, as laid out above. */
-export function spans(count: number): string[] {
+function spans(count: number): string[] {
   const phone = count === 1 ? ['col-span-6'] : count === 2 ? ['col-span-3', 'col-span-3'] : ['col-span-2', 'col-span-2', 'col-span-2', 'col-span-6'].slice(0, count);
   // 3 in the first row, plus these: an odd total leaves the last one alone in its row.
   const lastAlone = (3 + count) % 2 === 1;

@@ -1,8 +1,9 @@
 import { BarChart3, CalendarDays, ChartScatter, Clock, FlaskConical, Flame, Hourglass, Lightbulb, Pi, Sparkles, Target, TrendingDown, TrendingUp, Trophy } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { fetchSolves, type Difficulty, type DifficultyStats, type PlayerSolves, type StatsSolve, type StatsSource } from '../api/client';
+import { fetchSolves, type DifficultyStats, type PlayerSolves, type StatsSolve, type StatsSource } from '../api/client';
 import { useLoad } from '../api/useLoad';
+import type { Difficulty } from '../game/difficulty';
 import { capitalize, formatPenalty, formatTime } from '../game/format';
 import {
   calendar,

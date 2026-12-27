@@ -1,5 +1,7 @@
+import { localDate } from '../game/daily';
+import { DAILY_DIFFICULTIES } from '../game/difficulty';
 import { loadDailies, saveDailies } from '../game/storage';
-import { DAILY_DIFFICULTIES, fetchDailyOn, localDate, type DailyPuzzles } from './client';
+import { fetchDailyOn, type DailyPuzzles } from './client';
 
 /** How far ahead of UTC the first time zone to reach each date is: the API serves a date from then on. */
 const EARLIEST_ZONE_MS = 14 * 60 * 60 * 1000;

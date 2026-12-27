@@ -2,12 +2,12 @@ import { ArrowLeft, ArrowRight, BookOpen, Eye } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { GameState } from '../game/game';
-import { cellsOfUnits, whereToLook } from '../game/hints';
-import { drillGame } from '../game/practice';
+import { cellsOfUnits, whereToLook, type BoardHighlight } from '../game/hints';
+import { drillGame, moveHighlight } from '../game/practice';
 import { rulesFor } from '../game/rules';
 import { markPracticeIntroSeen } from '../game/storage';
-import { lessonFor, moveHighlight, type LessonBoard } from '../practice/lessons';
-import { Board, type BoardHighlight } from './Board';
+import { lessonFor, type LessonBoard } from '../practice/lessons';
+import { Board } from './Board';
 import { SubPage } from './SubPage';
 
 /**

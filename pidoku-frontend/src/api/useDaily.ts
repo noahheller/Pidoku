@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { localDate } from '../game/daily';
 import { loadDailies } from '../game/storage';
-import { localDate, type DailyPuzzles } from './client';
+import type { DailyPuzzles } from './client';
 import { fetchTodaysDailies, keepTomorrowsDailies } from './dailies';
 import { useLoad, type Load } from './useLoad';
 

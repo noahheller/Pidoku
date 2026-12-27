@@ -1,23 +1,7 @@
 import { memo, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { isGiven, isMistake, type GameState } from '../game/game';
+import type { BoardHighlight } from '../game/hints';
 import { EMPTY, findConflicts, isPeer } from '../game/rules';
-
-/**
- * Cells to point the player at, for the tutorial (and hints): what "Explain a move" says to look
- * at. All are row-major cell indices.
- */
-export interface BoardHighlight {
-  /** The rows, columns and boxes the reasoning is about: shaded lightly. */
-  area: number[];
-  /** The cells that make the pattern: shaded strongly. */
-  pattern: number[];
-  /** Filled cells that rule the digit out elsewhere: ringed. */
-  blockers: number[];
-  /** The cell to fill in, if any: ringed and shaded. */
-  target: number | null;
-  /** Cells a move takes candidates out of (practice drills): ringed with a dashed line. */
-  cleared?: number[];
-}
 
 type Mark = 'target' | 'pattern' | 'area' | null;
 

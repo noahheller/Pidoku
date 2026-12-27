@@ -1,4 +1,6 @@
-import { DIFFICULTIES, localDate, type Difficulty, type DifficultyStats, type StatsSolve, type StatsSource } from '../api/client';
+import type { DifficultyStats, StatsSolve, StatsSource } from '../api/client';
+import { localDate } from './daily';
+import { DIFFICULTIES, type Difficulty } from './difficulty';
 import { formatTime } from './format';
 import { median } from './tuning';
 

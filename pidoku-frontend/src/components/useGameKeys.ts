@@ -20,4 +20,3 @@ export function useGameKeys(rules: Rules, active: boolean, play: (action: GameAc
   }, [rules, active, play]);
 }
 
-/** A hint, and the board it was asked for. */

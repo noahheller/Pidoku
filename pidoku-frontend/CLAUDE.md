@@ -19,14 +19,23 @@ Change both sides together. In `game/`:
 
 | File | Mirrors | Checked by a test against the Java source |
 |---|---|---|
-| `rules.ts` | `PidokuRules` | no |
+| `rules.ts` | `PidokuRules` | `rules.test.ts` |
+| `difficulty.ts` | the API's `Difficulty`; `pidoku.daily.difficulties` | `difficulty.test.ts` |
 | `strategies.ts` | `StrategyEnum` | `strategies.test.ts` |
 | `patterns.ts` | `SolvePatterns.MIN_TIMES`, `MIN_PUZZLES` | `patterns.test.ts` |
 | `party.ts` | `PartyService.FREE_PARTIES`, `WINDOW`, `MAX_PUZZLES`; `ShareCodeGenerator.ALPHABET`, `LENGTH` | `party.test.ts` |
-| `practice.ts` | `PracticeService.FREE_DRILLS`, `HINTS` | no |
-| `penalties.ts` | `Penalties` | no |
+| `practice.ts` | `PracticeService.FREE_DRILLS`, `HINTS` | `practice.test.ts` |
+| `penalties.ts` | `Penalties` | `penalties.test.ts` |
+| `moveLog.ts` | `SolveLog.MAX_PLACEMENTS`, `MAX_HINTS`; `SolveComparison.Placement.RESUMED` | `moveLog.test.ts` |
 
 Those tests import the Java files by path, so moving or renaming one fails `npm test` while Gradle still passes.
+
+## Tests
+
+- Tests run in Node. One that needs a page starts with `// @vitest-environment jsdom` and uses React
+  Testing Library; call its `cleanup` in `afterEach`.
+- Test plain functions first. Test a component or hook for what it does, not how it works inside.
+- Lint fails on import cycles (`import/no-cycle`): move what both files need down into `game/`.
 
 ## Routes and prerendering
 

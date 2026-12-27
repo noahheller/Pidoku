@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import practiceServiceSource from '../../../pidoku-api/src/main/java/dev/noahheller/pidoku/pidokuapi/practice/PracticeService.java?raw';
 import lessonsFile from '../practice/lessons.json';
 import type { ExplainedMove } from '../api/client';
 import { gameReducer } from './game';
-import { answerOf, asShown, boardSteps, drillGame, LESSON_TECHNIQUES, drillsLeftText, FREE_DRILLS, gradeLocally, nextDrillText, placesDigits, practiceHint, techniqueNoun, verdictMessage, whyNot, type DrillAnswer, type DrillBoardDef, type DrillMove } from './practice';
+import { answerOf, asShown, boardSteps, drillGame, LESSON_TECHNIQUES, drillsLeftText, FREE_DRILLS, gradeLocally, nextDrillText, placesDigits, PRACTICE_HINTS, practiceHint, techniqueNoun, verdictMessage, whyNot, type DrillAnswer, type DrillBoardDef, type DrillMove } from './practice';
 
 interface LessonBoard extends DrillBoardDef {
   moves: DrillMove[];
@@ -12,6 +13,13 @@ const lessons = lessonsFile.lessons.map((l) => ({
   strategy: l.strategy,
   boards: [l.example, ...l.practice].map((b): LessonBoard => ({ size: lessonsFile.size, board: b.board, notes: b.notes, solution: b.solution, moves: b.moves as DrillMove[] })),
 }));
+
+describe('the limits mirror the API', () => {
+  it('matches PracticeService', () => {
+    expect(practiceServiceSource).toContain(`int FREE_DRILLS = ${FREE_DRILLS};`);
+    expect(practiceServiceSource).toContain(`int HINTS = ${PRACTICE_HINTS};`);
+  });
+});
 
 describe('answerOf', () => {
   const board = lessons.find((l) => l.strategy === 'NAKED_PAIR')!.boards[0];

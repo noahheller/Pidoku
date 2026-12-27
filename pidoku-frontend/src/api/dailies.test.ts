@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { localDate } from '../game/daily';
+import { DAILY_DIFFICULTIES } from '../game/difficulty';
 import { loadDailies, saveDailies } from '../game/storage';
-import { DAILY_DIFFICULTIES, fetchDailyOn, localDate, type DailyPuzzles } from './client';
+import { fetchDailyOn, type DailyPuzzles } from './client';
 import { fetchTodaysDailies, keepTomorrowsDailies } from './dailies';
 
 vi.mock('./client', async (original) => ({ ...(await original<typeof import('./client')>()), fetchDailyOn: vi.fn() }));

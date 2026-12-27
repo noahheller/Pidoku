@@ -88,10 +88,10 @@ export function hintEvent(prevHints: number, nextHints: number, t: number): LogE
 /**
  * The cell of a placement that marks where the clock picked up again: after play that isn't in the
  * log (on another device, or before logging began) or a restart. The next digit's think is timed
- * from it rather than from the digit before. Mirrors the API's `SolveComparison.Placement.RESUMED`.
+ * from it rather than from the digit before. Mirrors the engine's `SolveComparison.Placement.RESUMED`.
  */
 export const RESUMED = -1;
-/** The most placements and hint steps the server takes (its `SolveLog`); a longer log isn't sent. */
+/** The most placements and hint steps the server takes (pidoku-api's SolveLog.MAX_PLACEMENTS and MAX_HINTS); a longer log isn't sent. */
 export const MAX_SENT_PLACEMENTS = 400;
 export const MAX_SENT_HINTS = 300;
 

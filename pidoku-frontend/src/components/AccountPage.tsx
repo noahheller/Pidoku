@@ -5,8 +5,7 @@ import { deleteAccount, signOut, type Account } from '../api/auth';
 import { deletePlayer, errorMessage, updateVisibility, type Player, type ProfileVisibility } from '../api/client';
 import { historyShownTo } from '../game/history';
 import { clearSolves } from '../game/solveHistory';
-import { clearNotStuck } from '../game/storage';
-import { clearAllLocalData } from '../game/storage';
+import { clearAllLocalData, clearNotStuck } from '../game/storage';
 import { reloadCosmetics } from './cosmetics';
 import { GoogleButton } from './GoogleButton';
 import { Card, LoadStatus, SubPage } from './SubPage';
@@ -15,7 +14,7 @@ import { VISIBILITY } from './visibility';
 
 /** `/me/account`: Google sign-in, who can see the player's profile and history, their data, and deleting the account. */
 export function AccountPage() {
-  const { state, reload, setPlayer, afterSignIn, playerChanged } = usePlayer();
+  const { state, reload, setPlayer, afterSignIn, afterSignOut } = usePlayer();
   const [deleted, setDeleted] = useState(false);
 
   return (
@@ -29,7 +28,7 @@ export function AccountPage() {
             <>
               {state.account && (
                 <Card title="Google sign-in">
-                  <AccountSection account={state.account} onSignedIn={afterSignIn} onSignedOut={playerChanged} />
+                  <AccountSection account={state.account} onSignedIn={afterSignIn} onSignedOut={afterSignOut} />
                 </Card>
               )}
               <Card title="Who can see your profile">

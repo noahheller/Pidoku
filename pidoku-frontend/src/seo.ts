@@ -1,5 +1,5 @@
+import { LESSON_TECHNIQUES } from './game/practice';
 import { strategyInfo } from './game/strategies';
-import { LESSONS } from './practice/lessons';
 import { lessonText } from './practice/lessonText';
 
 /**
@@ -74,7 +74,7 @@ function lessonMeta(strategy: string): PageMeta {
 }
 
 /** The pages rendered to HTML at build time, and in the sitemap. */
-export const INDEXED_PATHS: readonly string[] = [...Object.keys(PUBLIC), ...LESSONS.map((l) => lessonPath(l.strategy))];
+export const INDEXED_PATHS: readonly string[] = [...Object.keys(PUBLIC), ...LESSON_TECHNIQUES.map((t) => lessonPath(t.strategy))];
 
 /** Titles for the pages that aren't indexed, shown in the browser's tab. */
 const PRIVATE_TITLES: [RegExp, string][] = [
@@ -105,7 +105,7 @@ export function pageMeta(pathname: string): PageMeta {
   const known = PUBLIC[path];
   if (known) return known;
   const lesson = /^\/practice\/([^/]+)$/.exec(path)?.[1];
-  if (lesson && LESSONS.some((l) => l.strategy === lesson)) return lessonMeta(lesson);
+  if (lesson && LESSON_TECHNIQUES.some((t) => t.strategy === lesson)) return lessonMeta(lesson);
   const title = PRIVATE_TITLES.find(([pattern]) => pattern.test(path))?.[1] ?? NOT_FOUND_TITLE;
   return { title: `${title} · Pidoku`, description: HOME.description, index: false };
 }

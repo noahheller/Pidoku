@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, clampDate, dailyLabel, dailyNumber, LAUNCH_DATE, nextUnsolved, shareLine, shareUrl } from './daily';
+import { addDays, clampDate, dailyLabel, dailyNumber, LAUNCH_DATE, localDate, nextUnsolved, shareLine, shareUrl } from './daily';
 
 describe('dailyNumber', () => {
   it('is 1 on launch day and counts days from there', () => {
@@ -92,5 +92,12 @@ describe('clampDate', () => {
     expect(clampDate('2026-11-01', LAUNCH_DATE, '2026-11-20')).toBe(LAUNCH_DATE);
     expect(clampDate('2026-12-25', LAUNCH_DATE, '2026-11-20')).toBe('2026-11-20');
     expect(clampDate('2026-11-18', LAUNCH_DATE, '2026-11-20')).toBe('2026-11-18');
+  });
+});
+
+describe('localDate', () => {
+  it("is the device's own date, not the UTC one", () => {
+    expect(localDate(new Date(2026, 10, 16, 23, 30))).toBe('2026-11-16');
+    expect(localDate(new Date(2026, 0, 5, 0, 10))).toBe('2026-01-05');
   });
 });

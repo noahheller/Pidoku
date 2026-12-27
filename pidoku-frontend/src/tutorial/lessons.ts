@@ -1,9 +1,7 @@
-import type { UnitRef } from '../api/client';
-import type { BoardHighlight } from '../components/Board';
 import type { GameState } from '../game/game';
-import { cellsOfUnits } from '../game/hints';
+import { cellsOfUnits, type BoardHighlight } from '../game/hints';
 import type { PuzzleDef } from '../game/puzzleFile';
-import { candidateMask, EMPTY, PI_DIGITS, rulesFor } from '../game/rules';
+import { candidateMask, EMPTY, PI_DIGITS, rulesFor, type UnitRef } from '../game/rules';
 import tutorial from './tutorial.json';
 
 /**

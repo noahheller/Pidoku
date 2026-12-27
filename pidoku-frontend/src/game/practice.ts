@@ -1,8 +1,7 @@
-import type { ExplainedMove, UnitRef } from '../api/client';
-import type { BoardHighlight } from '../components/Board';
+import type { ExplainedMove } from '../api/client';
 import { newGame, type GameState } from './game';
-import { cellsOfUnits, whereToLook } from './hints';
-import { boxOf, colOf, EMPTY, rowOf, rulesFor, unitIsFullFor } from './rules';
+import { cellsOfUnits, whereToLook, type BoardHighlight } from './hints';
+import { boxOf, colOf, EMPTY, rowOf, rulesFor, unitIsFullFor, type UnitRef } from './rules';
 import { strategyName } from './strategies';
 
 /**
@@ -21,8 +20,8 @@ export const FREE_DRILLS = 3;
 
 /**
  * The techniques with a lesson, easiest first, with the engine's tier: what a profile's lesson
- * badges are out of. The same list as practice/lessons.json (a test checks), kept here so profiles
- * doesn't need to load the lessons.
+ * badges are out of, and the lesson pages seo.ts lists. The same list as practice/lessons.json (a
+ * test checks), kept here so only Practice has to load the lessons' boards.
  */
 export const LESSON_TECHNIQUES: readonly { strategy: string; tier: string }[] = [
   { strategy: 'HIDDEN_SINGLE_BOX', tier: 'BEGINNER' },
@@ -192,6 +191,24 @@ export function boardSteps(strategy: string, lookIn: readonly UnitRef[] | null, 
 /** "an" before "X-Wing" and "intersection", "a" otherwise. */
 function article(name: string): string {
   return /^([aeiou]|X-)/i.test(name) ? 'an' : 'a';
+}
+
+/** What the board points at for a move: its units, its pattern, and the cell it fills or the cells it clears. */
+export function moveHighlight(size: number, move: ExplainedMove): BoardHighlight {
+  return {
+    area: cellsOfUnits(rulesFor(size), move.units),
+    pattern: move.pattern,
+    blockers: move.blockers,
+    target: move.cell,
+    cleared: [...new Set(move.eliminations.map((e) => e.cell))],
+  };
+}
+
+/** The notes once a move's eliminations are made. */
+export function notesAfter(notes: readonly number[], move: ExplainedMove): number[] {
+  const after = [...notes];
+  for (const { cell, digit } of move.eliminations) after[cell] &= ~(1 << digit);
+  return after;
 }
 
 /** Hints a practice board has before Show me. Mirrors pidoku-api's PracticeService.HINTS. */

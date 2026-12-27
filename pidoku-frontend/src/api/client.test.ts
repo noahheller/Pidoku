@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existingIdToken, idToken } from './auth';
-import { acceptFriendRequest, ApiError, sendFriendRequest, createSupporterCode, deletePlayer, fetchProfile, completeAttempt, fetchDailyOn, fetchDailySummary, fetchLeaderboard, fetchPuzzleLeaderboard, fetchRandom, fetchSolves, localDate, removeFriend, startAttempt, toPuzzleDef, type ApiPuzzle, type Attempt, type Leaderboard } from './client';
+import { acceptFriendRequest, ApiError, sendFriendRequest, createSupporterCode, deletePlayer, fetchProfile, completeAttempt, fetchDailyOn, fetchDailySummary, fetchLeaderboard, fetchPuzzleLeaderboard, fetchRandom, fetchSolves, removeFriend, startAttempt, toPuzzleDef, type ApiPuzzle, type Attempt, type Leaderboard } from './client';
 
 // Signed out unless a test signs in: no test talks to Firebase.
 vi.mock('./auth', () => ({ idToken: vi.fn(), existingIdToken: vi.fn() }));
@@ -57,13 +57,6 @@ describe('toPuzzleDef', () => {
 
   it('rejects grids of the wrong length', () => {
     expect(() => toPuzzleDef(apiPuzzle({ givens: [1, 2, 3] }), 'Easy')).toThrow(ApiError);
-  });
-});
-
-describe('localDate', () => {
-  it("is the device's own date, not the UTC one", () => {
-    expect(localDate(new Date(2026, 10, 16, 23, 30))).toBe('2026-11-16');
-    expect(localDate(new Date(2026, 0, 5, 0, 10))).toBe('2026-01-05');
   });
 });
 

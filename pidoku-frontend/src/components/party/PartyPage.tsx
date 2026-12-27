@@ -178,7 +178,7 @@ function Lobby({ party, connection, onLeave }: { party: PartyState; connection: 
         <div className="card-body gap-4 p-4 sm:p-5">
           <p>
             {party.mode === 'race'
-              ? 'Everyone gets the same puzzles at the same time. Solve the puzzles the fasted (with penalties) to win.'
+              ? 'Everyone gets the same puzzles at the same time. Solve them the fastest (with penalties) to win.'
               : 'Everyone fills the same boards together. Right digits show up for the whole team; wrong ones add to the team’s time.'}
           </p>
           <div className="flex flex-wrap items-center gap-2">

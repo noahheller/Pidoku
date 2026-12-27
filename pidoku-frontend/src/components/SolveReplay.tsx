@@ -19,9 +19,10 @@ import {
   type StuckMoment,
 } from '../game/breakdown';
 import { formatTime } from '../game/format';
+import type { BoardHighlight } from '../game/hints';
 import type { LogEvent } from '../game/moveLog';
 import { strategyName } from '../game/strategies';
-import { Board, type BoardHighlight } from './Board';
+import { Board } from './Board';
 import { PiSays } from './PiGuide';
 
 /** How fast the replay plays: a move every this many ms. */

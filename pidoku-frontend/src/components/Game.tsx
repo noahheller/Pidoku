@@ -213,7 +213,6 @@ function PuzzleGame({ puzzle, replay = false, notice = null, timeToBeat = null, 
   useProgressSync({ puzzle, running, attemptId, stateRef, board: { values, notes, mistakes } });
   useAbandonedEvent({ puzzle, running, stateRef });
 
-  /** Every move first counts the time up to it, so a solve's time ends at the last digit. */
   // A solve in this visit, by the player's own move (not a board synced from another device),
   // plays their celebration once, if they picked one, and the result comes up once it's over.
   // With reduced motion the celebration wouldn't show, so it's skipped rather than holding the
@@ -228,6 +227,7 @@ function PuzzleGame({ puzzle, replay = false, notice = null, timeToBeat = null, 
   }
   const endCelebration = useCallback(() => setCelebration(null), []);
 
+  /** Every move first counts the time up to it, so a solve's time ends at the last digit. */
   const play = useCallback(
     (action: GameAction) => {
       flushClock();

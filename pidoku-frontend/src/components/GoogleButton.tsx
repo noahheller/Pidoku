@@ -2,10 +2,14 @@ import { useState } from 'react';
 import { signInWithGoogle, SignInError } from '../api/auth';
 import { mergeAnonymousPlayer } from '../api/client';
 import { sendPendingCompletions } from '../api/completions';
+import { forgetPlayer } from './forgetPlayer';
 
 /**
  * Google sign-in, so the account isn't lost with this browser's data and works on other devices.
  * It has no focus ring, by choice.
+ *
+ * `onDone` hears whether the player now has a Google account (`linked`) or this browser went over to
+ * one that was already a player (`switched`). By then the old player's cached data is gone.
  */
 export function GoogleButton({ onDone, className = 'btn' }: { onDone: (result: 'linked' | 'switched') => void; className?: string }) {
   const [busy, setBusy] = useState(false);
@@ -18,7 +22,9 @@ export function GoogleButton({ onDone, className = 'btn' }: { onDone: (result: '
     // then move that account's games into the Google one.
     signInWithGoogle(() => sendPendingCompletions(), mergeAnonymousPlayer)
       .then((result) => {
-        if (result !== 'canceled') onDone(result);
+        if (result === 'canceled') return;
+        if (result === 'switched') forgetPlayer();
+        onDone(result);
       })
       .catch((e: unknown) => setError(e instanceof SignInError ? e.message : String(e)))
       .finally(() => setBusy(false));

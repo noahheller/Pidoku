@@ -1,7 +1,8 @@
-import type { DailyPuzzles, Hint, StatsSource, Streak } from '../api/client';
+import type { DailyPuzzles, StatsSource, Streak } from '../api/client';
 import { clearSolves } from './solveHistory';
 import type { Cosmetics } from './cosmetics';
 import type { SavedProgress } from './game';
+import type { Hint } from './hints';
 import type { PuzzleDef } from './puzzleFile';
 import { TIME_KINDS, type TimeKind } from './solveStats';
 import { TIME_FRAMES, type TimeFrame } from './timeFrame';

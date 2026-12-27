@@ -16,10 +16,10 @@ import {
   type PracticeCombo,
   type PracticeTechnique,
 } from '../api/client';
-import { drillGame, drillsLeftText, FREE_DRILLS, gradeLocally, nextDrillText, placesDigits, techniqueNoun, type DrillAnswer } from '../game/practice';
+import { drillGame, drillsLeftText, FREE_DRILLS, gradeLocally, moveHighlight, nextDrillText, placesDigits, techniqueNoun, type DrillAnswer } from '../game/practice';
 import { isPracticeIntroSeen } from '../game/storage';
 import { strategyInfo, strategyName } from '../game/strategies';
-import { lessonFor, LESSONS, moveHighlight, TIERS, type Lesson, type LessonBoard } from '../practice/lessons';
+import { lessonFor, LESSONS, TIERS, type Lesson, type LessonBoard } from '../practice/lessons';
 import { comboText, comboTitle, lessonText } from '../practice/lessonText';
 import { KOFI_URL } from '../support';
 import { Board } from './Board';
@@ -79,7 +79,7 @@ export function PracticePage() {
   return (
     <SubPage back={{ to: '/', label: 'Puzzles' }} icon={Dumbbell} title="Practice">
       <p className="text-base-content/70">
-        Learn strategies to solve Pidoku puzzles. These strategies are not just how to solve them they are also used in rating the difficuly of the puzzles. Knowing the stratgies can help you figure out what you are up against and what to expect.
+        Learn strategies to solve Pidoku puzzles. They aren't only for solving: they're also used to rate how difficult a puzzle is, so knowing them tells you what you're up against.
       </p>
       <p className="text-base-content/70">
         Each lesson is free and provides: what to look for, a worked example, and three boards to try. Each lesson also has drills which are boards from

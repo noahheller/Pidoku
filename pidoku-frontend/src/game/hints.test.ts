@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Hint } from '../api/client';
-import { cellsOfUnits, hintHighlight, hintText, hintUsed, whereToLook } from './hints';
+import { cellsOfUnits, hintHighlight, hintText, hintUsed, whereToLook, type Hint } from './hints';
 import { rulesFor } from './rules';
 
 const rules = rulesFor(9);

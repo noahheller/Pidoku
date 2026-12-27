@@ -1,13 +1,13 @@
 import { Lightbulb, X } from 'lucide-react';
 import { useState } from 'react';
-import type { Hint } from '../api/client';
 import { formatPenalty } from '../game/format';
-import { hintText } from '../game/hints';
+import { hintText, type Hint } from '../game/hints';
 import { HINT_STEP_PENALTY_MS } from '../game/penalties';
 import { PI_DIGITS, type Rules } from '../game/rules';
 
 /** What every game shares around its board: the hint panel, the rules line and the shortcuts. */
 
+/** A hint, and the board it was asked for. */
 export type HintView = { values: number[]; hint: Hint };
 
 const STEP_NAMES = ['where to look', 'what to look for', 'the answer'] as const;

@@ -1,8 +1,8 @@
 import { ChevronLeft, ChevronRight, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
-import { DAILY_DIFFICULTIES, localDate, type Difficulty } from '../api/client';
-import { addDays, clampDate, dailyLabel, LAUNCH_DATE } from '../game/daily';
+import { addDays, clampDate, dailyLabel, LAUNCH_DATE, localDate } from '../game/daily';
+import { DAILY_DIFFICULTIES, type Difficulty } from '../game/difficulty';
 import { formatDate } from '../game/format';
 import { LeaderboardView } from './Leaderboard';
 import { BackLink } from './SubPage';

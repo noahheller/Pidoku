@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import pidokuRulesSource from '../../../pidoku-engine/src/main/java/dev/noahheller/pidokuengine/PidokuRules.java?raw';
 import { bundledPuzzles } from '../puzzles';
-import { findConflicts, isPeer, isPlayable, isSolved, remainingCounts, rulesFor } from './rules';
+import { EMPTY, findConflicts, isPeer, isPlayable, isSolved, PI_DIGITS, remainingCounts, rulesFor } from './rules';
+
+describe('the rules mirror the engine', () => {
+  it("has the digits of pi as PidokuRules has them, as far as the largest board needs", () => {
+    const digits = /DIGITS_OF_PI = \{([^}]*)\}/.exec(pidokuRulesSource)![1].split(',').map(Number);
+    expect(PI_DIGITS).toHaveLength(25);
+    expect(PI_DIGITS).toEqual(digits.slice(0, PI_DIGITS.length));
+  });
+
+  it('marks an empty cell the same way', () => {
+    expect(pidokuRulesSource).toContain(`int EMPTY = ${EMPTY};`);
+  });
+});
 
 const rules = rulesFor(9);
 

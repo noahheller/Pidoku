@@ -210,12 +210,6 @@ function TutorialPage() {
 }
 
 /**
- * Supporter-only looks (game/cosmetics.ts) show from what this browser last heard, so they're
- * there right away and offline. When some are chosen, asks the API once a visit whether the
- * badge is still there (it isn't for another player signed in here, say). Nobody else is asked:
- * a supporter picks their looks on /me/look, which says so itself.
- */
-/**
  * Opens each new page at the top. The router keeps the scroll position, so a link near the bottom
  * of a long page (a combo card at the end of Practice) would otherwise open the next page scrolled
  * down. Firefox showed it; Chromium happens to reset the scroll while the next page is loading, so
@@ -236,6 +230,12 @@ function usePageMeta() {
   useEffect(() => applyPageMeta(document, pathname), [pathname]);
 }
 
+/**
+ * Supporter-only looks (game/cosmetics.ts) show from what this browser last heard, so they're
+ * there right away and offline. When some are chosen, asks the API once a visit whether the
+ * badge is still there (it isn't for another player signed in here, say). Nobody else is asked:
+ * a supporter picks their looks on /me/look, which says so itself.
+ */
 function useSupporterCheck() {
   useEffect(() => {
     if (!hasLockedChoice(currentCosmetics().chosen) || !hasAccount()) return;

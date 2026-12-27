@@ -1,4 +1,5 @@
-import { fetchRandom, type Difficulty } from './client';
+import type { Difficulty } from '../game/difficulty';
+import { fetchRandom } from './client';
 import type { PuzzleDef } from '../game/puzzleFile';
 
 /** How many times to ask again for a puzzle this browser hasn't played, before settling for a repeat. */

@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { appendEvents, boardAt, diffEvents, DIGIT, emptyLog, HARD_MAX_EVENTS, HINT, hintEvent, isUntouched, MAX_EVENTS, MAX_SENT_PLACEMENTS, NOTES, placementsOf, RESTART, RESUMED, SYNC_DIGIT, SYNC_NOTES, type LogEvent } from './moveLog';
+import solveLogSource from '../../../pidoku-api/src/main/java/dev/noahheller/pidoku/pidokuapi/solvelog/SolveLog.java?raw';
+import solveComparisonSource from '../../../pidoku-engine/src/main/java/dev/noahheller/pidokuengine/comparison/SolveComparison.java?raw';
+import { appendEvents, boardAt, diffEvents, DIGIT, emptyLog, HARD_MAX_EVENTS, HINT, hintEvent, isUntouched, MAX_EVENTS, MAX_SENT_HINTS, MAX_SENT_PLACEMENTS, NOTES, placementsOf, RESTART, RESUMED, SYNC_DIGIT, SYNC_NOTES, type LogEvent } from './moveLog';
 
 const givens = [3, 0, 0, 1];
 const blank = { values: givens, notes: [0, 0, 0, 0] };
+
+describe('what the server takes', () => {
+  it('matches SolveLog, and the marker matches the engine', () => {
+    expect(solveLogSource).toContain(`int MAX_PLACEMENTS = ${MAX_SENT_PLACEMENTS};`);
+    expect(solveLogSource).toContain(`int MAX_HINTS = ${MAX_SENT_HINTS};`);
+    expect(solveComparisonSource).toContain(`int RESUMED = ${RESUMED};`);
+  });
+});
 
 describe('diffEvents', () => {
   it('logs each changed digit and note mask', () => {

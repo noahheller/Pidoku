@@ -1,18 +1,17 @@
 import { ChevronRight, CloudOff, Coffee, Flame, History as HistoryIcon, Lock, Swords, Target, Trophy, UserPlus, Workflow } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { ApiError, DAILY_DIFFICULTIES, fetchHistory, fetchProfile, type HistoryEntry, type PlayerProfile } from '../api/client';
+import { ApiError, fetchHistory, fetchProfile, type HistoryEntry, type PlayerProfile } from '../api/client';
 import { useLoad } from '../api/useLoad';
 import { dailyLabel } from '../game/daily';
+import { DAILY_DIFFICULTIES } from '../game/difficulty';
 import { formatDate, formatPenalty, formatTime } from '../game/format';
 import { challengeFrom, historyShownTo, versus, type HistoryOwner } from '../game/history';
 import { formatGap } from '../game/leaderboardStats';
 import { LESSON_TECHNIQUES } from '../game/practice';
 import type { PuzzleDef } from '../game/puzzleFile';
-import { clearPlayerCaches } from '../game/storage';
 import { strategyName } from '../game/strategies';
 import { comboTitle } from '../practice/lessonText';
-import { reloadCosmetics } from './cosmetics';
 import { PlayerActions } from './PlayerActions';
 import { GoogleButton } from './GoogleButton';
 import { LessonBadge } from './LessonBadge';
@@ -42,16 +41,7 @@ export function PlayerPage({ onPlay }: { onPlay: OnPlay }) {
     <main className="mx-auto grid max-w-xl gap-5 px-4 pt-4 pb-16">
       <Back />
       {signInNeeded ? (
-        <SignInNeeded
-          onSignedIn={(result) => {
-            // Another player now: what was cached for the old one no longer applies.
-            if (result === 'switched') {
-              clearPlayerCaches();
-              reloadCosmetics();
-            }
-            reload();
-          }}
-        />
+        <SignInNeeded onSignedIn={reload} />
       ) : (
         <LoadStatus state={state} onRetry={reload} />
       )}
@@ -68,7 +58,7 @@ function Back() {
   return location.key === 'default' ? <BackLink to="/" label="Back" /> : <BackLink label="Back" onClick={() => void navigate(-1)} />;
 }
 
-function SignInNeeded({ onSignedIn }: { onSignedIn: (result: 'linked' | 'switched') => void }) {
+function SignInNeeded({ onSignedIn }: { onSignedIn: () => void }) {
   return (
     <section className="card border border-base-300 bg-base-100 shadow-sm">
       <div className="card-body items-center gap-3 p-6 text-center">

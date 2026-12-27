@@ -1,13 +1,12 @@
 import { CircleAlert, CircleCheck, Eye, Lightbulb, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { errorMessage, type ExplainedMove, type UnitRef } from '../api/client';
+import { errorMessage, type ExplainedMove } from '../api/client';
 import { gameReducer, type GameAction } from '../game/game';
 import { cellsOfUnits } from '../game/hints';
 import { actionForKey } from '../game/keys';
-import { answerOf, asShown, boardSteps, drillGame, placesDigits, PRACTICE_HINTS, practiceHint, techniqueNoun, verdictMessage, whyNot, type DrillAnswer, type DrillBoardDef, type Verdict } from '../game/practice';
-import { EMPTY } from '../game/rules';
+import { answerOf, asShown, boardSteps, drillGame, moveHighlight, notesAfter, placesDigits, PRACTICE_HINTS, practiceHint, techniqueNoun, verdictMessage, whyNot, type DrillAnswer, type DrillBoardDef, type Verdict } from '../game/practice';
+import { EMPTY, type UnitRef } from '../game/rules';
 import { strategyName } from '../game/strategies';
-import { moveHighlight, notesAfter } from '../practice/lessons';
 import { Board } from './Board';
 import { Controls } from './Controls';
 import { NumberPad } from './NumberPad';

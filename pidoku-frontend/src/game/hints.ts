@@ -1,12 +1,47 @@
-import type { Hint, UnitRef } from '../api/client';
-import type { BoardHighlight } from '../components/Board';
-import type { Rules } from './rules';
+import type { Rules, UnitRef } from './rules';
 import { strategyInfo } from './strategies';
 
 /**
  * Hints (milestone 6): the server's next move for the board, a step at a time. These work out what
  * the board shows and what the panel says for each step.
  */
+
+/**
+ * One hint step (pidoku-api's HintResponse), in the shape of the tutorial's explained steps. Only
+ * what the step reveals is there: 1 the units, 2 also the technique and its pattern, 3 the answer.
+ */
+export interface Hint {
+  step: 1 | 2 | 3;
+  units: UnitRef[];
+  strategy?: string;
+  pattern?: number[];
+  blockers?: number[];
+  /** The cell to fill (step 3); missing for a step that only clears candidates. */
+  cell?: number;
+  digit?: number;
+  eliminations?: { cell: number; digit: number }[];
+  text?: string;
+  /** The attempt's totals, this step included. */
+  hintsUsed: number;
+  hintPenaltyMs: number;
+}
+
+/**
+ * Cells to point the player at, for the tutorial (and hints): what "Explain a move" says to look
+ * at. All are row-major cell indices.
+ */
+export interface BoardHighlight {
+  /** The rows, columns and boxes the reasoning is about: shaded lightly. */
+  area: number[];
+  /** The cells that make the pattern: shaded strongly. */
+  pattern: number[];
+  /** Filled cells that rule the digit out elsewhere: ringed. */
+  blockers: number[];
+  /** The cell to fill in, if any: ringed and shaded. */
+  target: number | null;
+  /** Cells a move takes candidates out of (practice drills): ringed with a dashed line. */
+  cleared?: number[];
+}
 
 /** Every cell of the given rows, columns and boxes (row-major indices). */
 export function cellsOfUnits(rules: Rules, units: readonly UnitRef[]): number[] {

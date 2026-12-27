@@ -1,5 +1,6 @@
 import { Handshake, NotebookPen, Plus, Swords, Trash2 } from 'lucide-react';
-import { DIFFICULTIES, type Difficulty, type PartyMode } from '../../api/client';
+import type { PartyMode } from '../../api/client';
+import { DIFFICULTIES, type Difficulty } from '../../game/difficulty';
 import { MAX_PARTY_PUZZLES } from '../../game/party';
 import { Card } from '../SubPage';
 

@@ -1,8 +1,9 @@
 import { ChevronDown, ChevronRight, CloudOff, Coffee, Lightbulb, Sparkles, Target, UserPlus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { fetchLeaderboard, fetchPuzzleLeaderboard, type Difficulty, type Leaderboard, type LeaderboardEntry } from '../api/client';
+import { fetchLeaderboard, fetchPuzzleLeaderboard, type Leaderboard, type LeaderboardEntry } from '../api/client';
 import { useLoad } from '../api/useLoad';
+import type { Difficulty } from '../game/difficulty';
 import { formatPenalty, formatTime } from '../game/format';
 import { rankedMs } from '../game/penalties';
 import { gapLine, photoFinishes, standing } from '../game/leaderboardStats';

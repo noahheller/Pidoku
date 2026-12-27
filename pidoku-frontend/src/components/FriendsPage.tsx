@@ -20,8 +20,6 @@ import {
 import { useLoad } from '../api/useLoad';
 import { friendUrl } from '../game/daily';
 import { friendsWith } from '../game/friends';
-import { clearPlayerCaches } from '../game/storage';
-import { reloadCosmetics } from './cosmetics';
 import { GoogleButton } from './GoogleButton';
 import { PlayerActions } from './PlayerActions';
 import { Card, LoadStatus, SubPage } from './SubPage';
@@ -60,17 +58,7 @@ export function FriendsPage() {
       <LoadStatus state={state} onRetry={reload} />
       {loaded && (
         <>
-          {!loaded.player.google && (
-            <SignInToAddFriends
-              onSignedIn={(result) => {
-                if (result === 'switched') {
-                  clearPlayerCaches();
-                  reloadCosmetics();
-                }
-                reload();
-              }}
-            />
-          )}
+          {!loaded.player.google && <SignInToAddFriends onSignedIn={reload} />}
           {loaded.player.displayName === null && (
             <div role="note" className="alert border-base-300 bg-base-100 text-sm">
               <UserRound className="size-5 text-base-content/60" aria-hidden="true" />
@@ -126,7 +114,7 @@ export function FriendsPage() {
   );
 }
 
-function SignInToAddFriends({ onSignedIn }: { onSignedIn: (result: 'linked' | 'switched') => void }) {
+function SignInToAddFriends({ onSignedIn }: { onSignedIn: () => void }) {
   return (
     <section className="card border border-base-300 bg-base-100 shadow-sm">
       <div className="card-body items-center gap-3 p-5 text-center">

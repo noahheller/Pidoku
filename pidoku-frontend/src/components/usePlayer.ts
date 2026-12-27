@@ -2,8 +2,8 @@ import { useCallback } from 'react';
 import { currentAccount, type Account } from '../api/auth';
 import { fetchPlayer, type Player } from '../api/client';
 import { useLoad } from '../api/useLoad';
-import { clearPlayerCaches } from '../game/storage';
-import { reloadCosmetics, setSupporter } from './cosmetics';
+import { setSupporter } from './cosmetics';
+import { forgetPlayer } from './forgetPlayer';
 
 interface SignedIn {
   account: Account | null;
@@ -26,10 +26,9 @@ export function usePlayer() {
 
   const setPlayer = useCallback((player: Player) => update((s) => ({ ...s, player })), [update]);
 
-  /** Another player is signed in here now (signed out, or a Google account that was already a player): what was cached for the old one no longer applies. */
-  const playerChanged = useCallback(() => {
-    clearPlayerCaches();
-    reloadCosmetics();
+  /** After signing out: this browser starts over as a new player. */
+  const afterSignOut = useCallback(() => {
+    forgetPlayer();
     reload();
   }, [reload]);
 
@@ -39,7 +38,7 @@ export function usePlayer() {
       if (result === 'switched') {
         // The Google account was already a player elsewhere: this browser uses that one now,
         // with this browser's anonymous games moved into it.
-        playerChanged();
+        reload();
         return;
       }
       update((s) => (s.account ? { ...s, account: { ...s.account, isAnonymous: false } } : s));
@@ -53,8 +52,8 @@ export function usePlayer() {
           // The old name stays on screen until the page is opened again.
         });
     },
-    [playerChanged, setPlayer, update],
+    [reload, setPlayer, update],
   );
 
-  return { state, reload, setPlayer, afterSignIn, playerChanged };
+  return { state, reload, setPlayer, afterSignIn, afterSignOut };
 }

@@ -1,5 +1,9 @@
+import { localDate } from '../game/daily';
+import type { Difficulty } from '../game/difficulty';
 import { capitalize } from '../game/format';
+import type { Hint } from '../game/hints';
 import type { PuzzleDef } from '../game/puzzleFile';
+import type { UnitRef } from '../game/rules';
 import { cachedIdToken, existingIdToken, idToken } from './auth';
 
 /**
@@ -17,9 +21,6 @@ import { cachedIdToken, existingIdToken, idToken } from './auth';
 export function warmUpApi(): void {
   fetch('/actuator/health/liveness', { cache: 'no-store' }).catch(() => {});
 }
-
-export const DIFFICULTIES = ['trivial', 'easy', 'medium', 'hard', 'expert', 'fiendish'] as const;
-export type Difficulty = (typeof DIFFICULTIES)[number];
 
 /** A puzzle as the API sends it (pidoku-api's PuzzleResponse). */
 export interface ApiPuzzle {
@@ -110,9 +111,6 @@ export interface Friend {
   /** Their current daily streak, as of the player's own date; null if it wasn't asked for. */
   currentStreak: number | null;
 }
-
-/** The difficulties each day has a daily of, easiest first (`pidoku.daily.difficulties` in the API). */
-export const DAILY_DIFFICULTIES = ['easy', 'medium', 'hard', 'expert', 'fiendish'] as const satisfies readonly Difficulty[];
 
 /** One player's ranked solve of a puzzle (pidoku-api's Leaderboard.Entry). */
 export interface LeaderboardEntry {
@@ -301,12 +299,6 @@ export async function fetchByShareCode(shareCode: string, signal?: AbortSignal):
   return toPuzzleDef(body);
 }
 
-/** YYYY-MM-DD in the device's own time zone (toISOString would give the UTC date). */
-export function localDate(now: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
 /** A puzzle from the random endpoint. */
 export interface RandomPuzzle {
   puzzle: PuzzleDef;
@@ -341,32 +333,6 @@ export async function startAttempt(puzzleId: number, restart = false): Promise<A
 /** Completes an attempt with the solved grid. The returned `elapsedMs` is the server-measured solve time. */
 export async function completeAttempt(attemptId: number, completion: Completion, signal?: AbortSignal): Promise<Attempt> {
   return request<Attempt>(`/api/attempts/${attemptId}/complete`, { method: 'POST', body: completion, token: await requireToken(), signal }, BUSY);
-}
-
-/** A row, column or box, 0-based (pidoku-engine's Unit). */
-export interface UnitRef {
-  type: 'row' | 'column' | 'box';
-  index: number;
-}
-
-/**
- * One hint step (pidoku-api's HintResponse), in the shape of the tutorial's explained steps. Only
- * what the step reveals is there: 1 the units, 2 also the technique and its pattern, 3 the answer.
- */
-export interface Hint {
-  step: 1 | 2 | 3;
-  units: UnitRef[];
-  strategy?: string;
-  pattern?: number[];
-  blockers?: number[];
-  /** The cell to fill (step 3); missing for a step that only clears candidates. */
-  cell?: number;
-  digit?: number;
-  eliminations?: { cell: number; digit: number }[];
-  text?: string;
-  /** The attempt's totals, this step included. */
-  hintsUsed: number;
-  hintPenaltyMs: number;
 }
 
 /**

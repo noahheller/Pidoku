@@ -2,10 +2,11 @@ import { ArrowLeft, ArrowRight, CircleAlert, GraduationCap, Lightbulb, Pencil, S
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { recordEvent } from '../api/events';
 import { gameReducer, isMistake, newGame, type GameAction } from '../game/game';
+import type { BoardHighlight } from '../game/hints';
 import { actionForKey } from '../game/keys';
 import { markTutorialSeen } from '../game/storage';
 import { highlightFor, isDone, lessons, nextStep, tutorialPuzzle, type Lesson } from '../tutorial/lessons';
-import { Board, type BoardHighlight } from './Board';
+import { Board } from './Board';
 import { Controls } from './Controls';
 import { NumberPad } from './NumberPad';
 import { PiSays } from './PiGuide';

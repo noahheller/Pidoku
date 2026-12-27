@@ -4,8 +4,7 @@ import { useLocation } from 'react-router';
 import { existingAccount } from '../api/auth';
 import { fetchStreak } from '../api/client';
 import { isSkipConfirmed, OLD_ORIGIN, SKIP_PHRASE } from '../game/domainMove';
-import { clearPlayerCaches, loadStreak, movedWithoutGoogle, setMovedWithoutGoogle } from '../game/storage';
-import { reloadCosmetics } from './cosmetics';
+import { loadStreak, movedWithoutGoogle, setMovedWithoutGoogle } from '../game/storage';
 import { GoogleButton } from './GoogleButton';
 import { arrivedFrom, flushThenLeave, forgetArrival, leave } from './useDomainMove';
 
@@ -147,13 +146,9 @@ export function MovedBanner() {
 
   if (kind === 'none' || !bannerPage(pathname)) return null;
 
-  const signedIn = (result: 'linked' | 'switched') => {
+  const signedIn = () => {
     setMovedWithoutGoogle(false);
     forgetArrival();
-    if (result === 'switched') {
-      clearPlayerCaches();
-      reloadCosmetics();
-    }
     // Every page here was showing the browser's own player: start again as the Google one.
     location.reload();
   };

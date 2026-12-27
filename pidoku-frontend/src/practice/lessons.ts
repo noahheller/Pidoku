@@ -1,8 +1,5 @@
 import type { ExplainedMove } from '../api/client';
-import type { BoardHighlight } from '../components/Board';
-import { cellsOfUnits } from '../game/hints';
 import type { DrillBoardDef, DrillMove } from '../game/practice';
-import { rulesFor } from '../game/rules';
 import file from './lessons.json';
 
 /**
@@ -57,21 +54,3 @@ export const TIERS: { id: string; label: string }[] = [
   { id: 'HARD', label: 'Hard' },
   { id: 'EXPERT', label: 'Expert' },
 ];
-
-/** What the board points at for a move: its units, its pattern, and the cell it fills or the cells it clears. */
-export function moveHighlight(size: number, move: ExplainedMove): BoardHighlight {
-  return {
-    area: cellsOfUnits(rulesFor(size), move.units),
-    pattern: move.pattern,
-    blockers: move.blockers,
-    target: move.cell,
-    cleared: [...new Set(move.eliminations.map((e) => e.cell))],
-  };
-}
-
-/** The notes once a move's eliminations are made. */
-export function notesAfter(notes: readonly number[], move: ExplainedMove): number[] {
-  const after = [...notes];
-  for (const { cell, digit } of move.eliminations) after[cell] &= ~(1 << digit);
-  return after;
-}
