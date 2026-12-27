@@ -88,9 +88,15 @@ public class Player {
         }
     }
 
-    /** Whether they have a supporter badge at {@code now}. Matches LeaderboardService's query. */
+    /** Whether they have a supporter badge at {@code now}. {@link #isSupporterSql} is the same check in SQL. */
     public boolean isSupporter(Instant now) {
         return supporterSince != null && (supporterUntil == null || supporterUntil.isAfter(now));
+    }
+
+    /** {@link #isSupporter} as a condition on the {@code players} row {@code alias}. The query needs a {@code :now}. */
+    public static String isSupporterSql(String alias) {
+        return "(%1$s.supporter_since IS NOT NULL AND (%1$s.supporter_until IS NULL OR %1$s.supporter_until > :now))"
+                .formatted(alias);
     }
 
     public void rename(DisplayName displayName) {

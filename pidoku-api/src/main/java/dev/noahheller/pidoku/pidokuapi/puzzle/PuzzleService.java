@@ -1,5 +1,6 @@
 package dev.noahheller.pidoku.pidokuapi.puzzle;
 
+import dev.noahheller.pidoku.pidokuapi.common.ShareCodeGenerator;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

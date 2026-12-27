@@ -1,9 +1,9 @@
 package dev.noahheller.pidoku.pidokuapi.breakdown;
 
-import dev.noahheller.pidoku.pidokuapi.attempt.HintResponse.CandidateRef;
-import dev.noahheller.pidoku.pidokuapi.attempt.HintResponse.UnitRef;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeResponses;
+import dev.noahheller.pidoku.pidokuapi.puzzle.CandidateRef;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
+import dev.noahheller.pidoku.pidokuapi.puzzle.UnitRef;
 
 import java.util.List;
 
@@ -128,7 +128,8 @@ public record PuzzleBreakdown(
      * @param skipped  the solver's eliminations before this move that the player's notes already
      *                 showed, so the tip moved on past them; 0 when it's the easiest move
      */
-    public record Tip(int move, boolean sameCell, boolean easier, Step step, List<Tip> then, int[] board, List<Answer> answers, int skipped) {
+    public record Tip(int move, boolean sameCell, boolean easier, Step step, List<Tip> then, int[] board,
+                      List<Answer> answers, int skipped) {
     }
 
     /**

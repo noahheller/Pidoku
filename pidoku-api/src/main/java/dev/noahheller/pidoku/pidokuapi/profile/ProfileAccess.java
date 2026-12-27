@@ -1,10 +1,13 @@
 package dev.noahheller.pidoku.pidokuapi.profile;
 
+import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
+import dev.noahheller.pidoku.pidokuapi.player.GoogleRequiredException;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.player.ProfileVisibility;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
+import java.time.Clock;
 import java.time.Instant;
 
 /**
@@ -15,9 +18,11 @@ import java.time.Instant;
 class ProfileAccess {
 
     private final JdbcClient jdbc;
+    private final Clock clock;
 
-    ProfileAccess(JdbcClient jdbc) {
+    ProfileAccess(JdbcClient jdbc, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
     /**
@@ -43,13 +48,13 @@ class ProfileAccess {
      * isn't private, or a public one. Someone else's needs a Google sign-in. A shadow-banned
      * player's (V20) is only theirs to see; to others it looks like a private one.
      *
-     * @throws GoogleSignInRequiredException if it's someone else's and the viewer is anonymous
-     * @throws ProfileNotFoundException      if there's no such player, or the viewer may not see them
+     * @throws GoogleRequiredException  if it's someone else's and the viewer is anonymous
+     * @throws ProfileNotFoundException if there's no such player, or the viewer may not see them
      */
-    Target target(Player viewer, boolean viewerUsesGoogle, long playerId) {
+    Target target(Player viewer, long playerId) {
         boolean you = viewer.getId() == playerId;
-        if (!you && !viewerUsesGoogle) {
-            throw new GoogleSignInRequiredException();
+        if (!you && !viewer.isGoogle()) {
+            throw new GoogleRequiredException("Sign in with Google to see other players' profiles.");
         }
         record Row(String displayName, String profileVisibility, String historyVisibility, Instant friendsSince,
                    Instant supporterSince, boolean banned) {
@@ -57,15 +62,15 @@ class ProfileAccess {
         // The badge as the leaderboards show it: from the first tip until any end date.
         Row row = jdbc.sql("""
                         SELECT p.display_name, p.profile_visibility, p.history_visibility, f.created_at AS friends_since,
-                               CASE WHEN p.supporter_until IS NULL OR p.supporter_until > now()
-                                    THEN p.supporter_since END AS supporter_since,
+                               CASE WHEN %s THEN p.supporter_since END AS supporter_since,
                                p.banned_at IS NOT NULL AS banned
                         FROM players p
                         LEFT JOIN friendships f ON f.player_id = :viewerId AND f.friend_id = p.id
                         WHERE p.id = :playerId
-                        """)
+                        """.formatted(Player.isSupporterSql("p")))
                 .param("viewerId", viewer.getId())
                 .param("playerId", playerId)
+                .param("now", SqlTimes.utc(clock.instant()))
                 .query(Row.class)
                 .optional()
                 .orElseThrow(() -> new ProfileNotFoundException(playerId));

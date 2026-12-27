@@ -1,4 +1,4 @@
-package dev.noahheller.pidoku.pidokuapi.puzzle;
+package dev.noahheller.pidoku.pidokuapi.common;
 
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;

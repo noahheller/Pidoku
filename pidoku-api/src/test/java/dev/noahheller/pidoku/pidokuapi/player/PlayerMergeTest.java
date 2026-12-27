@@ -5,6 +5,8 @@ import dev.noahheller.pidoku.pidokuapi.daily.DailySlot;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
 import dev.noahheller.pidoku.pidokuapi.support.IntegrationTest;
+import dev.noahheller.pidoku.pidokuapi.support.OverlappingRequests;
+import dev.noahheller.pidoku.pidokuapi.support.PlayerRows;
 import dev.noahheller.pidoku.pidokuapi.support.TestPuzzles;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +22,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -63,6 +66,9 @@ class PlayerMergeTest extends IntegrationTest {
 
     @Autowired
     DailyPuzzleService dailyPuzzleService;
+
+    @Autowired
+    PlatformTransactionManager transactionManager;
 
     LocalDate today;
     Puzzle puzzle;
@@ -342,6 +348,37 @@ class PlayerMergeTest extends IntegrationTest {
         assertThat(merge(googlePlayer("google-uid", "Noah"), "anonymous.anon-uid")).hasStatus(HttpStatus.NO_CONTENT);
 
         assertThat(count("SELECT count(*) FROM attempts WHERE player_id = ?", id("google-uid"))).isOne();
+    }
+
+    /** A table left out of the merge would keep its row, or lose it if the row goes with its player. */
+    @Test
+    void movesARowInEveryTableThatPointsAtPlayers() {
+        long google = addPlayer("google-uid", "Noah");
+        long anon = addPlayer("anon-uid", null);
+        PlayerRows rows = new PlayerRows(jdbc);
+        rows.addTo(anon, puzzle);
+        assertThat(rows.columnsWith(anon)).as("PlayerRows has a row for each").isEqualTo(rows.columns());
+
+        assertThat(merge(googlePlayer("google-uid", "Noah"), "anonymous.anon-uid")).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(rows.columnsWith(google)).isEqualTo(rows.columns());
+        assertThat(rows.columnsWith(anon)).isEmpty();
+        assertThat(count("SELECT count(*) FROM attempt_placements")).as("the solve's log goes with it").isOne();
+    }
+
+    @Test
+    void aDeletionArrivingMidMergeTakesTheMovedGamesToo() throws Exception {
+        addPlayer("google-uid", "Noah");
+        addPlayer("anon-uid", null);
+        solve("anon-uid", 100);
+
+        MvcTestResult deletion = new OverlappingRequests(jdbc, transactionManager).run(
+                () -> assertThat(merge(googlePlayer("google-uid", "Noah"), "anonymous.anon-uid")).hasStatus(HttpStatus.NO_CONTENT),
+                () -> mvc.delete().uri("/api/players/me").with(googlePlayer("google-uid", "Noah")).exchange());
+
+        assertThat(deletion).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(count("SELECT count(*) FROM attempts")).isZero();
+        assertThat(count("SELECT count(*) FROM players")).isZero();
     }
 
     @Test

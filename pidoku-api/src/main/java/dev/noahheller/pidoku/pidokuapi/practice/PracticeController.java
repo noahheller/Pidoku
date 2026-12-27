@@ -1,15 +1,18 @@
 package dev.noahheller.pidoku.pidokuapi.practice;
 
-import dev.noahheller.pidoku.pidokuapi.attempt.HintResponse.CandidateRef;
-import dev.noahheller.pidoku.pidokuapi.player.PlayerService;
+import dev.noahheller.pidoku.pidokuapi.common.Strategies;
+import dev.noahheller.pidoku.pidokuapi.player.CurrentPlayer;
+import dev.noahheller.pidoku.pidokuapi.player.Player;
+import dev.noahheller.pidoku.pidokuapi.practice.PracticeExceptions.UnknownStrategyException;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeResponses.Practice;
 import dev.noahheller.pidoku.pidokuapi.practice.PracticeResponses.Result;
+import dev.noahheller.pidoku.pidokuapi.puzzle.CandidateRef;
+import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
+import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,11 +34,9 @@ import java.util.List;
 public class PracticeController {
 
     private final PracticeService practiceService;
-    private final PlayerService playerService;
 
-    public PracticeController(PracticeService practiceService, PlayerService playerService) {
+    public PracticeController(PracticeService practiceService) {
         this.practiceService = practiceService;
-        this.playerService = playerService;
     }
 
     public record StartRequest(@NotNull String strategy) {
@@ -46,7 +47,7 @@ public class PracticeController {
      * remove ({@code eliminations}), not both.
      */
     public record AnswerRequest(Integer cell, Integer digit,
-                                @Size(max = 625) List<@NotNull CandidateRef> eliminations) {
+                                @Size(max = Grids.MAX_CELLS) List<@NotNull CandidateRef> eliminations) {
     }
 
     /** Which hint to show: 1 or 2 (see PracticeService.HINTS). */
@@ -55,8 +56,8 @@ public class PracticeController {
 
     /** Every technique with the player's progress at it, and how many free drills they have left. */
     @GetMapping
-    public Practice practice(@AuthenticationPrincipal Jwt token) {
-        return practiceService.practice(playerService.forToken(token));
+    public Practice practice(@CurrentPlayer Player player) {
+        return practiceService.practice(player);
     }
 
     /**
@@ -66,8 +67,8 @@ public class PracticeController {
      * the technique yet.
      */
     @PostMapping("/drills")
-    public PracticeResponses.Drill start(@AuthenticationPrincipal Jwt token, @Valid @RequestBody StartRequest request) {
-        return practiceService.start(playerService.forToken(token), PracticeExceptions.strategy(request.strategy()));
+    public PracticeResponses.Drill start(@Valid @RequestBody StartRequest request, @CurrentPlayer Player player) {
+        return practiceService.start(player, strategy(request.strategy()));
     }
 
     /**
@@ -76,10 +77,8 @@ public class PracticeController {
      * finished; 400 if the answer doesn't fit the board.
      */
     @PostMapping("/drills/{id}/answer")
-    public Result answer(@AuthenticationPrincipal Jwt token, @PathVariable long id,
-                         @Valid @RequestBody AnswerRequest request) {
-        return practiceService.answer(playerService.forToken(token), id,
-                request.cell(), request.digit(), request.eliminations());
+    public Result answer(@PathVariable long id, @Valid @RequestBody AnswerRequest request, @CurrentPlayer Player player) {
+        return practiceService.answer(player, id, request.cell(), request.digit(), request.eliminations());
     }
 
     /**
@@ -88,15 +87,15 @@ public class PracticeController {
      * than 1 or 2.
      */
     @PostMapping("/drills/{id}/hint")
-    public PracticeResponses.Hint hint(@AuthenticationPrincipal Jwt token, @PathVariable long id,
-                                       @Valid @RequestBody HintRequest request) {
-        return practiceService.hint(playerService.forToken(token), id, request.level());
+    public PracticeResponses.Hint hint(@PathVariable long id, @Valid @RequestBody HintRequest request,
+                                       @CurrentPlayer Player player) {
+        return practiceService.hint(player, id, request.level());
     }
 
     /** Gives up on a drill: finishes it and returns the move to learn from. */
     @PostMapping("/drills/{id}/reveal")
-    public Result reveal(@AuthenticationPrincipal Jwt token, @PathVariable long id) {
-        return practiceService.reveal(playerService.forToken(token), id);
+    public Result reveal(@PathVariable long id, @CurrentPlayer Player player) {
+        return practiceService.reveal(player, id);
     }
 
     /**
@@ -104,21 +103,26 @@ public class PracticeController {
      * it leaves), for supporters. 403 for anyone else; 404 if the technique has none.
      */
     @GetMapping("/combos/{strategy}")
-    public JsonNode combo(@AuthenticationPrincipal Jwt token, @PathVariable String strategy) {
-        return practiceService.combo(playerService.forToken(token), PracticeExceptions.strategy(strategy));
+    public JsonNode combo(@PathVariable String strategy, @CurrentPlayer Player player) {
+        return practiceService.combo(player, strategy(strategy));
     }
 
     /** Marks the technique's combo lesson finished. 204; 403 and 404 as for getting it. */
     @PutMapping("/combos/{strategy}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void completeCombo(@AuthenticationPrincipal Jwt token, @PathVariable String strategy) {
-        practiceService.completeCombo(playerService.forToken(token), PracticeExceptions.strategy(strategy));
+    public void completeCombo(@PathVariable String strategy, @CurrentPlayer Player player) {
+        practiceService.completeCombo(player, strategy(strategy));
     }
 
     /** Marks the technique's lesson finished. 204; doing it again changes nothing. */
     @PutMapping("/lessons/{strategy}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void completeLesson(@AuthenticationPrincipal Jwt token, @PathVariable String strategy) {
-        practiceService.completeLesson(playerService.forToken(token), PracticeExceptions.strategy(strategy));
+    public void completeLesson(@PathVariable String strategy, @CurrentPlayer Player player) {
+        practiceService.completeLesson(player, strategy(strategy));
+    }
+
+    /** @throws UnknownStrategyException if the engine has no technique with this name */
+    private static StrategyEnum strategy(String name) {
+        return Strategies.find(name).orElseThrow(() -> new UnknownStrategyException(name));
     }
 }

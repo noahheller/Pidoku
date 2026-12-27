@@ -3,15 +3,14 @@ package dev.noahheller.pidoku.pidokuapi.breakdown;
 import dev.noahheller.pidoku.pidokuapi.breakdown.PlayerPatterns.Example;
 import dev.noahheller.pidoku.pidokuapi.breakdown.PlayerPatterns.Technique;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
+import dev.noahheller.pidoku.pidokuapi.player.SupportersOnlyException;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
 import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService;
 import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService.KeptSolve;
-import dev.noahheller.pidoku.pidokuapi.web.ApiException;
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.comparison.PlayerLog;
 import dev.noahheller.pidokuengine.comparison.SolveComparison;
 import dev.noahheller.pidokuengine.comparison.SolvePatterns;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -48,7 +47,9 @@ public class PatternsService {
     }
 
     PlayerPatterns forPlayer(Player player, Duration budget) {
-        if (!player.isSupporter(clock.instant())) throw new SupportersOnlyException();
+        if (!player.isSupporter(clock.instant())) {
+            throw new SupportersOnlyException("Your patterns are a thank-you for supporters.");
+        }
         List<KeptSolve> kept = solveLogs.recent(player, MAX_SOLVES);
         List<KeptSolve> known = kept.stream().filter(k -> k.log().marks().notesKnown()).toList();
 
@@ -56,11 +57,15 @@ public class PatternsService {
         List<SolvePatterns.Solve> solves = new ArrayList<>(known.size());
         for (KeptSolve k : known) {
             Duration left = Duration.ofNanos(deadline - System.nanoTime());
-            if (!left.isPositive()) break;
+            if (!left.isPositive()) {
+                break;
+            }
             boolean cutShort = left.compareTo(BreakdownService.COMPARISON_BUDGET) < 0;
             SolveComparison comparison = compare(k, cutShort ? left : BreakdownService.COMPARISON_BUDGET);
             // Out of time for all of them partway through this one: it wasn't read.
-            if (cutShort && !comparison.withinBudget()) break;
+            if (cutShort && !comparison.withinBudget()) {
+                break;
+            }
             solves.add(read(k, comparison));
         }
         SolvePatterns patterns = SolvePatterns.of(solves);
@@ -90,13 +95,5 @@ public class PatternsService {
                 .map(k -> new Example(k.shareCode(), k.difficulty(), k.completedAt()))
                 .toList();
         return new Technique(t.strategy().name(), t.times(), t.heldUp(), t.own(), t.puzzles(), t.elsewhere(), examples);
-    }
-
-    /** Patterns are a thank-you for supporters, and only their solves are kept. 403. */
-    static class SupportersOnlyException extends ApiException {
-
-        SupportersOnlyException() {
-            super(HttpStatus.FORBIDDEN, "Your patterns are a thank-you for supporters.");
-        }
     }
 }

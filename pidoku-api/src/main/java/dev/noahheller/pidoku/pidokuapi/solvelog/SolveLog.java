@@ -85,9 +85,13 @@ public record SolveLog(List<Placement> placements, List<Long> hints, Marks marks
 
     /** {@link #parse(List, List, Puzzle)} for a puzzle read as columns: its size, givens and solution (flat, row-major). */
     static Optional<SolveLog> parse(List<List<Long>> placements, List<Long> hints, int size, int[] givens, int[] solution) {
-        if (placements == null || placements.isEmpty() || placements.size() > MAX_PLACEMENTS) return Optional.empty();
+        if (placements == null || placements.isEmpty() || placements.size() > MAX_PLACEMENTS) {
+            return Optional.empty();
+        }
         List<Long> hintTimes = hints == null ? List.of() : hints;
-        if (hintTimes.size() > MAX_HINTS || !inOrder(hintTimes)) return Optional.empty();
+        if (hintTimes.size() > MAX_HINTS || !inOrder(hintTimes)) {
+            return Optional.empty();
+        }
 
         PidokuRules rules = new PidokuRules(size);
         Map<Integer, Integer> last = new HashMap<>();
@@ -95,9 +99,13 @@ public record SolveLog(List<Placement> placements, List<Long> hints, Marks marks
         List<Placement> parsed = new ArrayList<>(placements.size());
         for (List<Long> entry : placements) {
             // Not contains(null): immutable lists throw on it.
-            if (entry == null || entry.size() != 3 || entry.stream().anyMatch(Objects::isNull)) return Optional.empty();
+            if (entry == null || entry.size() != 3 || entry.stream().anyMatch(Objects::isNull)) {
+                return Optional.empty();
+            }
             long t = entry.get(0), cell = entry.get(1), digit = entry.get(2);
-            if (t < previous || t > MAX_TIME_MS) return Optional.empty();
+            if (t < previous || t > MAX_TIME_MS) {
+                return Optional.empty();
+            }
             if (cell == Placement.RESUMED && digit == PidokuRules.EMPTY) {
                 previous = t;
                 parsed.add(Placement.resumed(t));
@@ -106,14 +114,20 @@ public record SolveLog(List<Placement> placements, List<Long> hints, Marks marks
                 last.clear();
                 continue;
             }
-            if (cell < 0 || cell >= (long) size * size || givens[(int) cell] != PidokuRules.EMPTY) return Optional.empty();
-            if (digit < 0 || digit > size || (digit != PidokuRules.EMPTY && !rules.isPlayableValue((int) digit))) return Optional.empty();
+            if (cell < 0 || cell >= (long) size * size || givens[(int) cell] != PidokuRules.EMPTY) {
+                return Optional.empty();
+            }
+            if (digit < 0 || digit > size || (digit != PidokuRules.EMPTY && !rules.isPlayableValue((int) digit))) {
+                return Optional.empty();
+            }
             previous = t;
             last.put((int) cell, (int) digit);
             parsed.add(new Placement(t, (int) cell, (int) digit));
         }
         for (Map.Entry<Integer, Integer> cell : last.entrySet()) {
-            if (cell.getValue() != solution[cell.getKey()]) return Optional.empty();
+            if (cell.getValue() != solution[cell.getKey()]) {
+                return Optional.empty();
+            }
         }
         return Optional.of(new SolveLog(parsed, hintTimes));
     }
@@ -132,7 +146,9 @@ public record SolveLog(List<Placement> placements, List<Long> hints, Marks marks
     private static boolean inOrder(List<Long> times) {
         long previous = 0;
         for (Long t : times) {
-            if (t == null || t < previous || t > MAX_TIME_MS) return false;
+            if (t == null || t < previous || t > MAX_TIME_MS) {
+                return false;
+            }
             previous = t;
         }
         return true;

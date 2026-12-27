@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import partyServiceSource from '../../../pidoku-api/src/main/java/dev/noahheller/pidoku/pidokuapi/party/PartyService.java?raw';
 import type { PartyMember } from '../api/client';
-import shareCodeSource from '../../../pidoku-api/src/main/java/dev/noahheller/pidoku/pidokuapi/puzzle/ShareCodeGenerator.java?raw';
+import shareCodeSource from '../../../pidoku-api/src/main/java/dev/noahheller/pidoku/pidokuapi/common/ShareCodeGenerator.java?raw';
 import { carriedRaceSolve, filledCorrectly, FREE_PARTIES, MAX_PARTY_PUZZLES, msSince, normalizePartyCode, PARTY_CODE_ALPHABET, PARTY_CODE_LENGTH, PARTY_WINDOW_DAYS, partiesLeftText, raceProgress, raceStanding, secondsUntil, serverOffsetMs } from './party';
 
 describe('the limits mirror the API', () => {

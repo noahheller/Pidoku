@@ -1,11 +1,18 @@
 package dev.noahheller.pidoku.pidokuapi.puzzle;
 
+import dev.noahheller.pidokuengine.BoardPosition;
+
+import java.util.List;
+
 /**
  * Converts between the engine's {@code int[row][col]} grids and the stored form: one character per
  * cell, row-major, with {@code 0} for an empty cell. Pidoku digits are all single decimal digits,
  * so one character per cell works for every board size.
  */
 public final class Grids {
+
+    /** The most cells a board can have: 25x25, the largest square size before pi's first 0, which marks an empty cell. */
+    public static final int MAX_CELLS = 25 * 25;
 
     private Grids() {
     }
@@ -52,6 +59,11 @@ public final class Grids {
             grid[i / size][i % size] = cells[i];
         }
         return grid;
+    }
+
+    /** The cells' row-major indices on a board of this size. */
+    public static List<Integer> indices(List<BoardPosition> positions, int size) {
+        return positions.stream().map(position -> position.index(size)).toList();
     }
 
     /** Number of non-empty cells in an encoded grid. */

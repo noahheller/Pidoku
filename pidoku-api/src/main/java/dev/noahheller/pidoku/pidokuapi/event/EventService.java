@@ -1,5 +1,6 @@
 package dev.noahheller.pidoku.pidokuapi.event;
 
+import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.web.ApiException;
 import org.springframework.http.HttpStatus;
@@ -8,7 +9,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -46,7 +46,7 @@ public class EventService {
      * Records the player's events. A puzzle id that doesn't exist is recorded as no puzzle rather
      * than refused, so one stale event doesn't sink the batch.
      *
-     * @throws ApiException 400 if a detail is too long
+     * @throws ApiException 400 if a detail is too long or has a NUL character, which Postgres can't store
      */
     @Transactional
     public void record(Player player, List<NewEvent> events) {
@@ -57,6 +57,9 @@ public class EventService {
                 throw new ApiException(HttpStatus.BAD_REQUEST,
                         "An event's detail can be at most " + MAX_DETAIL_LENGTH + " characters of JSON.");
             }
+            if (detail.contains("\\u0000")) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "An event's detail can't contain a NUL character.");
+            }
             jdbc.sql("""
                             INSERT INTO events (player_id, type, puzzle_id, detail, created_at)
                             VALUES (:player, :type, (SELECT id FROM puzzles WHERE id = :puzzle), CAST(:detail AS jsonb), :at)
@@ -65,14 +68,16 @@ public class EventService {
                     .param("type", event.type().id())
                     .param("puzzle", event.puzzleId())
                     .param("detail", detail)
-                    .param("at", Timestamp.from(occurredAt(event.occurredAt(), now)))
+                    .param("at", SqlTimes.utc(occurredAt(event.occurredAt(), now)))
                     .update();
         }
     }
 
     /** When the event happened, as claimed but never in the future or more than {@link #MAX_DELAY} ago. */
     static Instant occurredAt(Instant claimed, Instant now) {
-        if (claimed == null || claimed.isAfter(now)) return now;
+        if (claimed == null || claimed.isAfter(now)) {
+            return now;
+        }
         Instant earliest = now.minus(MAX_DELAY);
         return claimed.isBefore(earliest) ? earliest : claimed;
     }

@@ -1,8 +1,11 @@
 package dev.noahheller.pidoku.pidokuapi.attempt;
 
+import dev.noahheller.pidoku.pidokuapi.common.Strategies;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
+import dev.noahheller.pidoku.pidokuapi.puzzle.CandidateRef;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
+import dev.noahheller.pidoku.pidokuapi.puzzle.UnitRef;
 import dev.noahheller.pidokuengine.BoardPosition;
 import dev.noahheller.pidokuengine.PidokuRules;
 import dev.noahheller.pidokuengine.explain.Explanation;
@@ -12,12 +15,10 @@ import dev.noahheller.pidokuengine.solving.DifficultyScorer;
 import dev.noahheller.pidokuengine.solving.HumanPidokuSolver;
 import dev.noahheller.pidokuengine.solving.HumanPidokuSolver.NextMove;
 import dev.noahheller.pidokuengine.strategy.Move;
-import dev.noahheller.pidokuengine.strategy.StrategyEnum;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -74,8 +75,11 @@ public class HintService {
         List<Integer> wrong = new ArrayList<>();
         boolean full = true;
         for (int i = 0; i < values.length; i++) {
-            if (values[i] == 0) full = false;
-            else if (values[i] != solution[i]) wrong.add(i);
+            if (values[i] == 0) {
+                full = false;
+            } else if (values[i] != solution[i]) {
+                wrong.add(i);
+            }
         }
         if (!wrong.isEmpty()) {
             throw new WrongDigitsException(wrong);
@@ -96,7 +100,7 @@ public class HintService {
 
         List<int[]> eliminations = next.move().isPlacement() ? List.of()
                 : next.move().getEliminations().stream()
-                        .map(c -> new int[]{index(c.position(), size), c.value()})
+                        .map(c -> new int[]{c.position().index(size), c.value()})
                         .toList();
         int step = attempt.revealHint(key(next, size), eliminations, isElimination(attempt.getLastHint()));
         return response(explanation, step, size, attempt);
@@ -104,15 +108,12 @@ public class HintService {
 
     /** The move hinted last time, if it can still be made on this board and the notes don't show it made. */
     private static Optional<NextMove> sameMoveAsLastTime(SolverSearchState state, LastHint last, int[] notes, int size) {
-        if (last == null) return Optional.empty();
-        StrategyEnum strategy;
-        try {
-            strategy = StrategyEnum.valueOf(last.key().substring(0, last.key().indexOf(':')));
-        } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
+        if (last == null) {
             return Optional.empty();
         }
-        return strategy.getStrategy().findAll(state).stream()
-                .map(move -> new NextMove(strategy, move, DifficultyScorer.moveCost(strategy, move, state.getRules()), 0))
+        return Strategies.find(last.key().split(":", 2)[0]).stream()
+                .flatMap(strategy -> strategy.getStrategy().findAll(state).stream()
+                        .map(move -> new NextMove(strategy, move, DifficultyScorer.moveCost(strategy, move, state.getRules()), 0)))
                 .filter(candidate -> key(candidate, size).equals(last.key()))
                 .filter(candidate -> candidate.move().isPlacement() || !madeInNotes(candidate.move(), notes, size))
                 .findFirst();
@@ -133,10 +134,14 @@ public class HintService {
 
     /** Every cell the elimination clears has notes, and none of them has the digit cleared. */
     private static boolean madeInNotes(Move move, int[] notes, int size) {
-        if (notes == null) return false;
+        if (notes == null) {
+            return false;
+        }
         for (Move.Candidate candidate : move.getEliminations()) {
-            int cellNotes = notes[index(candidate.position(), size)];
-            if (cellNotes == 0 || (cellNotes & (1 << candidate.value())) != 0) return false;
+            int cellNotes = notes[candidate.position().index(size)];
+            if (cellNotes == 0 || (cellNotes & (1 << candidate.value())) != 0) {
+                return false;
+            }
         }
         return true;
     }
@@ -150,18 +155,15 @@ public class HintService {
     private static String key(NextMove next, int size) {
         Move move = next.move();
         String what = move.isPlacement()
-                ? index(move.getPosition(), size) + "=" + move.getValue()
+                ? move.getPosition().index(size) + "=" + move.getValue()
                 : move.getEliminations().stream()
-                        .map(c -> index(c.position(), size) + "-" + c.value())
+                        .map(c -> c.position().index(size) + "-" + c.value())
                         .sorted()
                         .collect(Collectors.joining(","));
         return next.strategy().name() + ":" + what;
     }
 
     private static HintResponse response(Explanation explanation, int step, int size, Attempt attempt) {
-        List<HintResponse.UnitRef> units = explanation.units().stream()
-                .map(u -> new HintResponse.UnitRef(u.type().name().toLowerCase(), u.index()))
-                .toList();
         boolean what = step >= 2;
         boolean answer = step >= 3;
         // For a single the pattern is the target itself, so it waits for the answer step.
@@ -169,27 +171,15 @@ public class HintService {
                 : explanation.pattern().stream().filter(p -> !p.equals(explanation.cell())).toList();
         return new HintResponse(
                 step,
-                units,
+                explanation.units().stream().map(UnitRef::of).toList(),
                 what ? explanation.strategy().name() : null,
-                what ? indices(pattern, size) : null,
-                what ? indices(explanation.blockers(), size) : null,
-                answer && explanation.cell() != null ? index(explanation.cell(), size) : null,
+                what ? Grids.indices(pattern, size) : null,
+                what ? Grids.indices(explanation.blockers(), size) : null,
+                answer && explanation.cell() != null ? explanation.cell().index(size) : null,
                 answer && explanation.isPlacement() ? explanation.digit() : null,
-                answer ? explanation.eliminations().stream()
-                        .sorted(Comparator.comparingInt((Move.Candidate c) -> index(c.position(), size))
-                                .thenComparingInt(Move.Candidate::value))
-                        .map(c -> new HintResponse.CandidateRef(index(c.position(), size), c.value()))
-                        .toList() : null,
+                answer ? CandidateRef.inOrder(explanation.eliminations(), size) : null,
                 answer ? explanation.text() : null,
                 attempt.getHintsUsed(),
                 attempt.getHintPenaltyMs());
-    }
-
-    private static List<Integer> indices(List<BoardPosition> positions, int size) {
-        return positions.stream().map(p -> index(p, size)).toList();
-    }
-
-    private static int index(BoardPosition position, int size) {
-        return position.getRow() * size + position.getCol();
     }
 }

@@ -1,8 +1,7 @@
 package dev.noahheller.pidoku.pidokuapi.attempt;
 
-import dev.noahheller.pidoku.pidokuapi.player.PlayerService;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
+import dev.noahheller.pidoku.pidokuapi.player.CurrentPlayer;
+import dev.noahheller.pidoku.pidokuapi.player.Player;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -13,11 +12,9 @@ import java.util.List;
 public class RecentController {
 
     private final RecentService recentService;
-    private final PlayerService playerService;
 
-    public RecentController(RecentService recentService, PlayerService playerService) {
+    public RecentController(RecentService recentService) {
         this.recentService = recentService;
-        this.playerService = playerService;
     }
 
     /**
@@ -25,7 +22,7 @@ public class RecentController {
      * then the latest solves with their times. Dailies are included.
      */
     @GetMapping("/api/players/me/recent")
-    public List<RecentPuzzle> recent(@AuthenticationPrincipal Jwt token) {
-        return recentService.recent(playerService.forToken(token));
+    public List<RecentPuzzle> recent(@CurrentPlayer Player player) {
+        return recentService.recent(player);
     }
 }

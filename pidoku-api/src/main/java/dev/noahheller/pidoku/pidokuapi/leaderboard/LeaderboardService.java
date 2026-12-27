@@ -1,6 +1,7 @@
 package dev.noahheller.pidoku.pidokuapi.leaderboard;
 
 import dev.noahheller.pidoku.pidokuapi.attempt.AttemptSql;
+import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
 import dev.noahheller.pidoku.pidokuapi.daily.DailyProperties;
 import dev.noahheller.pidoku.pidokuapi.daily.DailyPuzzle;
 import dev.noahheller.pidoku.pidokuapi.daily.DailyPuzzleService;
@@ -16,13 +17,13 @@ import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
  * Leaderboards, computed from attempts on every request (like streaks, nothing is stored): one per
@@ -31,10 +32,11 @@ import java.util.Optional;
  * <p>Each player is ranked by their first finished attempt at the puzzle, timed by the game's own
  * clock ({@code active_ms}, paused while the tab is hidden), or by the server's wall-clock
  * {@code elapsed_ms} for solves recorded without one, plus {@code penalty_ms}: 12 s x mistakes²
- * and the hints' penalties (see {@code Penalties}); replays are recorded but don't rank. Late solves rank too, marked as late.
- * A player who started the puzzle before its date began anywhere (it was a pool puzzle before
- * migration V5) isn't ranked, since they could have seen it in advance. Solving an old daily later,
- * through a share link, does rank: the board is about the puzzle, not the day (unlike streaks).
+ * and the hints' penalties (see {@code Penalties}); replays are recorded but don't rank. Late solves
+ * rank too, marked as late. A player who started the puzzle before its date began anywhere (it was a
+ * pool puzzle before migration V5) isn't ranked, since they could have seen it in advance. Solving an
+ * old daily later, through a share link, does rank: the board is about the puzzle, not the day
+ * (unlike streaks).
  *
  * <p>Two rankings: fastest overall, with the penalties added, and clean, which ranks only solves
  * with no mistakes and no hints.
@@ -69,13 +71,15 @@ public class LeaderboardService {
     private final DailyPuzzleService dailyPuzzleService;
     private final PuzzleService puzzleService;
     private final List<Difficulty> dailyDifficulties;
+    private final Clock clock;
 
     public LeaderboardService(JdbcClient jdbc, DailyPuzzleService dailyPuzzleService, PuzzleService puzzleService,
-                              DailyProperties dailyProperties) {
+                              DailyProperties dailyProperties, Clock clock) {
         this.jdbc = jdbc;
         this.dailyPuzzleService = dailyPuzzleService;
         this.puzzleService = puzzleService;
         this.dailyDifficulties = dailyProperties.difficulties();
+        this.clock = clock;
     }
 
     /**
@@ -83,16 +87,25 @@ public class LeaderboardService {
      * viewer's friends: one query for all of them. Counted like {@link #forDaily}: each player's
      * first solve, by the game's timer, leaving out solves started before the date began anywhere.
      *
-     * @param viewer the signed-in player, for the friends' numbers; empty when signed out
+     * @param viewer for the friends' numbers and their own solve; neither is given when signed out
      * @throws PuzzleNotFoundException if the date hasn't begun anywhere
      */
     @Transactional(readOnly = true)
-    public DailySummary summary(LocalDate date, Optional<Player> viewer) {
+    public DailySummary summary(LocalDate date, Viewer viewer) {
         if (!dailyPuzzleService.hasBegunSomewhere(date)) {
             throw new PuzzleNotFoundException("There are no daily puzzles for " + date + " yet.");
         }
-        long viewerId = viewer.map(Player::getId).orElse(-1L);
-        List<SummaryRow> rows = jdbc.sql("""
+        List<DailySummary.Daily> dailies = summaryRows(date, viewer).stream()
+                .map(row -> row.toDaily(viewer.signedIn()))
+                // Only today's daily difficulties: a date can still hold one since dropped from config (V7).
+                .filter(daily -> dailyDifficulties.contains(daily.difficulty()))
+                .sorted(Comparator.comparing(DailySummary.Daily::difficulty))
+                .toList();
+        return new DailySummary(date, dailies);
+    }
+
+    private List<SummaryRow> summaryRows(LocalDate date, Viewer viewer) {
+        return jdbc.sql("""
                         WITH dailies AS (
                             SELECT difficulty, puzzle_id FROM daily_puzzles WHERE puzzle_date = :date
                         ),
@@ -151,19 +164,10 @@ public class LeaderboardService {
                         LEFT JOIN mine m ON m.puzzle_id = d.puzzle_id
                         """.formatted(AttemptSql.RANKED_MS, LISTED, AttemptSql.GAME_MS))
                 .param("date", date)
-                .param("opensAt", OffsetDateTime.ofInstant(DailyPuzzleService.opensAt(date), ZoneOffset.UTC))
-                .param("viewerId", viewerId)
+                .param("opensAt", SqlTimes.utc(DailyPuzzleService.opensAt(date)))
+                .param("viewerId", viewer.idForSql())
                 .query(SummaryRow.class)
                 .list();
-
-        boolean signedIn = viewer.isPresent();
-        List<DailySummary.Daily> dailies = rows.stream()
-                .map(row -> row.toDaily(signedIn))
-                // Only today's daily difficulties: a date can still hold one since dropped from config (V7).
-                .filter(daily -> dailyDifficulties.contains(daily.difficulty()))
-                .sorted(Comparator.comparing(DailySummary.Daily::difficulty))
-                .toList();
-        return new DailySummary(date, dailies);
     }
 
     /** One daily's row of the summary query. */
@@ -187,24 +191,16 @@ public class LeaderboardService {
     }
 
     /**
-     * @param viewer      the signed-in player, whose own entry is marked; empty when signed out
-     * @param friendsOnly rank only the viewer and their friends (needs a viewer)
-     * @param cleanOnly   rank only solves with no mistakes and no hints. Still each player's first solve: a
-     *                    clean replay after a solve with mistakes doesn't count.
-     * @param autoNotes   also rank solves that used Auto notes. Without it they're left out, except
-     *                    the viewer's own: a marker, not a penalty, but hidden by default so the
-     *                    board first compares solves that kept their own notes.
+     * A daily's leaderboard. Solves started before its date began anywhere don't rank.
+     *
      * @throws PuzzleNotFoundException if the slot has no daily, or its date hasn't begun anywhere
      */
     @Transactional(readOnly = true)
-    public Leaderboard forDaily(DailySlot slot, Optional<Player> viewer, boolean friendsOnly, boolean cleanOnly,
-                                boolean autoNotes) {
+    public Leaderboard forDaily(DailySlot slot, Viewer viewer, LeaderboardFilter filter) {
         DailyPuzzle daily = dailyPuzzleService.inSlot(slot)
                 .orElseThrow(() -> new PuzzleNotFoundException(
                         "There's no " + slot.difficulty().id() + " daily puzzle for " + slot.date() + "."));
-        Puzzle puzzle = daily.getPuzzle();
-        return rank(puzzle, slot.date(), DailyPuzzleService.opensAt(slot.date()), viewer, friendsOnly, cleanOnly,
-                autoNotes);
+        return rank(daily.getPuzzle(), slot.date(), viewer, filter);
     }
 
     /**
@@ -217,28 +213,48 @@ public class LeaderboardService {
      *                                 begun anywhere
      */
     @Transactional(readOnly = true)
-    public Leaderboard forPuzzle(String shareCode, Optional<Player> viewer, boolean friendsOnly, boolean cleanOnly,
-                                 boolean autoNotes) {
+    public Leaderboard forPuzzle(String shareCode, Viewer viewer, LeaderboardFilter filter) {
         Puzzle puzzle = puzzleService.byShareCode(shareCode);
         Optional<LocalDate> dailyDate = puzzleService.dailyDate(puzzle);
         if (dailyDate.isPresent() && !dailyPuzzleService.hasBegunSomewhere(dailyDate.get())) {
             throw PuzzleNotFoundException.forShareCode(shareCode);
         }
-        return rank(puzzle, dailyDate.orElse(null), dailyDate.map(DailyPuzzleService::opensAt).orElse(null),
-                viewer, friendsOnly, cleanOnly, autoNotes);
+        return rank(puzzle, dailyDate.orElse(null), viewer, filter);
     }
 
     /**
      * Ranks one puzzle's solves: each player's first finished attempt, by the game's time plus the
      * penalties.
      *
-     * @param dailyDate the date it's the daily for, or null if it isn't a daily
-     * @param opensAt   solves started before this don't rank; null to rank them all
+     * @param dailyDate the date it's the daily for: solves started before it began anywhere don't
+     *                  rank. Null if it isn't a daily, which ranks them all
      */
-    private Leaderboard rank(Puzzle puzzle, LocalDate dailyDate, Instant opensAt, Optional<Player> viewer,
-                             boolean friendsOnly, boolean cleanOnly, boolean autoNotes) {
-        long viewerId = viewer.map(Player::getId).orElse(-1L);
-        boolean viewerGoogle = viewer.map(Player::isGoogle).orElse(false);
+    private Leaderboard rank(Puzzle puzzle, LocalDate dailyDate, Viewer viewer, LeaderboardFilter filter) {
+        Instant opensAt = dailyDate == null ? null : DailyPuzzleService.opensAt(dailyDate);
+        List<Row> rows = rows(puzzle, opensAt, viewer, filter);
+        List<Leaderboard.Entry> entries = rows.stream()
+                .filter(row -> row.position() <= TOP)
+                .map(row -> row.toEntry(viewer))
+                .toList();
+        int total = rows.isEmpty() ? 0 : (int) rows.getFirst().total();
+        boolean signInToRank = viewer.signedIn() && !viewer.google();
+        return new Leaderboard(dailyDate, puzzle.getDifficulty(), puzzle.getShareCode(), filter.friendsOnly(), filter.cleanOnly(),
+                filter.autoNotes(), total, entries, first(rows, row -> viewer.is(row.playerId()), viewer),
+                first(rows, Row::fastestClean, viewer), signInToRank);
+    }
+
+    /** The best-placed row that matches, as an entry; null if none does. */
+    private static Leaderboard.Entry first(List<Row> rows, Predicate<Row> matches, Viewer viewer) {
+        return rows.stream().filter(matches).findFirst().map(row -> row.toEntry(viewer)).orElse(null);
+    }
+
+    /**
+     * The top of the ranking, in order, plus the viewer's own row and the fastest clean ones wherever
+     * they are.
+     *
+     * @param opensAt solves started before this don't rank; null to rank them all
+     */
+    private List<Row> rows(Puzzle puzzle, Instant opensAt, Viewer viewer, LeaderboardFilter filter) {
         StatementSpec query = jdbc.sql("""
                         WITH firsts AS (
                             SELECT DISTINCT ON (a.player_id)
@@ -254,9 +270,7 @@ public class LeaderboardService {
                         ranked AS (
                             SELECT f.player_id, p.display_name, p.profile_visibility, f.elapsed_ms, f.penalty_ms,
                                    f.mistakes, f.hints_used, f.auto_notes_used, f.late,
-                                   -- Matches Player.isSupporter.
-                                   (p.supporter_since IS NOT NULL
-                                    AND (p.supporter_until IS NULL OR p.supporter_until > now())) AS supporter,
+                                   %s AS supporter,
                                    f.player_id IN (SELECT friend_id FROM friendships WHERE player_id = :viewerId) AS friend,
                                    COALESCE(f.mistakes = 0 AND f.hints_used = 0 AND f.ranked_ms
                                             = MIN(f.ranked_ms) FILTER (WHERE f.mistakes = 0 AND f.hints_used = 0) OVER (),
@@ -267,13 +281,13 @@ public class LeaderboardService {
                             FROM firsts f
                             JOIN players p ON p.id = f.player_id
                             WHERE %s
-                        """.formatted(AttemptSql.GAME_MS, AttemptSql.RANKED_MS, LISTED) + (opensAt != null ? """
+                        """.formatted(AttemptSql.GAME_MS, AttemptSql.RANKED_MS, Player.isSupporterSql("p"), LISTED) + (opensAt != null ? """
                               AND f.started_at >= :opensAt
-                        """ : "") + (cleanOnly ? """
+                        """ : "") + (filter.cleanOnly() ? """
                               AND f.mistakes = 0 AND f.hints_used = 0
-                        """ : "") + (autoNotes ? "" : """
+                        """ : "") + (filter.autoNotes() ? "" : """
                               AND (NOT f.auto_notes_used OR f.player_id = :viewerId)
-                        """) + (friendsOnly ? """
+                        """) + (filter.friendsOnly() ? """
                               AND (f.player_id = :viewerId
                                    OR f.player_id IN (SELECT friend_id FROM friendships WHERE player_id = :viewerId))
                         """ : "") + """
@@ -283,41 +297,26 @@ public class LeaderboardService {
                         ORDER BY position
                         """)
                 .param("puzzleId", puzzle.getId())
-                .param("viewerId", viewerId)
+                .param("viewerId", viewer.idForSql())
+                .param("now", SqlTimes.utc(clock.instant()))
                 .param("top", TOP);
         if (opensAt != null) {
-            query = query.param("opensAt", OffsetDateTime.ofInstant(opensAt, ZoneOffset.UTC));
+            query = query.param("opensAt", SqlTimes.utc(opensAt));
         }
-        List<Row> rows = query.query(Row.class).list();
-
-        List<Leaderboard.Entry> entries = rows.stream()
-                .filter(row -> row.position() <= TOP)
-                .map(row -> row.toEntry(viewerId, viewerGoogle))
-                .toList();
-        Leaderboard.Entry you = rows.stream()
-                .filter(row -> row.playerId() == viewerId)
-                .findFirst()
-                .map(row -> row.toEntry(viewerId, viewerGoogle))
-                .orElse(null);
-        Leaderboard.Entry fastestClean = rows.stream().filter(Row::fastestClean).findFirst()
-                .map(row -> row.toEntry(viewerId, viewerGoogle)).orElse(null);
-        int total = rows.isEmpty() ? 0 : (int) rows.getFirst().total();
-        boolean signInToRank = viewer.map(player -> !player.isGoogle()).orElse(false);
-        return new Leaderboard(dailyDate, puzzle.getDifficulty(), puzzle.getShareCode(), friendsOnly, cleanOnly, autoNotes, total,
-                entries, you, fastestClean, signInToRank);
+        return query.query(Row.class).list();
     }
 
     /** One row of the ranking query; JdbcClient maps the snake_case columns onto it. */
     record Row(long playerId, String displayName, String profileVisibility, long elapsedMs, long penaltyMs,
-               int mistakes, int hintsUsed, boolean autoNotesUsed, boolean late, boolean supporter, boolean friend, boolean fastestClean, long rank,
-               long position, long total) {
+               int mistakes, int hintsUsed, boolean autoNotesUsed, boolean late, boolean supporter, boolean friend,
+               boolean fastestClean, long rank, long position, long total) {
 
-        Leaderboard.Entry toEntry(long viewerId, boolean viewerGoogle) {
-            boolean you = playerId == viewerId;
+        Leaderboard.Entry toEntry(Viewer viewer) {
+            boolean you = viewer.is(playerId);
             // Only the ids of profiles the viewer may open, so private players' ids don't leak.
             Long profileId = ProfileVisibility.fromId(profileVisibility).visibleTo(you, friend) ? playerId : null;
             // The id to send a friend request to, for viewers who may send one.
-            Long requestId = viewerGoogle && !you ? playerId : null;
+            Long requestId = viewer.google() && !you ? playerId : null;
             return new Leaderboard.Entry((int) rank, displayName, profileId, elapsedMs, penaltyMs, mistakes, hintsUsed,
                     autoNotesUsed, late, you, fastestClean, supporter, requestId, friend);
         }

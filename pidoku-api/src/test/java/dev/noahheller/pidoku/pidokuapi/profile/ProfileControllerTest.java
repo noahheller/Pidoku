@@ -217,6 +217,17 @@ class ProfileControllerTest extends IntegrationTest {
     }
 
     @Test
+    void aGooglePlayerCanSeeOthersWithATokenFromBeforeTheyLinkedTheirAccount() {
+        name("bob", "Bob");
+        visibility("bob", "public");
+        name("alice", "Alice");
+        jdbc.update("UPDATE players SET google_at = now() WHERE firebase_uid = 'alice'");
+
+        assertThat(mvc.get().uri("/api/players/{id}/profile?today={today}", idOf("bob"), dailyPuzzleService.today())
+                .with(player("alice"))).hasStatusOk();
+    }
+
+    @Test
     void anonymousPlayersCanSeeTheirOwnProfile() {
         name("alice", "Alice");
 

@@ -1,12 +1,11 @@
 package dev.noahheller.pidoku.pidokuapi.stats;
 
 import dev.noahheller.pidoku.pidokuapi.player.Player;
+import dev.noahheller.pidoku.pidokuapi.player.SupportersOnlyException;
 import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService;
 import dev.noahheller.pidoku.pidokuapi.solvelog.SolveLogService.KeptSolve;
-import dev.noahheller.pidoku.pidokuapi.web.ApiException;
 import dev.noahheller.pidokuengine.comparison.SolveComparison.NotesSpan;
 import dev.noahheller.pidokuengine.comparison.SolvePace;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -33,7 +32,9 @@ public class DigitsService {
 
     /** @throws SupportersOnlyException if the player isn't a supporter */
     public PlayerDigits forPlayer(Player player) {
-        if (!player.isSupporter(clock.instant())) throw new SupportersOnlyException();
+        if (!player.isSupporter(clock.instant())) {
+            throw new SupportersOnlyException("The Lab is a thank-you for supporters.");
+        }
         return new PlayerDigits(solveLogs.recent(player, MAX_SOLVES).stream().map(DigitsService::read).toList());
     }
 
@@ -46,13 +47,5 @@ public class DigitsService {
                 .map(d -> Arrays.asList(d.t(), (long) d.cell(), (long) d.digit(), d.paceMs()))
                 .toList();
         return new PlayerDigits.Solve(k.difficulty(), k.completedAt(), k.size(), notesKnown, pace.complete(), moves);
-    }
-
-    /** The Lab is a thank-you for supporters, and only their solves are kept. 403. */
-    static class SupportersOnlyException extends ApiException {
-
-        SupportersOnlyException() {
-            super(HttpStatus.FORBIDDEN, "The Lab is a thank-you for supporters.");
-        }
     }
 }

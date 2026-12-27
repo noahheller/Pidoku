@@ -10,17 +10,6 @@ final class FriendRequestExceptions {
     private FriendRequestExceptions() {
     }
 
-    /**
-     * Sending or accepting a request needs a Google sign-in, so a friendship is with someone who
-     * won't vanish with a cleared browser. 403.
-     */
-    static class GoogleRequiredException extends ApiException {
-
-        GoogleRequiredException() {
-            super(HttpStatus.FORBIDDEN, "Sign in with Google to add friends.");
-        }
-    }
-
     /** There's no player with the id. 404. */
     static class PlayerNotFoundException extends ApiException {
 
@@ -57,18 +46,6 @@ final class FriendRequestExceptions {
                     "You've sent " + FriendRequestService.DAILY_SENDS + " friend requests today. Try again tomorrow.");
             problem.setProperty("limit", FriendRequestService.DAILY_SENDS);
             return problem;
-        }
-    }
-
-    /**
-     * The old {@code POST /api/friends} made friends at once; now it sends a request. 409, so app
-     * versions from before requests show the detail rather than a new friend.
-     */
-    static class RequestSentException extends ApiException {
-
-        RequestSentException(String name) {
-            super(HttpStatus.CONFLICT, "Friend request sent to " + (name == null ? "them" : name)
-                    + ". You'll be friends once they accept.");
         }
     }
 }

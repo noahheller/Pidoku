@@ -18,13 +18,13 @@ import org.springframework.security.web.SecurityFilterChain;
  * their Firebase ID token as {@code Authorization: Bearer <token>}. The token is a JWT signed by
  * Google, verified here as an OAuth2 resource server; what makes a token valid is configured under
  * {@code spring.security.oauth2.resourceserver.jwt} in application.properties. Controllers get the
- * verified token with {@code @AuthenticationPrincipal Jwt} and turn it into a player with
- * PlayerService.
+ * player it belongs to with {@code @CurrentPlayer}, or the token itself with
+ * {@code @AuthenticationPrincipal Jwt} where the player is optional or may not exist yet.
  *
  * <p>The puzzle read endpoints (leaderboards included), the health check and Ko-fi's webhook are
  * public (the webhook checks Ko-fi's own verification token instead, see KofiWebhookController);
- * attempts, players, friends and analytics events need a token, and everything else is denied. A request with a bad token is a 401 even on a public
- * endpoint.
+ * attempts, players, friends, parties, practice, breakdowns and analytics events need a token, and
+ * everything else is denied. A request with a bad token is a 401 even on a public endpoint.
  *
  * <p>Only loaded in a web application: the generator job runs without a web server, where there is
  * nothing to secure (and no {@link HttpSecurity} to build a filter chain from).

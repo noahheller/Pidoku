@@ -1,6 +1,7 @@
 package dev.noahheller.pidoku.pidokuapi.profile;
 
 import dev.noahheller.pidoku.pidokuapi.attempt.AttemptSql;
+import dev.noahheller.pidoku.pidokuapi.player.GoogleRequiredException;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.player.ProfileVisibility;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
@@ -58,17 +59,15 @@ public class HistoryService {
     /**
      * A page of a player's history.
      *
-     * @param viewerUsesGoogle whether the viewer is signed in with Google: only then may they see
-     *                         other players' profiles
-     * @param offset           how many of the newest solves to skip (0 for the first page)
-     * @param inCommon         only puzzles the viewer or a friend of theirs has solved too
-     * @throws GoogleSignInRequiredException if it's someone else's and the viewer is anonymous
-     * @throws ProfileNotFoundException      if there's no such player, or the viewer may not see their profile
-     * @throws HistoryHiddenException        if the viewer may see the profile but not the history
+     * @param offset   how many of the newest solves to skip (0 for the first page)
+     * @param inCommon only puzzles the viewer or a friend of theirs has solved too
+     * @throws GoogleRequiredException  if it's someone else's and the viewer is anonymous
+     * @throws ProfileNotFoundException if there's no such player, or the viewer may not see their profile
+     * @throws HistoryHiddenException   if the viewer may see the profile but not the history
      */
     @Transactional(readOnly = true)
-    public PuzzleHistory history(Player viewer, boolean viewerUsesGoogle, long playerId, int offset, boolean inCommon) {
-        ProfileAccess.Target target = access.target(viewer, viewerUsesGoogle, playerId);
+    public PuzzleHistory history(Player viewer, long playerId, int offset, boolean inCommon) {
+        ProfileAccess.Target target = access.target(viewer, playerId);
         if (!target.historyVisible()) {
             throw new HistoryHiddenException(playerId);
         }

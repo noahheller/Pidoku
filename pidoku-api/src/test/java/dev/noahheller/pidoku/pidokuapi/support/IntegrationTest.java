@@ -20,7 +20,11 @@ public abstract class IntegrationTest {
 
     @BeforeEach
     void emptyTables() {
-        jdbc.execute("TRUNCATE attempt_placements, lesson_completions, drill_attempts, drills, events, friend_request_sends, friend_requests, friendships, coop_moves, coop_boards, party_members, party_puzzles, attempts, parties, supporter_codes, kofi_payments, players, daily_puzzles, puzzles RESTART IDENTITY CASCADE");
+        String tables = jdbc.queryForObject("""
+                SELECT string_agg(quote_ident(tablename), ', ') FROM pg_tables
+                WHERE schemaname = 'public' AND tablename <> 'flyway_schema_history'
+                """, String.class);
+        jdbc.execute("TRUNCATE " + tables + " RESTART IDENTITY CASCADE");
     }
 
     /**

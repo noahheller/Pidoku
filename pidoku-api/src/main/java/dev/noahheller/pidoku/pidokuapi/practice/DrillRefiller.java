@@ -1,5 +1,7 @@
 package dev.noahheller.pidoku.pidokuapi.practice;
 
+import dev.noahheller.pidoku.pidokuapi.common.NoteMasks;
+import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
 import dev.noahheller.pidokuengine.PidokuEngine;
 import dev.noahheller.pidokuengine.PidokuRules;
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -45,9 +48,11 @@ public class DrillRefiller {
 
     private final JdbcClient jdbc;
     private final TransactionTemplate transaction;
+    private final Clock clock;
 
-    public DrillRefiller(JdbcClient jdbc, PlatformTransactionManager transactionManager) {
+    public DrillRefiller(JdbcClient jdbc, PlatformTransactionManager transactionManager, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
         this.transaction = new TransactionTemplate(transactionManager);
     }
 
@@ -88,7 +93,9 @@ public class DrillRefiller {
         PidokuRules rules = new PidokuRules(source.size());
         int[][] givens = Grids.toGrid(Grids.toCells(source.givens()), source.size());
         Map<Integer, Drill> fresh = new HashMap<>();
-        for (Drill drill : sample(DrillExtractor.extract(rules, givens))) fresh.put(drill.step(), drill);
+        for (Drill drill : sample(DrillExtractor.extract(rules, givens))) {
+            fresh.put(drill.step(), drill);
+        }
 
         List<Stored> stored = jdbc.sql("""
                         SELECT id, step, strategy, board, notes FROM drills
@@ -102,7 +109,7 @@ public class DrillRefiller {
             Drill same = fresh.get(old.step());
             if (same != null && same.strategy().name().equals(old.strategy())
                     && Grids.encode(same.board()).equals(old.board())
-                    && DrillBoards.encodeNotes(same.notes()).equals(old.notes())) {
+                    && NoteMasks.encode(same.notes()).equals(old.notes())) {
                 jdbc.sql("UPDATE drills SET engine_version = :version WHERE id = :id")
                         .param("version", PidokuEngine.VERSION).param("id", old.id()).update();
                 fresh.remove(old.step());
@@ -111,14 +118,18 @@ public class DrillRefiller {
             }
         }
         for (Drill drill : fresh.values()) {
-            if (insert(source.id(), drill)) added.merge(drill.strategy(), 1, Integer::sum);
+            if (insert(source.id(), drill)) {
+                added.merge(drill.strategy(), 1, Integer::sum);
+            }
         }
     }
 
     /** At most {@value #PER_STRATEGY} of each technique, evenly spaced through the solve. */
     static List<Drill> sample(List<Drill> drills) {
         Map<StrategyEnum, List<Drill>> byStrategy = new EnumMap<>(StrategyEnum.class);
-        for (Drill drill : drills) byStrategy.computeIfAbsent(drill.strategy(), s -> new ArrayList<>()).add(drill);
+        for (Drill drill : drills) {
+            byStrategy.computeIfAbsent(drill.strategy(), s -> new ArrayList<>()).add(drill);
+        }
         List<Drill> kept = new ArrayList<>();
         for (List<Drill> ofStrategy : byStrategy.values()) {
             int n = ofStrategy.size();
@@ -127,7 +138,9 @@ public class DrillRefiller {
                 continue;
             }
             // First, last and evenly between: early boards are harder to scan, later ones quicker.
-            for (int i = 0; i < PER_STRATEGY; i++) kept.add(ofStrategy.get(i * (n - 1) / (PER_STRATEGY - 1)));
+            for (int i = 0; i < PER_STRATEGY; i++) {
+                kept.add(ofStrategy.get(i * (n - 1) / (PER_STRATEGY - 1)));
+            }
         }
         return kept;
     }
@@ -140,7 +153,9 @@ public class DrillRefiller {
                         """)
                 .param("id", drillId).update();
         if (deleted == 0) {
-            jdbc.sql("UPDATE drills SET retired_at = now() WHERE id = :id").param("id", drillId).update();
+            jdbc.sql("UPDATE drills SET retired_at = :now WHERE id = :id")
+                    .param("now", SqlTimes.utc(clock.instant()))
+                    .param("id", drillId).update();
         }
     }
 
@@ -158,7 +173,7 @@ public class DrillRefiller {
                 .param("step", drill.step())
                 .param("strategy", drill.strategy().name())
                 .param("board", Grids.encode(drill.board()))
-                .param("notes", DrillBoards.encodeNotes(drill.notes()))
+                .param("notes", NoteMasks.encode(drill.notes()))
                 .param("empty", drill.empty())
                 .param("engineVersion", PidokuEngine.VERSION)
                 .update() == 1;

@@ -1,5 +1,6 @@
 package dev.noahheller.pidoku.pidokuapi.puzzle;
 
+import dev.noahheller.pidoku.pidokuapi.common.ShareCodeGenerator;
 import dev.noahheller.pidoku.pidokuapi.support.IntegrationTest;
 import dev.noahheller.pidoku.pidokuapi.support.TestPuzzles;
 import org.junit.jupiter.api.Test;

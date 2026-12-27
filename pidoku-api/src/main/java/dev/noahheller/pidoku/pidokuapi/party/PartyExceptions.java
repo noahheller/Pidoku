@@ -12,14 +12,6 @@ public final class PartyExceptions {
     private PartyExceptions() {
     }
 
-    /** Hosting a party needs a Google sign-in, so the weekly limit can't be dodged. 403. */
-    static class GoogleRequiredException extends ApiException {
-
-        GoogleRequiredException() {
-            super(HttpStatus.FORBIDDEN, "Sign in with Google to host a party.");
-        }
-    }
-
     /**
      * A player without a supporter badge has started {@value PartyService#FREE_PARTIES} parties
      * in the last week. 429 with {@code nextPartyAt}, when the next one frees up.

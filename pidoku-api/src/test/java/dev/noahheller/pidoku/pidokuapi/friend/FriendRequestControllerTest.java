@@ -334,42 +334,6 @@ class FriendRequestControllerTest extends IntegrationTest {
         }
     }
 
-    @Nested
-    class LegacyAdd {
-
-        private MvcTestResult add(RequestPostProcessor as, String code) {
-            return mvc.post().uri("/api/friends").with(as)
-                    .contentType(MediaType.APPLICATION_JSON).content("{\"friendCode\": \"%s\"}".formatted(code)).exchange();
-        }
-
-        @Test
-        void sendsARequestAndSaysSo() {
-            join("alice", null);
-            join("bob", "Bob");
-
-            assertThat(add(google("alice"), codeOf("bob")))
-                    .hasStatus(HttpStatus.CONFLICT)
-                    .bodyJson().extractingPath("$.detail").asString().contains("Friend request sent to Bob");
-            assertThat(requests("bob")).bodyJson().extractingPath("$.incoming").asArray().hasSize(1);
-        }
-
-        @Test
-        void returnsTheFriendWhenItMadeThemFriends() {
-            join("alice", null);
-            join("bob", "Bob");
-            sendTo("bob", "alice");
-
-            assertThat(add(google("alice"), codeOf("bob"))).hasStatusOk()
-                    .bodyJson().extractingPath("$.displayName").isEqualTo("Bob");
-        }
-
-        @Test
-        void needsAGoogleSignIn() {
-            join("bob", null);
-            assertThat(add(player("anon"), codeOf("bob"))).hasStatus(HttpStatus.FORBIDDEN);
-        }
-    }
-
     @Test
     void needsAToken() {
         assertThat(mvc.get().uri("/api/friends/requests")).hasStatus(HttpStatus.UNAUTHORIZED);

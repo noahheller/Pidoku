@@ -1,14 +1,16 @@
 package dev.noahheller.pidoku.pidokuapi.friend;
 
 import com.fasterxml.jackson.annotation.JsonValue;
-import dev.noahheller.pidoku.pidokuapi.friend.FriendRequestExceptions.GoogleRequiredException;
+import dev.noahheller.pidoku.pidokuapi.common.ShareCodeGenerator;
+import dev.noahheller.pidoku.pidokuapi.common.SqlTimes;
 import dev.noahheller.pidoku.pidokuapi.friend.FriendRequestExceptions.PlayerNotFoundException;
 import dev.noahheller.pidoku.pidokuapi.friend.FriendRequestExceptions.RequestNotFoundException;
 import dev.noahheller.pidoku.pidokuapi.friend.FriendRequestExceptions.RequestToSelfException;
 import dev.noahheller.pidoku.pidokuapi.friend.FriendRequestExceptions.TooManyRequestsException;
+import dev.noahheller.pidoku.pidokuapi.player.GoogleRequiredException;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
+import dev.noahheller.pidoku.pidokuapi.player.PlayerLocks;
 import dev.noahheller.pidoku.pidokuapi.player.PlayerRepository;
-import dev.noahheller.pidoku.pidokuapi.puzzle.ShareCodeGenerator;
 import dev.noahheller.pidoku.pidokuapi.web.ApiIds;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -20,8 +22,6 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
 
@@ -53,12 +53,15 @@ public class FriendRequestService {
 
     private final JdbcClient jdbc;
     private final PlayerRepository players;
+    private final PlayerLocks playerLocks;
     private final FriendService friendService;
     private final Clock clock;
 
-    public FriendRequestService(JdbcClient jdbc, PlayerRepository players, FriendService friendService, Clock clock) {
+    public FriendRequestService(JdbcClient jdbc, PlayerRepository players, PlayerLocks playerLocks,
+                                FriendService friendService, Clock clock) {
         this.jdbc = jdbc;
         this.players = players;
+        this.playerLocks = playerLocks;
         this.friendService = friendService;
         this.clock = clock;
     }
@@ -152,7 +155,8 @@ public class FriendRequestService {
         long me = player.getId();
         long them = recipient.getId();
         Friend friend = new Friend(them, recipient.getDisplayName(), null);
-        lock(me, them);
+        // Lock both players, so two requests between them can't cross unseen.
+        playerLocks.lock(me, them);
         if (friendService.areFriends(me, them)) {
             return new SentRequest(Status.FRIENDS, friend);
         }
@@ -168,10 +172,9 @@ public class FriendRequestService {
         }
         // Counted from the send log (V29), not the requests: canceling one deletes it, and must not
         // give the send back. The player is locked above, so two sends can't both slip under.
-        OffsetDateTime since = at(now.minus(Duration.ofDays(1)));
         jdbc.sql("DELETE FROM friend_request_sends WHERE sender_id = :me AND sent_at <= :since")
                 .param("me", me)
-                .param("since", since)
+                .param("since", SqlTimes.utc(now.minus(Duration.ofDays(1))))
                 .update();
         int sentToday = jdbc.sql("SELECT count(*) FROM friend_request_sends WHERE sender_id = :me")
                 .param("me", me)
@@ -182,7 +185,7 @@ public class FriendRequestService {
         }
         jdbc.sql("INSERT INTO friend_request_sends (sender_id, sent_at) VALUES (:me, :now)")
                 .param("me", me)
-                .param("now", at(now))
+                .param("now", SqlTimes.utc(now))
                 .update();
         jdbc.sql("""
                         INSERT INTO friend_requests (sender_id, recipient_id, created_at)
@@ -191,7 +194,7 @@ public class FriendRequestService {
                         """)
                 .param("me", me)
                 .param("them", them)
-                .param("now", at(now))
+                .param("now", SqlTimes.utc(now))
                 .update();
         return new SentRequest(Status.SENT, friend);
     }
@@ -207,7 +210,8 @@ public class FriendRequestService {
     @Transactional
     public Friend accept(Player player, long senderId) {
         requireGoogle(player);
-        lock(player.getId(), senderId);
+        // Lock both players, so two requests between them can't cross unseen.
+        playerLocks.lock(player.getId(), senderId);
         if (!exists(senderId, player.getId())) {
             throw new RequestNotFoundException(senderId);
         }
@@ -228,7 +232,7 @@ public class FriendRequestService {
                         """)
                 .param("me", player.getId())
                 .param("them", otherId)
-                .param("now", at(clock.instant()))
+                .param("now", SqlTimes.utc(clock.instant()))
                 .update();
         jdbc.sql("DELETE FROM friend_requests WHERE sender_id = :me AND recipient_id = :them")
                 .param("me", player.getId())
@@ -301,14 +305,8 @@ public class FriendRequestService {
 
     private static void requireGoogle(Player player) {
         if (!player.isGoogle()) {
-            throw new GoogleRequiredException();
+            throw new GoogleRequiredException("Sign in with Google to add friends.");
         }
-    }
-
-    /** Locks both players, in id order, so two requests between them can't cross unseen. */
-    private void lock(long a, long b) {
-        jdbc.sql("SELECT id FROM players WHERE id IN (:a, :b) ORDER BY id FOR UPDATE")
-                .param("a", a).param("b", b).query(Long.class).list();
     }
 
     /** Whether {@code sender} has a request to {@code recipient}, pending or declined. */
@@ -328,22 +326,18 @@ public class FriendRequestService {
                         """)
                 .param("s", sender)
                 .param("r", recipient)
-                .param("cutoff", at(cutoff))
+                .param("cutoff", SqlTimes.utc(cutoff))
                 .query(Boolean.class)
                 .single();
     }
 
     private static Request request(ResultSet rs, int row) throws SQLException {
         return new Request(rs.getLong("id"), rs.getString("display_name"), rs.getInt("mutual_friends"),
-                rs.getObject("created_at", OffsetDateTime.class).toInstant());
+                SqlTimes.instant(rs, "created_at"));
     }
 
     /** The first two names, for "Friends with Ada and Bob". */
     private static List<String> names(Array array) throws SQLException {
         return array == null ? List.of() : Arrays.stream((String[]) array.getArray()).limit(2).toList();
-    }
-
-    private static OffsetDateTime at(Instant instant) {
-        return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
     }
 }

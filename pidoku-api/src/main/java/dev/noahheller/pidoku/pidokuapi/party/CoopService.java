@@ -1,23 +1,22 @@
 package dev.noahheller.pidoku.pidokuapi.party;
 
+import dev.noahheller.pidoku.pidokuapi.common.NoteMasks;
+import dev.noahheller.pidoku.pidokuapi.party.CoopRepository.CoopBoardRow;
+import dev.noahheller.pidoku.pidokuapi.party.PartyController.NoteChange;
 import dev.noahheller.pidoku.pidokuapi.party.PartyExceptions.InvalidPartyException;
 import dev.noahheller.pidoku.pidokuapi.party.PartyExceptions.NotAllowedException;
 import dev.noahheller.pidoku.pidokuapi.party.PartyExceptions.PartyConflictException;
-import dev.noahheller.pidoku.pidokuapi.party.PartyController.NoteChange;
 import dev.noahheller.pidoku.pidokuapi.party.PartyExceptions.TooEarlyException;
+import dev.noahheller.pidoku.pidokuapi.party.PartyRepository.PartyPuzzleRow;
 import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.CoopBoard;
 import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.CoopPuzzle;
 import dev.noahheller.pidoku.pidokuapi.party.PartyResponses.MoveResult;
-import dev.noahheller.pidoku.pidokuapi.party.PartyService.CoopBoardRow;
-import dev.noahheller.pidoku.pidokuapi.party.PartyService.Party;
-import dev.noahheller.pidoku.pidokuapi.party.PartyService.PartyPuzzleRow;
 import dev.noahheller.pidoku.pidokuapi.player.Player;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Puzzle;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleRepository;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleResponse;
 import dev.noahheller.pidokuengine.PidokuRules;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +24,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -41,15 +41,18 @@ import java.util.Set;
 @Service
 public class CoopService {
 
-    private final PartyService parties;
+    private final PartyService partyService;
+    private final PartyRepository parties;
+    private final CoopRepository coop;
     private final PuzzleRepository puzzles;
-    private final JdbcClient jdbc;
     private final Clock clock;
 
-    public CoopService(PartyService parties, PuzzleRepository puzzles, JdbcClient jdbc, Clock clock) {
+    public CoopService(PartyService partyService, PartyRepository parties, CoopRepository coop, PuzzleRepository puzzles,
+                       Clock clock) {
+        this.partyService = partyService;
         this.parties = parties;
+        this.coop = coop;
         this.puzzles = puzzles;
-        this.jdbc = jdbc;
         this.clock = clock;
     }
 
@@ -65,19 +68,12 @@ public class CoopService {
     @Transactional
     public CoopPuzzle puzzle(Player player, String code, int position) {
         Party party = playing(player, code, false);
-        PartyPuzzleRow row = row(party, position);
-        Puzzle puzzle = puzzles.findById(row.puzzleId()).orElseThrow();
-        PuzzleResponse full = PuzzleResponse.from(puzzle);
-        PuzzleResponse shown = party.status() == PartyStatus.FINISHED ? full
-                : new PuzzleResponse(full.id(), null, full.difficulty(), full.size(), full.givens(), full.solution(),
-                full.clueCount(), full.score(), full.dependency(), full.hardestStrategy(), null);
-        List<CoopBoardRow> boards = parties.coopBoards(party.id());
-        CoopBoardRow board = boards.get(position - 1);
-        Instant startedAt = position == 1 ? party.startsAt() : boards.get(position - 2).completedAt();
-        if (startedAt == null) {
-            throw new PartyConflictException("Fill board " + (position - 1) + " first.");
-        }
-        return new CoopPuzzle(position, parties.puzzles(party.id()).size(), shown, board.response(party.sharedNotes()), startedAt);
+        List<PartyPuzzleRow> rows = parties.puzzles(party.id());
+        PuzzleResponse full = PuzzleResponse.from(puzzle(PartyService.puzzleAt(rows, position)));
+        PuzzleResponse shown = party.status() == PartyStatus.FINISHED ? full : full.withoutShareCode();
+        Instant startedAt = requireOpen(party, position);
+        CoopBoard board = coop.board(party.id(), position).response(party.sharedNotes());
+        return new CoopPuzzle(position, rows.size(), shown, board, startedAt);
     }
 
     /**
@@ -94,75 +90,50 @@ public class CoopService {
     @Transactional
     public MoveResult move(Player player, String code, int position, int cell, int digit) {
         Party party = playing(player, code, true);
-        PartyPuzzleRow row = row(party, position);
-        Puzzle puzzle = puzzles.findById(row.puzzleId()).orElseThrow();
+        Puzzle puzzle = puzzle(party, position);
+        PidokuRules rules = new PidokuRules(puzzle.getSize());
         int[] solution = Grids.toCells(puzzle.getSolution());
         // A Pidoku digit only: 7 and 8 are never on a 9x9 board, so they'd only ever count as mistakes.
-        if (cell < 0 || cell >= solution.length || digit < 1 || !new PidokuRules(puzzle.getSize()).isPlayableValue(digit)) {
+        if (cell < 0 || cell >= solution.length || digit < 1 || !rules.isPlayableValue(digit)) {
             throw new InvalidPartyException("That isn't a cell and digit on this board.");
         }
-        CoopBoardRow board = lockBoard(party, position);
+        CoopBoardRow board = coop.lockBoard(party.id(), position);
         if (board.completedAt() != null) {
             throw new PartyConflictException("This board is already filled.");
         }
-        if (position > 1 && parties.coopBoards(party.id()).get(position - 2).completedAt() == null) {
-            throw new PartyConflictException("Fill board " + (position - 1) + " first.");
+        requireOpen(party, position);
+        boolean correct = solution[cell] == digit;
+        if (correct && board.board().charAt(cell) != '0') {
+            return result(player, party, board, true);
         }
         Instant now = clock.instant();
-        char[] values = board.board().toCharArray();
-        boolean correct = solution[cell] == digit;
-        boolean fills = correct && values[cell] == '0';
-        if (correct && !fills) {
-            return result(board, true, player, party);
+        coop.insertMove(party.id(), position, player.getId(), cell, digit, correct, now);
+        if (!correct) {
+            return result(player, party, board, false);
         }
-        jdbc.sql("""
-                        INSERT INTO coop_moves (party_id, position, player_id, cell, digit, correct, created_at)
-                        VALUES (:party, :position, :player, :cell, :digit, :correct, :now)
-                        """)
-                .param("party", party.id())
-                .param("position", position)
-                .param("player", player.getId())
-                .param("cell", cell)
-                .param("digit", digit)
-                .param("correct", correct)
-                .param("now", PartyService.at(now))
-                .update();
-        if (!fills) {
-            return result(board, false, player, party);
+        CoopBoardRow filled = fill(board, rules, cell, digit, party.sharedNotes(), now);
+        coop.updateBoard(party.id(), filled);
+        if (filled.completedAt() != null) {
+            partyService.settle(party);
         }
-        values[cell] = (char) ('0' + digit);
-        String filled = new String(values);
+        return result(player, party, filled, true);
+    }
+
+    /** The board with a correct digit in an empty cell, done if that was the last one. */
+    private static CoopBoardRow fill(CoopBoardRow board, PidokuRules rules, int cell, int digit, boolean sharedNotes, Instant now) {
+        StringBuilder cells = new StringBuilder(board.board());
+        cells.setCharAt(cell, (char) ('0' + digit));
+        String filled = cells.toString();
         Instant completedAt = filled.indexOf('0') < 0 ? now : null;
         // Shared notes are cleared as the digit clears them in each player's game.
         String notes = board.notes();
-        int notesVersion = board.notesVersion();
-        if (party.sharedNotes() && notes != null) {
-            int[] cells = Grids.toCells(filled);
-            int[] marks = CoopNotes.parse(notes, cells.length);
-            CoopNotes.clearForFill(new PidokuRules(puzzle.getSize()), cells, marks, cell, digit);
-            String cleared = CoopNotes.format(marks);
-            if (!cleared.equals(notes)) {
-                notes = cleared;
-                notesVersion++;
-            }
+        if (sharedNotes && notes != null) {
+            int[] masks = NoteMasks.decode(notes);
+            CoopNotes.clearForFill(rules, Grids.toCells(filled), masks, cell, digit);
+            notes = NoteMasks.encode(masks);
         }
-        jdbc.sql("""
-                        UPDATE coop_boards SET board = :board, version = version + 1, completed_at = :completedAt,
-                                               notes = :notes, notes_version = :notesVersion
-                        WHERE party_id = :party AND position = :position
-                        """)
-                .param("board", filled)
-                .param("completedAt", completedAt == null ? null : PartyService.at(completedAt))
-                .param("notes", notes)
-                .param("notesVersion", notesVersion)
-                .param("party", party.id())
-                .param("position", position)
-                .update();
-        if (completedAt != null) {
-            parties.settle(party);
-        }
-        return result(new CoopBoardRow(position, filled, board.version() + 1, completedAt, notes, notesVersion),
-                true, player, party);
+        int notesVersion = Objects.equals(notes, board.notes()) ? board.notesVersion() : board.notesVersion() + 1;
+        return new CoopBoardRow(board.position(), filled, board.version() + 1, completedAt, notes, notesVersion);
     }
 
     /**
@@ -180,24 +151,12 @@ public class CoopService {
         if (!party.sharedNotes()) {
             throw new PartyConflictException("This party's notes aren't shared.");
         }
-        PartyPuzzleRow row = row(party, position);
-        Puzzle puzzle = puzzles.findById(row.puzzleId()).orElseThrow();
+        Puzzle puzzle = puzzle(party, position);
         int cells = puzzle.getSize() * puzzle.getSize();
-        int digits = CoopNotes.digitsMask(new PidokuRules(puzzle.getSize()));
-        if (changes == null || changes.size() > cells) {
-            throw new InvalidPartyException("Send one change for each cell, at most " + cells + ".");
-        }
-        Set<Integer> seen = new HashSet<>();
-        for (NoteChange change : changes) {
-            if (change == null || change.cell() < 0 || change.cell() >= cells || !seen.add(change.cell())
-                    || ((change.add() | change.remove()) & ~digits) != 0) {
-                throw new InvalidPartyException("That isn't a cell and digits on this board.");
-            }
-        }
-        CoopBoardRow board = lockBoard(party, position);
-        if (position > 1 && parties.coopBoards(party.id()).get(position - 2).completedAt() == null) {
-            throw new PartyConflictException("Fill board " + (position - 1) + " first.");
-        }
+        int digits = NoteMasks.allDigits(new PidokuRules(puzzle.getSize()));
+        validate(changes, cells, digits);
+        CoopBoardRow board = coop.lockBoard(party.id(), position);
+        requireOpen(party, position);
         if (board.completedAt() != null) {
             return board.response(true);
         }
@@ -216,46 +175,54 @@ public class CoopService {
         if (!changed) {
             return board.response(true);
         }
-        String stored = CoopNotes.format(notes);
-        jdbc.sql("""
-                        UPDATE coop_boards SET notes = :notes, notes_version = notes_version + 1
-                        WHERE party_id = :party AND position = :position
-                        """)
-                .param("notes", stored)
-                .param("party", party.id())
-                .param("position", position)
-                .update();
-        return new CoopBoardRow(position, board.board(), board.version(), null, stored, board.notesVersion() + 1).response(true);
+        CoopBoardRow edited = new CoopBoardRow(position, board.board(), board.version(), null, NoteMasks.encode(notes),
+                board.notesVersion() + 1);
+        coop.updateBoard(party.id(), edited);
+        return edited.response(true);
     }
 
-    /** The board, row-locked: one change at a time per board, each seeing it as the one before left it. */
-    private CoopBoardRow lockBoard(Party party, int position) {
-        return jdbc.sql("""
-                        SELECT position, board, version, completed_at, notes, notes_version FROM coop_boards
-                        WHERE party_id = :party AND position = :position FOR UPDATE
-                        """)
-                .param("party", party.id())
-                .param("position", position)
-                .query(CoopBoardRow::of)
-                .single();
-    }
-
-    private MoveResult result(CoopBoardRow board, boolean correct, Player player, Party party) {
-        int mistakes = jdbc.sql("""
-                        SELECT count(*) FROM coop_moves WHERE party_id = :party AND player_id = :player AND NOT correct
-                        """)
-                .param("party", party.id())
-                .param("player", player.getId())
-                .query(Integer.class).single();
-        return new MoveResult(correct, board.response(party.sharedNotes()), mistakes);
-    }
-
-    private PartyPuzzleRow row(Party party, int position) {
-        List<PartyPuzzleRow> rows = parties.puzzles(party.id());
-        if (position < 1 || position > rows.size()) {
-            throw new InvalidPartyException("This party has " + rows.size() + " puzzle" + (rows.size() == 1 ? "" : "s") + ".");
+    /** @throws InvalidPartyException for a cell or digit that isn't on the board, or a cell twice */
+    private static void validate(List<NoteChange> changes, int cells, int digits) {
+        if (changes == null || changes.size() > cells) {
+            throw new InvalidPartyException("Send one change for each cell, at most " + cells + ".");
         }
-        return rows.get(position - 1);
+        Set<Integer> seen = new HashSet<>();
+        for (NoteChange change : changes) {
+            if (change == null || change.cell() < 0 || change.cell() >= cells || !seen.add(change.cell())
+                    || ((change.add() | change.remove()) & ~digits) != 0) {
+                throw new InvalidPartyException("That isn't a cell and digits on this board.");
+            }
+        }
+    }
+
+    private MoveResult result(Player player, Party party, CoopBoardRow board, boolean correct) {
+        return new MoveResult(correct, board.response(party.sharedNotes()), coop.countMistakes(party.id(), player.getId()));
+    }
+
+    /** @throws InvalidPartyException if the party has no puzzle at this position */
+    private Puzzle puzzle(Party party, int position) {
+        return puzzle(PartyService.puzzleAt(parties.puzzles(party.id()), position));
+    }
+
+    private Puzzle puzzle(PartyPuzzleRow row) {
+        return puzzles.findById(row.puzzleId()).orElseThrow();
+    }
+
+    /**
+     * Boards are filled in order: each opens once the one before is done.
+     *
+     * @return when this one opened: the party's start, or when the board before was filled
+     * @throws PartyConflictException if the board before isn't filled yet
+     */
+    private Instant requireOpen(Party party, int position) {
+        if (position == 1) {
+            return party.startsAt();
+        }
+        Instant filledAt = coop.board(party.id(), position - 1).completedAt();
+        if (filledAt == null) {
+            throw new PartyConflictException("Fill board " + (position - 1) + " first.");
+        }
+        return filledAt;
     }
 
     /**
@@ -264,7 +231,7 @@ public class CoopService {
      * @param toMove for placing a digit, which needs it still running; looking is allowed after
      */
     private Party playing(Player player, String code, boolean toMove) {
-        Party party = parties.settle(parties.find(code).orElseThrow(() -> new PartyExceptions.PartyNotFoundException(code)));
+        Party party = partyService.current(code);
         if (party.mode() != PartyMode.COOP) {
             throw new PartyConflictException("This party isn't co-op.");
         }
@@ -275,8 +242,7 @@ public class CoopService {
         if (!party.started(clock.instant())) {
             throw new TooEarlyException(party.startsAt());
         }
-        boolean in = parties.memberRow(party.id(), player.getId()).map(m -> m.leftAt() == null).orElse(false);
-        if (!in) {
+        if (!parties.isPlaying(party.id(), player.getId())) {
             throw new NotAllowedException("You aren't playing in this party.");
         }
         return party;

@@ -4,7 +4,28 @@ Spring Boot 4, on top of `pidoku-engine`. The project's goals, rules and command
 `CLAUDE.md`: above all, never read `pidoku-api/.env`. The endpoints are in `docs/API.md`.
 
 Packaged by feature (`puzzle`, `daily`, `attempt`, `player`, `friend`, `leaderboard`, `streak`,
-`profile`, `event`, `generation`, `practice`, `party`, `breakdown`, `solvelog`, `stats`, `supporter`).
+`profile`, `event`, `generation`, `practice`, `party`, `breakdown`, `solvelog`, `stats`, `supporter`), plus
+`web` (errors, and how enums appear in the API), `config` (security, `Clock` and startup) and `common`
+(helpers that import no feature: `SqlTimes`, `RollingLimit`, `NoteMasks`, `Strategies`, `ShareCodeGenerator`).
+
+The packages are layers: each uses only the ones below it, never one beside it. `PackageLayersTest` lists them and
+checks. Where a lower one needs something of a higher one, it has an interface the higher one implements
+(`player.PlayerData`, `attempt.RaceDeadlines`).
+
+## Conventions
+
+- An error the API means to send is a subclass of `web/ApiException`, which becomes `application/problem+json`.
+  The app shows its `detail` to players, so write it for them.
+- Endpoints that need a player take `@CurrentPlayer Player player` as their **last** parameter: it creates the player
+  on their first request, and a request refused before that creates none (`CurrentPlayerTest` checks). One with a
+  constraint directly on a parameter, or its own check in the method, calls `PlayerService.forToken` itself, and one
+  that works signed out uses `PlayerService.find`, which never creates a player.
+- "Now" comes from the injected `Clock`, in SQL too (pass it as a parameter, not `now()`), so tests can set it.
+- Lock a row before changing it based on what was read (`AttemptRepository.findForUpdate`, `PartyRepository.lock`,
+  `PlayerLocks` for players).
+  Hibernate writes every column of a changed entity, so a stale read can undo another request's change.
+- Entities are JPA; joins, reports and upserts are SQL through `JdbcClient`. Pass and read times with `SqlTimes`,
+  and check for a supporter with `Player.isSupporterSql`.
 
 ## Profiles
 
@@ -39,22 +60,25 @@ One container image runs in three modes, chosen by Spring profile; `default` is 
 
 - Auth is Firebase ID tokens checked as a plain OAuth2 JWT resource server. The `e2e` profile instead
   accepts `Bearer e2e.<uid>` tokens.
-- **A new per-player table must be added** to `PlayerService.mergeAnonymous` and `delete`, and to the
-  `TRUNCATE` in `support/IntegrationTest`.
+- **A new table that points at `players`** goes in its feature's `PlayerData` (`merge` and `delete`, which run when an
+  anonymous player signs in to a Google one and when a player is deleted), and gets a row in `support/PlayerRows`.
+  `PlayerMergeTest` and `PlayerDeletionTest` find such tables in Postgres's catalog and fail on one that's missing.
 - Practice drills are free up to `PracticeService.FREE_DRILLS` (3) started per rolling 24 hours, unlimited
   for supporters, counted on the server (`pidoku-frontend/src/game/practice.ts` mirrors the number).
-  Lessons are free and graded in the browser.
+  Lessons are free and graded in the browser. The SQL is in `DrillRepository`.
 - Friendships are made only by request (`FriendRequestService`), and sending or accepting one needs Google.
 - Parties (`party/`, races and co-op) need Google to host, 3 per rolling week (`PartyService.FREE_PARTIES`,
   mirrored in `pidoku-frontend/src/game/party.ts`, checked by `party.test.ts`), unlimited for supporters.
   They're polled at the server's `pollAfterMs` and moved on lazily as they're read (`PartyService.settle`),
   with no scheduler. Race solves are ordinary attempts (`attempts.party_id`) timed by the wall clock; co-op
-  makes no attempts.
+  makes no attempts. The SQL is in `PartyRepository` and `CoopRepository`; ranking, who's away and the team's time
+  are in `RaceStandings` and `CoopStandings`, tested without a database; `PartyStateAssembler` builds the response.
 
 ## Supporters: breakdown, patterns and stats
 
 - Supporters (Ko-fi, `supporter/`) get `/p/{shareCode}/breakdown`. Its "Your solve" tab is
-  `BreakdownService` running `SolveComparison` within `COMPARISON_BUDGET` (300 ms; leave it as is).
+  `BreakdownService` running `SolveComparison` within `COMPARISON_BUDGET` (300 ms; leave it as is). It decides who
+  sees what; `SolveSubmission` checks what the browser sent, and `BreakdownMapper` turns the engine's result into JSON.
 - The browser keeps every player's move log and `POST`s it (digits, hint times and notes) from the result
   screen and the breakdown page. The server keeps only supporters' solves (`solvelog/`, `attempt_placements`,
   latest solve per puzzle): digits, hint times, when they filled in notes across the board, and the moments
@@ -70,4 +94,6 @@ One container image runs in three modes, chosen by Spring profile; `default` is 
 
 ## Tests
 
-API tests extend `support/IntegrationTest` (full app + Testcontainers Postgres, tables truncated per test).
+API tests extend `support/IntegrationTest` (full app + Testcontainers Postgres, every table emptied per test).
+For two requests arriving at once, `support/OverlappingRequests` holds the first one's transaction open until the
+second is waiting on its lock, so a race happens the same way on every run.

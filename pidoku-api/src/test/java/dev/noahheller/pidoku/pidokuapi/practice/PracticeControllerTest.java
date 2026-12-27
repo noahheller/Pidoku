@@ -1,5 +1,6 @@
 package dev.noahheller.pidoku.pidokuapi.practice;
 
+import dev.noahheller.pidoku.pidokuapi.common.NoteMasks;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Difficulty;
 import dev.noahheller.pidoku.pidokuapi.puzzle.Grids;
 import dev.noahheller.pidoku.pidokuapi.puzzle.PuzzleService;
@@ -477,7 +478,7 @@ class PracticeControllerTest extends IntegrationTest {
         // Every stored drill still needs its technique on its own board and notes.
         jdbc.query("SELECT strategy, board, notes FROM drills", rs -> {
             var state = Drill.state(RULES, Grids.toGrid(Grids.toCells(rs.getString("board")), 9),
-                    DrillBoards.decodeNotes(rs.getString("notes")));
+                    NoteMasks.decode(rs.getString("notes")));
             assertThat(dev.noahheller.pidokuengine.solving.HumanPidokuSolver.nextMove(state).orElseThrow().strategy().name())
                     .isEqualTo(rs.getString("strategy"));
         });
