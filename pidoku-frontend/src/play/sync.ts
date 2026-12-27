@@ -3,7 +3,7 @@ import type { SavedProgress } from '../game/game';
 
 /**
  * Progress sync between devices: an unfinished attempt's board is saved to the server (see
- * Game's useProgressSync), and opening the puzzle elsewhere takes whichever copy is newer, this
+ * useProgressSync.ts), and opening the puzzle elsewhere takes whichever copy is newer, this
  * browser's or the server's. Last write wins; playing on two devices at once isn't worth more.
  */
 

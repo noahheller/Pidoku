@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Attempt } from '../api/attempts';
+import { attempt as startedAttempt } from '../api/testApi';
 import type { SavedProgress } from '../game/game';
 import { boardChanged, newerOnServer } from './sync';
 
@@ -13,23 +14,14 @@ const board = (overrides: Partial<SavedProgress> = {}): SavedProgress => ({
   ...overrides,
 });
 
-const attempt = (overrides: Partial<Attempt> = {}): Attempt => ({
-  id: 12,
-  puzzleId: 5,
-  startedAt: '2026-11-21T09:00:00Z',
-  completedAt: null,
-  elapsedMs: null,
-  mistakes: 0,
-  hintsUsed: 0,
-  hintPenaltyMs: 0,
-  penaltyMs: 0,
-  activeMs: null,
-  late: false,
-  progress: { values: [3, 1, 4], notes: [0, 0, 0], mistakes: 1, activeMs: 90_000 },
-  progressUpdatedAt: '2026-11-21T11:00:00Z',
-  autoNotesUsed: true,
-  ...overrides,
-});
+/** An attempt whose board another device saved at 11:00. */
+const attempt = (overrides: Partial<Attempt> = {}) =>
+  startedAttempt({
+    progress: { values: [3, 1, 4], notes: [0, 0, 0], mistakes: 1, activeMs: 90_000 },
+    progressUpdatedAt: '2026-11-21T11:00:00Z',
+    autoNotesUsed: true,
+    ...overrides,
+  });
 
 describe('newerOnServer', () => {
   it("takes the server's board when it was saved after this browser's", () => {

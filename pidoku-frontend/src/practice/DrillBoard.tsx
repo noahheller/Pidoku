@@ -2,12 +2,13 @@ import { CircleAlert, CircleCheck, Eye, Lightbulb, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { errorMessage } from '../api/http';
 import { Board } from '../board/Board';
+import { BoardLayout } from '../board/BoardLayout';
 import { Controls } from '../board/Controls';
 import { NumberPad } from '../board/NumberPad';
 import { PiSays, type PiMood } from '../board/PiGuide';
+import { useGameKeys } from '../board/useGameKeys';
 import { gameReducer, type GameAction } from '../game/game';
 import { cellsOfUnits, type ExplainedMove } from '../game/hints';
-import { actionForKey } from '../game/keys';
 import { EMPTY, type UnitRef } from '../game/rules';
 import { strategyName } from '../game/strategies';
 import { Spinner } from '../ui/Spinner';
@@ -173,18 +174,7 @@ export function DrillBoard({ def, strategy, grade, reveal, onFinished, area = nu
     [playing, state.selected, state.notesMode, def, submit, status],
   );
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
-      const action = actionForKey(event, state.rules);
-      if (action && action.type !== 'restart') {
-        event.preventDefault();
-        play(action);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [state.rules, play]);
+  useGameKeys(state.rules, true, play);
 
   const mood: PiMood =
     status.kind === 'done'
@@ -252,41 +242,38 @@ export function DrillBoard({ def, strategy, grade, reveal, onFinished, area = nu
         </div>
       </PiSays>
 
-      <div className="flex flex-wrap items-start justify-center gap-6">
-        <Board state={state} onSelect={(i) => playing && dispatch({ type: 'select', index: i })} highlight={highlight} />
-        <div className="grid w-full gap-4 sm:w-[min(100%,360px)]">
-          {playing || status.kind === 'busy' ? (
-            <>
-              <NumberPad state={state} dispatch={play} />
-              <Controls
-                state={state}
-                dispatch={play}
-                restart={false}
-                onHint={() => askHint((hints?.level ?? 0) + 1)}
-                hintBusy={hintBusy}
-                hintDisabled={status.kind === 'busy' || (hints?.level ?? 0) >= PRACTICE_HINTS}
-                hintTitle={`Up to ${PRACTICE_HINTS} hints, each a step closer to the move. Free, but a drill solved after one doesn't count as first try.`}
-              />
-              <div className="flex flex-wrap gap-2">
-                {!placesDigits(strategy) && (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => removal?.kind === 'remove' && submit(removal)}
-                    disabled={status.kind === 'busy' || removal?.kind !== 'remove'}
-                  >
-                    {status.kind === 'busy' ? <Spinner /> : <Trash2 className="size-4" aria-hidden="true" />}
-                    Check{removal?.kind === 'remove' ? ` (${removal.eliminations.length} removed)` : ''}
-                  </button>
-                )}
-                <button type="button" className="btn btn-plain btn-sm" onClick={giveUp} disabled={status.kind === 'busy'}>
-                  <Eye className="size-4" aria-hidden="true" /> Show me
+      <BoardLayout board={<Board state={state} onSelect={(i) => playing && dispatch({ type: 'select', index: i })} highlight={highlight} />}>
+        {(playing || status.kind === 'busy') && (
+          <>
+            <NumberPad state={state} dispatch={play} />
+            <Controls
+              state={state}
+              dispatch={play}
+              restart={false}
+              onHint={() => askHint((hints?.level ?? 0) + 1)}
+              hintBusy={hintBusy}
+              hintDisabled={status.kind === 'busy' || (hints?.level ?? 0) >= PRACTICE_HINTS}
+              hintTitle={`Up to ${PRACTICE_HINTS} hints, each a step closer to the move. Free, but a drill solved after one doesn't count as first try.`}
+            />
+            <div className="flex flex-wrap gap-2">
+              {!placesDigits(strategy) && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => removal?.kind === 'remove' && submit(removal)}
+                  disabled={status.kind === 'busy' || removal?.kind !== 'remove'}
+                >
+                  {status.kind === 'busy' ? <Spinner /> : <Trash2 className="size-4" aria-hidden="true" />}
+                  Check{removal?.kind === 'remove' ? ` (${removal.eliminations.length} removed)` : ''}
                 </button>
-              </div>
-            </>
-          ) : null}
-        </div>
-      </div>
+              )}
+              <button type="button" className="btn btn-plain btn-sm" onClick={giveUp} disabled={status.kind === 'busy'}>
+                <Eye className="size-4" aria-hidden="true" /> Show me
+              </button>
+            </div>
+          </>
+        )}
+      </BoardLayout>
     </div>
   );
 }

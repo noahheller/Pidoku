@@ -1,13 +1,16 @@
-import { CircleX, Flag, Timer } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { Flag } from 'lucide-react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { errorMessage } from '../api/http';
 import { useLoad } from '../api/useLoad';
 import { Board } from '../board/Board';
+import { BoardLayout } from '../board/BoardLayout';
 import { Controls } from '../board/Controls';
-import { RulesHint, Shortcuts } from '../board/gameParts';
+import { GameStats } from '../board/GameStats';
 import { NumberPad } from '../board/NumberPad';
+import { RulesHint } from '../board/RulesHint';
+import { Shortcuts } from '../board/Shortcuts';
 import { useGameKeys } from '../board/useGameKeys';
-import { formatPenalty, formatTime } from '../game/format';
+import { useLatest } from '../board/useLatest';
 import { gameReducer, isLocked, newGame, noteChanges, toSaved, type GameAction, type GameState } from '../game/game';
 import { EMPTY, isPlayable } from '../game/rules';
 import { loadProgress, saveProgress } from '../storage/progress';
@@ -15,6 +18,7 @@ import { Failed, Loading } from '../ui/LoadStatus';
 import { fetchCoopPuzzle, placeCoopDigit, updateCoopNotes, type CoopBoard as SharedBoard, type CoopPuzzle, type PartyState } from './api';
 import { msSince, partyPuzzleDef } from './party';
 import { PartyProgress } from './PartyMembers';
+import { PartyPuzzleHeader } from './PartyPuzzleHeader';
 import { useNow } from './useNow';
 import type { PartyConnection } from './useParty';
 
@@ -60,10 +64,7 @@ function CoopBoard({ party, coop, connection, onLeave }: { party: PartyState; co
     return sharing ? gameReducer(game, { type: 'sharedNotes', from: game.notes, to: coop.board.notes! }) : game;
   });
   const { rules, completed } = state;
-  const stateRef = useRef(state);
-  useLayoutEffect(() => {
-    stateRef.current = state;
-  });
+  const latest = useLatest(state);
 
   useEffect(() => {
     saveProgress(puzzle.id, toSaved(state));
@@ -112,7 +113,7 @@ function CoopBoard({ party, coop, connection, onLeave }: { party: PartyState; co
   );
   const play = useCallback(
     (action: GameAction) => {
-      const before = stateRef.current;
+      const before = latest.current;
       const placed = placement(before, action);
       dispatch(action);
       if (!placed) {
@@ -130,14 +131,14 @@ function CoopBoard({ party, coop, connection, onLeave }: { party: PartyState; co
           // Not on the shared board: take it back off this one, so it isn't mistaken for placed.
           setSendError(`${errorMessage(e)} Your ${placed.digit} wasn't placed.`);
           // (A right digit is locked against Erase, so the board is reloaded without it.)
-          const current = stateRef.current;
+          const current = latest.current;
           if (current.values[placed.cell] === placed.digit) {
             const values = current.values.map((v, i) => (i === placed.cell ? EMPTY : v));
             dispatch({ type: 'load', progress: { ...toSaved(current), values } });
           }
         });
     },
-    [code, coop.position, refresh, sharing, takeNotes, shareNotes],
+    [code, coop.position, refresh, sharing, takeNotes, shareNotes, latest],
   );
   useGameKeys(rules, !completed, play);
   const onSelect = useCallback((index: number) => dispatch({ type: 'select', index }), []);
@@ -153,47 +154,35 @@ function CoopBoard({ party, coop, connection, onLeave }: { party: PartyState; co
 
   return (
     <div className="grid gap-3">
-      <div className="flex flex-wrap items-center gap-4">
-        <h2 className="flex-1 text-lg font-bold">
-          Puzzle {coop.position} of {coop.count}
-          <span className="ml-2 badge badge-outline badge-sm font-semibold text-base-content/70">{puzzle.difficulty}</span>
-        </h2>
-        <div className="flex gap-4 text-base-content/70 tabular-nums" aria-live="off">
-          <span className="flex items-center gap-1" title="Team time">
-            <Timer className="size-4 shrink-0" aria-hidden="true" /> {formatTime(elapsed)}
-          </span>
-          {penalty > 0 && (
-            <span className="-ml-3 text-warning" title="Penalty">
-              {formatPenalty(penalty)}
-              <span className="sr-only"> added for the team's mistakes</span>
-            </span>
-          )}
-          <span className="flex items-center gap-1" title="Team mistakes">
-            <CircleX className="size-4 shrink-0" aria-hidden="true" /> {mistakes}
-          </span>
-        </div>
-      </div>
+      <PartyPuzzleHeader position={coop.position} count={coop.count} difficulty={puzzle.difficulty}>
+        <GameStats
+          className="text-base-content/70"
+          elapsedMs={elapsed}
+          timeTitle="Team time"
+          penaltyMs={penalty}
+          penaltyNote="added for the team's mistakes"
+          mistakes={mistakes}
+          mistakesTitle="Team mistakes"
+        />
+      </PartyPuzzleHeader>
       {sendError && (
         <div role="alert" className="alert alert-soft alert-warning">
           {sendError}
         </div>
       )}
-      <div className="flex flex-wrap items-start justify-center gap-6">
-        <Board state={state} onSelect={onSelect} />
-        <div className="grid w-full gap-4 sm:w-[min(100%,360px)]">
-          <NumberPad state={state} dispatch={play} />
-          <Controls state={state} dispatch={play} restart={false} />
-          <PartyProgress party={party} />
-          <p className="text-sm text-base-content/60">
-            Right digits show up for everyone. Wrong ones stay on your board and add to the team's time.{' '}
-            {sharing ? 'Notes are shared: everyone sees and edits the same ones.' : 'Your notes are yours alone.'}
-          </p>
-          <button type="button" className="btn btn-ghost btn-sm w-fit text-base-content/70" onClick={leave}>
-            <Flag className="size-4" aria-hidden="true" /> Leave
-          </button>
-          <RulesHint rules={rules} />
-        </div>
-      </div>
+      <BoardLayout board={<Board state={state} onSelect={onSelect} />}>
+        <NumberPad state={state} dispatch={play} />
+        <Controls state={state} dispatch={play} restart={false} />
+        <PartyProgress party={party} />
+        <p className="text-sm text-base-content/60">
+          Right digits show up for everyone. Wrong ones stay on your board and add to the team's time.{' '}
+          {sharing ? 'Notes are shared: everyone sees and edits the same ones.' : 'Your notes are yours alone.'}
+        </p>
+        <button type="button" className="btn btn-ghost btn-sm w-fit text-base-content/70" onClick={leave}>
+          <Flag className="size-4" aria-hidden="true" /> Leave
+        </button>
+        <RulesHint rules={rules} />
+      </BoardLayout>
       {!completed && <Shortcuts />}
     </div>
   );

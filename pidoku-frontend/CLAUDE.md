@@ -15,7 +15,7 @@ together. Lowest layer first: a folder uses only the ones above it in this table
 | 2 | `storage`, `puzzles` | How this browser keeps things: localStorage helpers, each puzzle's progress, solves in IndexedDB. The bundled puzzles |
 | 3 | `api` | `http.ts` (every call goes through it), sign-in, `useLoad` and `useAction`, the calls several features make, and what's queued to send later |
 | 4 | `ui` | Parts any page can use, which know nothing about players or puzzles: `Card`, `LoadStatus`, `ErrorText`... |
-| 5 | `player`, `board` | Who's playing: Google sign-in, `SignInCard`, `SupporterCard`, `useStreak`. The board, its controls and Pi |
+| 5 | `player`, `board` | Who's playing: Google sign-in, `SignInCard`, `SupporterCard`, `useStreak`. The board, everything around it (controls, hints, keys, stats) and Pi |
 | 6 | `friends`, `practice`, `tutorial` | |
 | 7 | `leaderboard`, `breakdown`, `stats` | `stats` includes the Lab, the patterns and the charts |
 | 8 | `play` | The solo game and its result |
@@ -28,7 +28,9 @@ together. Lowest layer first: a folder uses only the ones above it in this table
   or move it down.
 - `requestAsPlayer` signs a call with the player's token, `withOptionalToken` when signing in is optional.
 - **Never rename a storage key** (`pidoku:...`): players would lose what's saved under it.
-- Look in `ui/` and `player/` before writing a part of your own.
+- **A component shows, a hook coordinates, a plain function decides.** What to do goes in a plain file beside the
+  hook that does it: `play/attempt.ts` and `useAttempt.ts`, `board/hintState.ts` and `useHints.ts`.
+- Look in `ui/`, `player/` and `board/` before writing a part of your own.
 - Don't give two files names that differ only in case (`practice.ts`, `Practice.tsx`): on a Mac or Windows an import
   can load the wrong one.
 - **Load with `useLoad`, act with `useAction`** (both in `api/`). `useLoad` fetches what a page shows; `useAction`
@@ -57,12 +59,25 @@ Change both sides together. In `src/`:
 
 Those tests import the Java files by path, so moving or renaming one fails `npm test` while Gradle still passes.
 
+## Playing a puzzle
+
+- The solo game, races, co-op, drills and the tutorial share one board: `BoardLayout`, `GameStats`, `HintBox` with
+  `useHints`, and `useGameKeys`. A change to how the board looks or takes keys goes there, once.
+- `play/Game.tsx` puts the solo game together from a hook for each thing that happens around the rules: the clock,
+  the copy kept in this browser, the attempt on the server, progress sync, the celebration.
+- **`useMoveLog` is called before `useAttempt`** (and before a race's completion): effects run in the order they're
+  called, and a solve is sent with the log.
+- **Every move goes through the game's `play`**, which counts the time up to it first. Leaderboards rank that time.
+- Nothing is saved or sent before Start on a daily or a challenge.
+
 ## Tests
 
 - Tests run in Node. One that needs a page starts with `// @vitest-environment jsdom` and uses React
   Testing Library; call its `cleanup` in `afterEach`.
 - `storage/testStorage.ts` gives a test in Node a localStorage. `api/testApi.ts` fakes sign-in and `fetch`, to test
   an `api.ts`.
+- `board/testBoard.ts` plays on a board: a puzzle three digits from solved, and what a player does with it. With
+  `vi.useFakeTimers()`, time passes only when a test says so (`pass(ms)`). `party/testParty.ts` makes up a party.
 - Test plain functions first. Test a component or hook for what it does, not how it works inside.
 - Lint fails on import cycles (`import/no-cycle`): move what both files need into a third, lower down.
 

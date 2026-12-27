@@ -1,13 +1,14 @@
 import { ArrowLeft, ArrowRight, CircleAlert, GraduationCap, Lightbulb, Pencil, SkipForward, Trophy } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
+import { useCallback, useMemo, useReducer, useState } from 'react';
 import { recordEvent } from '../api/events';
 import { Board } from '../board/Board';
+import { BoardLayout } from '../board/BoardLayout';
 import { Controls } from '../board/Controls';
 import { NumberPad } from '../board/NumberPad';
 import { PiSays } from '../board/PiGuide';
+import { useGameKeys } from '../board/useGameKeys';
 import { gameReducer, isMistake, newGame, type GameAction } from '../game/game';
 import type { BoardHighlight } from '../game/hints';
-import { actionForKey } from '../game/keys';
 import { highlightFor, isDone, lessons, nextStep, tutorialPuzzle, type Lesson } from './lessons';
 import { markTutorialSeen } from './storage';
 
@@ -56,18 +57,7 @@ export function Tutorial({ onDone, doneLabel, onBack }: TutorialProps) {
     dispatch(action);
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
-      const action = actionForKey(event, state.rules);
-      if (action && action.type !== 'restart') {
-        event.preventDefault();
-        play(action);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [state.rules, play]);
+  useGameKeys(state.rules, true, play);
 
   const highlight = useMemo((): BoardHighlight | null => {
     if (shown) return shown;
@@ -171,13 +161,10 @@ export function Tutorial({ onDone, doneLabel, onBack }: TutorialProps) {
         </div>
       </section>
 
-      <div className="flex flex-wrap items-start justify-center gap-6">
-        <Board state={state} onSelect={(i) => dispatch({ type: 'select', index: i })} highlight={finished ? null : highlight} />
-        <div className="grid w-full gap-4 sm:w-[min(100%,360px)]">
-          <NumberPad state={state} dispatch={play} />
-          <Controls state={state} dispatch={play} restart={false} />
-        </div>
-      </div>
+      <BoardLayout board={<Board state={state} onSelect={(i) => dispatch({ type: 'select', index: i })} highlight={finished ? null : highlight} />}>
+        <NumberPad state={state} dispatch={play} />
+        <Controls state={state} dispatch={play} restart={false} />
+      </BoardLayout>
     </main>
   );
 }

@@ -3,11 +3,11 @@ import { stubLocalStorage } from '../storage/testStorage';
 import { completeAttempt, type Attempt } from './attempts';
 import { loadPendingCompletions, recordCompletion, savePendingCompletions, sendPendingCompletions } from './completions';
 import { ApiError } from './http';
+import { attempt } from './testApi';
 
 vi.mock('./attempts', async (original) => ({ ...(await original<typeof import('./attempts')>()), completeAttempt: vi.fn() }));
 const complete = vi.mocked(completeAttempt);
 
-const attempt = (id: number): Attempt => ({ id, puzzleId: 5, startedAt: '2026-11-16T10:00:00Z', completedAt: null, elapsedMs: null, mistakes: 0, hintsUsed: 0, hintPenaltyMs: 0, penaltyMs: 0, activeMs: null, late: false, progress: null, progressUpdatedAt: null, autoNotesUsed: false });
 const unreachable = () => new ApiError("Couldn't reach the Pidoku server.", null);
 const solve = (grid: number[], mistakes: number) => ({ grid, mistakes, activeMs: 60_000 });
 /** A fixed clock: Date.now() as `ms`. */
@@ -20,16 +20,16 @@ beforeEach(() => {
 
 describe('recordCompletion', () => {
   it('completes the attempt with the active time, not late, and returns the recorded attempt', async () => {
-    const recorded = { ...attempt(12), elapsedMs: 61_000 };
+    const recorded = { ...attempt({ id: 12 }), elapsedMs: 61_000 };
     complete.mockResolvedValue(recorded);
-    await expect(recordCompletion(Promise.resolve(attempt(12)), solve([3, 1, 4], 2))).resolves.toEqual({ status: 'recorded', attempt: recorded });
+    await expect(recordCompletion(Promise.resolve(attempt({ id: 12 })), solve([3, 1, 4], 2))).resolves.toEqual({ status: 'recorded', attempt: recorded });
     expect(complete).toHaveBeenCalledWith(12, { grid: [3, 1, 4], mistakes: 2, activeMs: 60_000, lateByMs: undefined });
     expect(loadPendingCompletions()).toEqual([]);
   });
 
   it('keeps the solve, with when it was solved, when the API cannot be reached', async () => {
     complete.mockRejectedValue(unreachable());
-    await expect(recordCompletion(Promise.resolve(attempt(12)), solve([3, 1, 4], 2), at(1_000))).resolves.toEqual({ status: 'queued' });
+    await expect(recordCompletion(Promise.resolve(attempt({ id: 12 })), solve([3, 1, 4], 2), at(1_000))).resolves.toEqual({ status: 'queued' });
     expect(loadPendingCompletions()).toEqual([{ attemptId: 12, grid: [3, 1, 4], mistakes: 2, activeMs: 60_000, solvedAt: 1_000 }]);
   });
 
@@ -38,7 +38,7 @@ describe('recordCompletion', () => {
     let now = 1_000;
     const slowStart = new Promise<Attempt>((resolve) => setTimeout(() => {
       now = 9_000;
-      resolve(attempt(12));
+      resolve(attempt({ id: 12 }));
     }, 0));
     await recordCompletion(slowStart, solve([3], 0), () => now);
     expect(loadPendingCompletions()[0].solvedAt).toBe(1_000);
@@ -46,13 +46,13 @@ describe('recordCompletion', () => {
 
   it.each([500, 503, 401])('keeps the solve for later on a %i', async (status) => {
     complete.mockRejectedValue(new ApiError('nope', status));
-    await expect(recordCompletion(Promise.resolve(attempt(12)), solve([3, 1, 4], 0))).resolves.toEqual({ status: 'queued' });
+    await expect(recordCompletion(Promise.resolve(attempt({ id: 12 })), solve([3, 1, 4], 0))).resolves.toEqual({ status: 'queued' });
     expect(loadPendingCompletions()).toHaveLength(1);
   });
 
   it.each([404, 422])('gives up on a %i, which will never succeed', async (status) => {
     complete.mockRejectedValue(new ApiError('nope', status));
-    await expect(recordCompletion(Promise.resolve(attempt(12)), solve([3, 1, 4], 0))).resolves.toEqual({ status: 'rejected' });
+    await expect(recordCompletion(Promise.resolve(attempt({ id: 12 })), solve([3, 1, 4], 0))).resolves.toEqual({ status: 'rejected' });
     expect(loadPendingCompletions()).toEqual([]);
   });
 
@@ -66,14 +66,14 @@ describe('recordCompletion', () => {
 describe('sendPendingCompletions', () => {
   const failTwice = async () => {
     complete.mockRejectedValue(unreachable());
-    await recordCompletion(Promise.resolve(attempt(12)), solve([3, 1, 4], 2), at(10_000));
-    await recordCompletion(Promise.resolve(attempt(13)), solve([1, 5, 9], 0), at(20_000));
+    await recordCompletion(Promise.resolve(attempt({ id: 12 })), solve([3, 1, 4], 2), at(10_000));
+    await recordCompletion(Promise.resolve(attempt({ id: 13 })), solve([1, 5, 9], 0), at(20_000));
     complete.mockReset();
   };
 
   it('sends the kept solves saying how late they are, and forgets the ones that got through', async () => {
     await failTwice();
-    complete.mockResolvedValue(attempt(0));
+    complete.mockResolvedValue(attempt({ id: 0 }));
     await sendPendingCompletions(at(80_000));
     expect(complete).toHaveBeenCalledWith(12, { grid: [3, 1, 4], mistakes: 2, activeMs: 60_000, lateByMs: 70_000 });
     expect(complete).toHaveBeenCalledWith(13, { grid: [1, 5, 9], mistakes: 0, activeMs: 60_000, lateByMs: 60_000 });
@@ -82,21 +82,21 @@ describe('sendPendingCompletions', () => {
 
   it('never says a solve is from the future, if the device clock went back', async () => {
     await failTwice();
-    complete.mockResolvedValue(attempt(0));
+    complete.mockResolvedValue(attempt({ id: 0 }));
     await sendPendingCompletions(at(5_000));
     expect(complete).toHaveBeenCalledWith(12, expect.objectContaining({ lateByMs: 0 }));
   });
 
   it('sends solves saved before their time was kept as before, without a delay', async () => {
     savePendingCompletions([{ attemptId: 7, grid: [3], mistakes: 1 }]);
-    complete.mockResolvedValue(attempt(7));
+    complete.mockResolvedValue(attempt({ id: 7 }));
     await sendPendingCompletions(at(80_000));
     expect(complete).toHaveBeenCalledWith(7, { grid: [3], mistakes: 1, activeMs: undefined, lateByMs: undefined });
   });
 
   it('keeps the ones that still fail', async () => {
     await failTwice();
-    complete.mockResolvedValueOnce(attempt(12)).mockRejectedValueOnce(unreachable());
+    complete.mockResolvedValueOnce(attempt({ id: 12 })).mockRejectedValueOnce(unreachable());
     await sendPendingCompletions(at(80_000));
     expect(loadPendingCompletions()).toEqual([{ attemptId: 13, grid: [1, 5, 9], mistakes: 0, activeMs: 60_000, solvedAt: 20_000 }]);
   });

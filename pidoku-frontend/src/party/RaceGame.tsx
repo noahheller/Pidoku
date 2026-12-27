@@ -1,24 +1,32 @@
-import { CircleX, Flag, Timer, Trophy } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import { Flag, Trophy } from 'lucide-react';
+import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { completeAttempt, fetchHint } from '../api/attempts';
-import { ApiError, errorMessage } from '../api/http';
+import { ApiError } from '../api/http';
+import { useAction } from '../api/useAction';
 import { useLoad } from '../api/useLoad';
 import { Board } from '../board/Board';
+import { BoardLayout } from '../board/BoardLayout';
 import { Controls } from '../board/Controls';
-import { HintPanel, RulesHint, Shortcuts, type HintView } from '../board/gameParts';
+import { GameStats } from '../board/GameStats';
+import { HintBox } from '../board/HintBox';
 import { NumberPad } from '../board/NumberPad';
+import { RulesHint } from '../board/RulesHint';
+import { Shortcuts } from '../board/Shortcuts';
 import { useGameKeys } from '../board/useGameKeys';
-import { formatPenalty, formatTime } from '../game/format';
-import { gameReducer, isMistake, newGame, toSaved, type GameAction } from '../game/game';
-import { hintHighlight, hintUsed } from '../game/hints';
-import { placementsOf } from '../game/moveLog';
+import { useHints } from '../board/useHints';
+import { useLatest } from '../board/useLatest';
+import { formatTime } from '../game/format';
+import { gameReducer, newGame, toSaved, type GameAction } from '../game/game';
+import { hintHighlight } from '../game/hints';
 import { penaltyMs } from '../game/penalties';
+import { solveOf } from '../play/attempt';
 import { useMoveLog } from '../play/useMoveLog';
 import { loadProgress, saveProgress } from '../storage/progress';
 import { Failed, Loading } from '../ui/LoadStatus';
 import { fetchRacePuzzle, reportRaceProgress, type PartyState, type RacePuzzle } from './api';
 import { filledCorrectly, msSince, partyPuzzleDef } from './party';
 import { PartyProgress } from './PartyMembers';
+import { PartyPuzzleHeader } from './PartyPuzzleHeader';
 import { useNow } from './useNow';
 import type { PartyConnection } from './useParty';
 
@@ -80,17 +88,12 @@ function RacePosition({ party, position, connection, onLeave }: { party: PartySt
   return <RaceBoard party={party} race={state.value} connection={connection} onLeave={onLeave} />;
 }
 
-type Completing = { status: 'idle' } | { status: 'sending' } | { status: 'failed'; message: string };
-
 function RaceBoard({ party, race, connection, onLeave }: { party: PartyState; race: RacePuzzle; connection: PartyConnection; onLeave: () => void }) {
   const { code } = party;
   const [puzzle] = useState(() => partyPuzzleDef(code, race.position, race.puzzle));
   const [state, dispatch] = useReducer(gameReducer, puzzle, (p) => newGame(p, loadProgress(p.id)));
-  const { values, mistakes, completed, rules, hintPenaltyMs } = state;
-  const stateRef = useRef(state);
-  useLayoutEffect(() => {
-    stateRef.current = state;
-  });
+  const { mistakes, completed, rules, hintPenaltyMs } = state;
+  const latest = useLatest(state);
 
   // Kept in this browser, so a reload carries on with the same board.
   useEffect(() => {
@@ -115,28 +118,16 @@ function RaceBoard({ party, race, connection, onLeave }: { party: PartyState; ra
 
   // While the board is up, every poll reports how far the player has got.
   useEffect(() => {
-    setPoll((c, signal) => {
-      const { values: v } = stateRef.current;
-      return reportRaceProgress(c, race.position, filledCorrectly(puzzle.givens, puzzle.solution!, v), signal);
-    });
+    setPoll((c, signal) => reportRaceProgress(c, race.position, filledCorrectly(puzzle.givens, puzzle.solution!, latest.current.values), signal));
     return () => setPoll(null);
-  }, [setPoll, race.position, puzzle]);
+  }, [setPoll, race.position, puzzle, latest]);
 
   // A solve completes the attempt; the party then says the next puzzle is open.
-  const [completing, setCompleting] = useState<Completing>({ status: 'idle' });
-  const complete = useCallback(() => {
-    const { values: grid, mistakes: wrong, autoNotesUsed } = stateRef.current;
-    // The digits go along, as from any game: the server keeps them for a supporter's breakdown.
-    const log = currentLog();
-    const placed = log ? placementsOf(log.events) : {};
-    setCompleting({ status: 'sending' });
-    completeAttempt(race.attempt.id, { grid, mistakes: wrong, autoNotesUsed, ...placed })
-      .then(() => {
-        setCompleting({ status: 'idle' });
-        refresh();
-      })
-      .catch((e: unknown) => setCompleting({ status: 'failed', message: errorMessage(e) }));
-  }, [race.attempt.id, refresh, currentLog]);
+  const { busy: sending, error: sendError, run } = useAction();
+  const complete = useCallback(
+    () => run(() => completeAttempt(race.attempt.id, solveOf(latest.current, currentLog())).then(refresh)),
+    [run, race.attempt.id, refresh, latest, currentLog],
+  );
   useEffect(() => {
     if (!completed) return;
     const timer = setTimeout(complete, 0);
@@ -154,35 +145,17 @@ function RaceBoard({ party, race, connection, onLeave }: { party: PartyState; ra
   const onSelect = useCallback((index: number) => dispatch({ type: 'select', index }), []);
 
   // Hints work as in any game, with their time added to the race.
-  const [hint, setHint] = useState<HintView | null>(null);
-  const [hintNotice, setHintNotice] = useState<{ values: number[]; message: string } | null>(null);
-  const [hintBusy, setHintBusy] = useState(false);
-  const askForHint = useCallback(() => {
-    const current = stateRef.current;
-    if (current.completed) return;
-    if (current.values.some((_, i) => isMistake(current, i))) {
-      setHintNotice({ values: current.values, message: 'Fix the red digits first: a hint works from what’s on the board.' });
-      return;
-    }
-    setHintBusy(true);
-    fetchHint(race.attempt.id, { values: current.values, notes: current.notes })
-      .then((received) => {
-        syncClock();
-        dispatch({ type: 'hinted', hintsUsed: received.hintsUsed, hintPenaltyMs: received.hintPenaltyMs });
-        setHint({ values: current.values, hint: received });
-        setHintNotice(null);
-      })
-      .catch((e: unknown) => setHintNotice({ values: current.values, message: errorMessage(e) }))
-      .finally(() => setHintBusy(false));
-  }, [race.attempt.id, syncClock]);
-  const boardHasMistake = values.some((_, i) => isMistake(state, i));
-  const acted = hint !== null && hintUsed(rules, hint.hint, hint.values, values, puzzle.solution!);
-  const shownNotice = hintNotice && hintNotice.values === values && !completed ? hintNotice : null;
-  const shownHint = !hint || completed || acted || boardHasMistake ? null : hint;
+  const hints = useHints({
+    state,
+    ask: (board) => fetchHint(race.attempt.id, board),
+    onHint: (hint) => {
+      syncClock();
+      dispatch({ type: 'hinted', hintsUsed: hint.hintsUsed, hintPenaltyMs: hint.hintPenaltyMs });
+    },
+  });
 
   const now = useNow(1000, !completed);
   const elapsed = msSince(race.attempt.startedAt, now, offsetMs);
-  const penalty = penaltyMs(mistakes, hintPenaltyMs);
 
   const leave = () => {
     if (confirm('Give up this race? You can’t come back to it.')) onLeave();
@@ -190,45 +163,28 @@ function RaceBoard({ party, race, connection, onLeave }: { party: PartyState; ra
 
   return (
     <div className="grid gap-3">
-      <div className="flex flex-wrap items-center gap-4">
-        <h2 className="flex-1 text-lg font-bold">
-          Puzzle {race.position} of {race.count}
-          <span className="ml-2 badge badge-outline badge-sm font-semibold text-base-content/70">{puzzle.difficulty}</span>
-        </h2>
-        <div className="flex gap-4 text-base-content/70 tabular-nums" aria-live="off">
-          <span className="flex items-center gap-1" title="Time on this puzzle">
-            <Timer className="size-4 shrink-0" aria-hidden="true" /> {formatTime(elapsed)}
-          </span>
-          {penalty > 0 && (
-            <span className="-ml-3 text-warning" title="Penalty">
-              {formatPenalty(penalty)}
-              <span className="sr-only"> added for mistakes and hints</span>
-            </span>
-          )}
-          <span className="flex items-center gap-1" title="Mistakes">
-            <CircleX className="size-4 shrink-0" aria-hidden="true" /> {mistakes}
-          </span>
-        </div>
-      </div>
-      {completing.status === 'sending' && <Loading />}
-      {completing.status === 'failed' && <Failed message={completing.message} onRetry={complete} />}
-      <div className="flex flex-wrap items-start justify-center gap-6">
-        <Board state={state} onSelect={onSelect} highlight={shownHint ? hintHighlight(rules, shownHint.hint) : null} />
-        <div className="grid w-full gap-4 sm:w-[min(100%,360px)]">
-          {shownNotice ? (
-            <HintPanel key="notice" message={shownNotice.message} hintPenaltyMs={hintPenaltyMs} onClose={() => setHintNotice(null)} />
-          ) : (
-            shownHint && <HintPanel key={shownHint.hint.hintsUsed} hint={shownHint.hint} hintPenaltyMs={hintPenaltyMs} onClose={() => setHint(null)} />
-          )}
-          <NumberPad state={state} dispatch={play} />
-          <Controls state={state} dispatch={play} restart={false} onHint={askForHint} hintBusy={hintBusy} />
-          <PartyProgress party={party} />
-          <button type="button" className="btn btn-ghost btn-sm w-fit text-base-content/70" onClick={leave}>
-            <Flag className="size-4" aria-hidden="true" /> Give up
-          </button>
-          <RulesHint rules={rules} />
-        </div>
-      </div>
+      <PartyPuzzleHeader position={race.position} count={race.count} difficulty={puzzle.difficulty}>
+        <GameStats
+          className="text-base-content/70"
+          elapsedMs={elapsed}
+          timeTitle="Time on this puzzle"
+          penaltyMs={penaltyMs(mistakes, hintPenaltyMs)}
+          penaltyNote="added for mistakes and hints"
+          mistakes={mistakes}
+        />
+      </PartyPuzzleHeader>
+      {sending && <Loading />}
+      {sendError && <Failed message={sendError} onRetry={complete} />}
+      <BoardLayout board={<Board state={state} onSelect={onSelect} highlight={hints.hint && hintHighlight(rules, hints.hint)} />}>
+        <HintBox hints={hints} hintPenaltyMs={hintPenaltyMs} />
+        <NumberPad state={state} dispatch={play} />
+        <Controls state={state} dispatch={play} restart={false} onHint={hints.request} hintBusy={hints.busy} />
+        <PartyProgress party={party} />
+        <button type="button" className="btn btn-ghost btn-sm w-fit text-base-content/70" onClick={leave}>
+          <Flag className="size-4" aria-hidden="true" /> Give up
+        </button>
+        <RulesHint rules={rules} />
+      </BoardLayout>
       {!completed && <Shortcuts />}
     </div>
   );

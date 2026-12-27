@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, vi } from 'vitest';
+import type { Attempt } from './attempts';
 import { existingIdToken, idToken } from './auth';
 import type { ApiPuzzle } from './puzzles';
 
@@ -45,5 +46,24 @@ export const apiPuzzle = (overrides: Partial<ApiPuzzle> = {}): ApiPuzzle => ({
   dependency: 4.2,
   hardestStrategy: 'NAKED_PAIR',
   dailyDate: null,
+  ...overrides,
+});
+
+/** An attempt that has just started. */
+export const attempt = (overrides: Partial<Attempt> = {}): Attempt => ({
+  id: 77,
+  puzzleId: 5,
+  startedAt: '2026-12-26T12:00:00Z',
+  completedAt: null,
+  elapsedMs: null,
+  mistakes: 0,
+  hintsUsed: 0,
+  hintPenaltyMs: 0,
+  penaltyMs: 0,
+  activeMs: null,
+  late: false,
+  progress: null,
+  progressUpdatedAt: null,
+  autoNotesUsed: false,
   ...overrides,
 });

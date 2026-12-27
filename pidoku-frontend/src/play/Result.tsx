@@ -27,24 +27,10 @@ import { CopyButton } from '../ui/CopyButton';
 import { ErrorText } from '../ui/ErrorText';
 import { ShareButton } from '../ui/ShareButton';
 import { Spinner } from '../ui/Spinner';
+import type { Recorded } from './attempt';
 
 /** A streak this long is worth keeping: past it, players without an account are asked to sign in with Google (and on every ranked solve). */
 const STREAK_WORTH_KEEPING = 3;
-
-/** What the server knows about this solve. */
-export type Recorded =
-  /** Not a puzzle from the API, or solved on an earlier visit without a saved result. */
-  | { status: 'none' }
-  | { status: 'saving' }
-  /** The API has it: `elapsedMs` is the ranked time it saved (the game's timer). */
-  | { status: 'recorded'; elapsedMs: number; late: boolean }
-  /** Couldn't be sent yet; it's kept and sent when the connection comes back. */
-  | { status: 'unsent' }
-  /**
-   * Will never be recorded: the attempt never started (no connection or no sign-in when the puzzle
-   * was opened, so the server has no start time), or the API refused the solve.
-   */
-  | { status: 'unrecorded'; reason: 'not-started' | 'rejected' };
 
 interface ResultProps {
   puzzle: PuzzleDef;
