@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.TransactionException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -48,12 +49,22 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
      */
     @ExceptionHandler(Exception.class)
     ResponseEntity<Object> handleUnexpected(Exception ex, WebRequest request) {
-        if (DisconnectedClientHelper.isClientDisconnectedException(ex)) {
-            // The player closed the page: there's no one left to answer.
+        if (isPlayerGone(ex)) {
+            // They closed the page: there's no one left to answer.
             return null;
         }
         log.error("Unexpected error on {}", request.getDescription(false), ex);
         HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
         return handleExceptionInternal(ex, ProblemDetail.forStatus(status), new HttpHeaders(), status, request);
+    }
+
+    /**
+     * Spring's check looks for a dropped connection anywhere in the causes, and can't tell the
+     * player's from the database's. It leaves out failed queries itself, but not a transaction that
+     * couldn't be opened.
+     */
+    private static boolean isPlayerGone(Exception ex) {
+        return !(ex instanceof TransactionException)
+                && DisconnectedClientHelper.isClientDisconnectedException(ex);
     }
 }
