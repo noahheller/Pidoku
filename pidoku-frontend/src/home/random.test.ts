@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchRandom } from '../api/client';
 import type { PuzzleDef } from '../game/puzzleFile';
+import { fetchRandom } from './api';
 import { pickRandom } from './random';
 
-vi.mock('../api/client', async (original) => ({ ...(await original<typeof import('../api/client')>()), fetchRandom: vi.fn() }));
+vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), fetchRandom: vi.fn() }));
 const fetchMock = vi.mocked(fetchRandom);
 
 const puzzle = (id: string): PuzzleDef => ({ id, name: 'Hard', difficulty: 'Hard', size: 9, givens: [], solution: null, score: null, hardestStrategy: null });

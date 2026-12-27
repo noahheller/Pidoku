@@ -1,7 +1,7 @@
-import type { PatternExample, PlayerPatterns, TechniquePattern } from '../api/client';
 import { capitalize } from '../game/format';
 import { strategyName, techniqueRank } from '../game/strategies';
 import { LESSON_TECHNIQUES, techniqueNoun } from '../practice/practice';
+import type { PatternExample, PlayerPatterns, TechniquePattern } from './api';
 
 /**
  * The wording of "Your patterns" (`/me/patterns`): which techniques a supporter gets past on their

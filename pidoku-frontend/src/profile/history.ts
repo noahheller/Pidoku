@@ -1,6 +1,6 @@
-import type { HistoryEntry, OtherSolve, ProfileVisibility } from '../api/client';
 import { rankedMs } from '../game/penalties';
 import type { TimeToBeat } from '../leaderboard/leaderboardStats';
+import type { HistoryEntry, OtherSolve } from './api';
 
 /** The signed-in player's own first solve of a history's puzzle, if they've solved it. */
 export function yourSolve(entry: HistoryEntry): OtherSolve | undefined {
@@ -39,14 +39,4 @@ export function versus(entry: HistoryEntry): Versus | null {
   if (!yours) return null;
   const diff = rankedMs(yours) - rankedMs(entry.solve);
   return { outcome: diff < 0 ? 'faster' : diff > 0 ? 'slower' : 'tied', byMs: Math.abs(diff) };
-}
-
-const OPENNESS: readonly ProfileVisibility[] = ['private', 'friends', 'public'];
-
-/**
- * Who actually sees the history: it's only shown on the profile, so it's never seen more widely
- * than the profile is.
- */
-export function historyShownTo(profile: ProfileVisibility, history: ProfileVisibility): ProfileVisibility {
-  return OPENNESS[Math.min(OPENNESS.indexOf(profile), OPENNESS.indexOf(history))];
 }

@@ -1,12 +1,13 @@
 import { Compass, Dumbbell, Hourglass, Mountain, Trophy } from 'lucide-react';
 import { Link } from 'react-router';
-import { ApiError, fetchPatterns, type PlayerPatterns, type TechniquePattern } from '../api/client';
+import { ApiError } from '../api/http';
 import { useLoad } from '../api/useLoad';
 import { capitalize } from '../game/format';
 import { SupporterCard } from '../player/SupporterCard';
 import { Card } from '../ui/Card';
 import { LoadStatus } from '../ui/LoadStatus';
 import { SubPage } from '../ui/SubPage';
+import { fetchPatterns, type PlayerPatterns, type TechniquePattern } from './api';
 import { countedText, earlyText, exampleLabel, heldUpInOrder, heldUpText, leftOutText, lessonLink, MIN_PUZZLES, MIN_TIMES, techniques, viewOf, winsInOrder, winText } from './patterns';
 
 /**

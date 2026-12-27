@@ -1,9 +1,9 @@
 import { Dices, Pause, Pi, Play, Route, TrendingDown } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { StatsSolve } from '../../api/client';
 import { DIFFICULTIES, type Difficulty } from '../../game/difficulty';
 import { capitalize, formatTime } from '../../game/format';
 import { Card } from '../../ui/Card';
+import type { StatsSolve } from '../api';
 import { Legend, Numbers, Readout } from '../charts/parts';
 import { Plot } from '../charts/Plot';
 import { linePath, usePick } from '../charts/useChart';

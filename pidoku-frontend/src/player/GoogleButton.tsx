@@ -1,9 +1,9 @@
 import { signInWithGoogle } from '../api/auth';
-import { mergeAnonymousPlayer } from '../api/client';
 import { sendPendingCompletions } from '../api/completions';
 import { useAction } from '../api/useAction';
 import { ErrorText } from '../ui/ErrorText';
 import { Spinner } from '../ui/Spinner';
+import { mergeAnonymousPlayer } from './api';
 import { forgetPlayer } from './forgetPlayer';
 
 /**

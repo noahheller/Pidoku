@@ -1,10 +1,10 @@
 import { Crown, DoorOpen, EyeOff, Flag, Medal, PartyPopper, Puzzle, RotateCcw, UserCheck, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { startRematch, type PartyMember, type PartyState } from '../api/client';
 import { useAction } from '../api/useAction';
 import { PlayerActions } from '../friends/PlayerActions';
 import { formatPenalty, formatTime } from '../game/format';
+import { startRematch, type PartyMember, type PartyState } from './api';
 import { memberName, raceProgress, raceStanding } from './party';
 import { useCarryRaceSolves } from './useCarryRaceSolves';
 

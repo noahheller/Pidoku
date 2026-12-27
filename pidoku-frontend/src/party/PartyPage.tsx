@@ -1,12 +1,13 @@
 import { Check, Clock, DoorOpen, LogOut, PartyPopper, Pencil, Play, Users, WifiOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { ApiError, errorMessage, joinParty, leaveParty, startParty, updatePartySettings, type PartyState } from '../api/client';
+import { ApiError, errorMessage } from '../api/http';
 import { useAction } from '../api/useAction';
 import { BackLink } from '../ui/BackLink';
 import { CopyButton } from '../ui/CopyButton';
 import { Failed, Loading } from '../ui/LoadStatus';
 import { ShareButton } from '../ui/ShareButton';
+import { joinParty, leaveParty, startParty, updatePartySettings, type PartyState } from './api';
 import { CoopGame } from './CoopGame';
 import { partyUrl, puzzleList, secondsUntil } from './party';
 import { LobbyMembers, PartyProgress, PartyResults } from './PartyMembers';

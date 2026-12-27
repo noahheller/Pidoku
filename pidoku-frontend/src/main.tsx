@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router'
 import './index.css'
 import App from './app/App.tsx'
 import { loadPractice } from './app/practiceLoader'
-import { warmUpApi } from './api/client'
+import { warmUpApi } from './api/http'
 import { applyCosmetics } from './player/cosmetics'
 import { takeMoveArrival } from './app/useDomainMove'
 

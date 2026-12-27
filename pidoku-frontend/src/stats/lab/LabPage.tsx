@@ -1,9 +1,9 @@
 import { FlaskConical } from 'lucide-react';
-import { fetchDigits, fetchSolves } from '../../api/client';
 import { useLoad } from '../../api/useLoad';
 import { SupporterCard } from '../../player/SupporterCard';
 import { LoadStatus } from '../../ui/LoadStatus';
 import { SubPage } from '../../ui/SubPage';
+import { fetchDigits, fetchSolves } from '../api';
 import { DigitCards } from './DigitCards';
 import { PiFromSolvesCard, PiWalkCard, PracticeCards } from './SolveCards';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Leaderboard, LeaderboardEntry } from '../api/client';
+import type { Leaderboard, LeaderboardEntry } from './api';
 import { fasterThanPercent, formatGap, gapLine, gaps, ordinal, photoFinishes, standing, timeToBeat } from './leaderboardStats';
 
 const entry = (rank: number, displayName: string | null, seconds: number, you = false): LeaderboardEntry => ({

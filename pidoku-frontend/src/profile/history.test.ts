@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { HistoryEntry, OtherSolve } from '../api/client';
-import { challengeFrom, historyShownTo, versus, yourSolve } from './history';
+import type { HistoryEntry, OtherSolve } from './api';
+import { challengeFrom, versus, yourSolve } from './history';
 
 const other = (name: string, seconds: number, { you = false, penaltyMs = 0 } = {}): OtherSolve => ({
   playerId: name.length,
@@ -56,15 +56,5 @@ describe('versus', () => {
 
   it("is null when the player hasn't solved it", () => {
     expect(versus(entry(80, [other('Dave', 50)]))).toBeNull();
-  });
-});
-
-describe('historyShownTo', () => {
-  it('is never wider than the profile it is on', () => {
-    expect(historyShownTo('friends', 'public')).toBe('friends');
-    expect(historyShownTo('private', 'public')).toBe('private');
-    expect(historyShownTo('public', 'friends')).toBe('friends');
-    expect(historyShownTo('public', 'public')).toBe('public');
-    expect(historyShownTo('friends', 'private')).toBe('private');
   });
 });

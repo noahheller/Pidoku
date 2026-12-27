@@ -1,13 +1,16 @@
 import { ChevronDown, ChevronRight, CloudOff, Coffee, Lightbulb, Sparkles, Target, UserPlus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { fetchLeaderboard, fetchPuzzleLeaderboard, type Leaderboard, type LeaderboardEntry } from '../api/client';
 import { useLoad } from '../api/useLoad';
 import { PlayerActions } from '../friends/PlayerActions';
 import type { Difficulty } from '../game/difficulty';
 import { formatPenalty, formatTime, nameOrAnonymous } from '../game/format';
 import { rankedMs } from '../game/penalties';
 import { PlayerName } from '../player/PlayerName';
+import { Failed } from '../ui/LoadStatus';
+import { Switch } from '../ui/Switch';
+import { fetchLeaderboard, fetchPuzzleLeaderboard, type Leaderboard, type LeaderboardEntry } from './api';
+import { gapLine, photoFinishes, standing } from './leaderboardStats';
 import {
   loadLeaderboardRanking,
   loadLeaderboardScope,
@@ -17,10 +20,7 @@ import {
   saveLeaderboardShowAutoNotes,
   type LeaderboardRanking,
   type LeaderboardScope,
-} from '../storage/storage';
-import { Failed } from '../ui/LoadStatus';
-import { Switch } from '../ui/Switch';
-import { gapLine, photoFinishes, standing } from './leaderboardStats';
+} from './storage';
 
 /** Which puzzle's board: a daily by its date and difficulty, or any puzzle by its share code. */
 export type LeaderboardSource = { date: string; difficulty: Difficulty } | { shareCode: string };

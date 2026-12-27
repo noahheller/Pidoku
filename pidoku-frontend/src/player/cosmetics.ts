@@ -1,7 +1,7 @@
 import monoFontUrl from '@fontsource-variable/recursive/files/recursive-latin-mono-normal.woff2?url';
 import { useSyncExternalStore } from 'react';
 import { inkColor, inkOption, parseCosmetics, resolveCosmetics, themeOption, type Cosmetics } from '../game/cosmetics';
-import { loadCosmetics, loadSupporterFlag, saveCosmetics, saveSupporterFlag } from '../storage/storage';
+import { loadCosmetics, loadSupporterFlag, saveCosmetics, saveSupporterFlag } from './storage';
 
 /**
  * The player's cosmetics for the whole app: what they chose (kept in localStorage), whether

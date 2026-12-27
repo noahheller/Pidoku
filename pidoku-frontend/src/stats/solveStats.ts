@@ -1,7 +1,7 @@
-import type { DifficultyStats, StatsSolve, StatsSource } from '../api/client';
 import { localDate } from '../game/daily';
 import { DIFFICULTIES, type Difficulty } from '../game/difficulty';
 import { formatTime } from '../game/format';
+import type { StatsSolve } from './api';
 import { median } from './tuning';
 
 /**
@@ -16,6 +16,28 @@ export const RECENT_DAYS = 30;
 /** The time leaderboards rank, with what mistakes and hints added, or the game's clock alone. */
 export const TIME_KINDS = ['total', 'raw'] as const;
 export type TimeKind = (typeof TIME_KINDS)[number];
+
+/** Which puzzles the stats page counts: all, dailies only, or random ones only. */
+export type StatsSource = 'all' | 'daily' | 'random';
+
+/** One difficulty on the stats page. Times are ranked times, penalties included. */
+export interface DifficultyStats {
+  difficulty: Difficulty;
+  /** Solves counted: each puzzle's first solve, of the chosen source, assisted ones only if asked for. */
+  solved: number;
+  /** Solves with hints or auto notes, counted or not. */
+  assisted: number;
+  /** Null when nothing is counted. */
+  averageMs: number | null;
+  medianMs: number | null;
+  bestMs: number | null;
+  /** Counted solves with no mistakes and no hints. */
+  cleanSolves: number;
+  averageMistakes: number;
+  /** Counted solves in the last 30 days, and their average (null when there are none). */
+  recentSolved: number;
+  recentAverageMs: number | null;
+}
 
 export function timeOf(s: StatsSolve, kind: TimeKind): number {
   return kind === 'raw' ? s.gameMs : s.gameMs + s.mistakePenaltyMs + s.hintPenaltyMs;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { DailyStats, YourSolve } from '../api/client';
 import type { PuzzleDef } from '../game/puzzleFile';
+import type { DailyStats, YourSolve } from './api';
 import { cardStats, solvedElsewhere } from './dailyStats';
 
 const stats = (overrides: Partial<DailyStats> = {}): DailyStats => ({

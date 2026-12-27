@@ -1,4 +1,4 @@
-import type { Attempt } from '../api/client';
+import type { Attempt } from '../api/attempts';
 import type { SavedProgress } from '../game/game';
 
 /**

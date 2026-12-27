@@ -1,7 +1,47 @@
 import { describe, expect, it } from 'vitest';
-import type { BreakdownStep, BreakdownTip, PuzzleBreakdown, YourMove } from '../api/client';
 import { DIGIT, NOTES, type LogEvent } from '../game/moveLog';
-import { adjacentMoment, aTechnique, boardAt, compareBody, diagnoseMistake, digitsPlaced, doubledSlips, fixesText, hardSteps, isRewrite, mistakeText, momentsOf, moveKindOf, solutionOf, solverStepFor, stuckLead, stuckMoments, stuckTeaser, tipsOf, tipText, tookNotes, totalThinkMs, tryText, logBody, mistakesOf, moveCaption, nearestVisible, replayBoard, stepHighlight, summaryLine, teaserLine, techniqueLabel, timeOnFixes, valuesAt, visibleSteps, wayOnCell, wayOnText, phasesOf, tipDrill } from './breakdown';
+import type { BreakdownStep, BreakdownTip, PuzzleBreakdown, YourMove } from './api';
+import {
+  adjacentMoment,
+  aTechnique,
+  boardAt,
+  compareBody,
+  diagnoseMistake,
+  digitsPlaced,
+  doubledSlips,
+  fixesText,
+  hardSteps,
+  isRewrite,
+  mistakeText,
+  momentsOf,
+  moveKindOf,
+  solutionOf,
+  solverStepFor,
+  stuckLead,
+  stuckMoments,
+  stuckTeaser,
+  tipsOf,
+  tipText,
+  tookNotes,
+  totalThinkMs,
+  tryText,
+  logBody,
+  mistakesOf,
+  moveCaption,
+  nearestVisible,
+  replayBoard,
+  stepHighlight,
+  summaryLine,
+  teaserLine,
+  techniqueLabel,
+  timeOnFixes,
+  valuesAt,
+  visibleSteps,
+  wayOnCell,
+  wayOnText,
+  phasesOf,
+  tipDrill,
+} from './breakdown';
 
 function placement(cell: number, digit: number, key = false): BreakdownStep {
   return { strategy: 'HIDDEN_SINGLE_BOX', units: [{ type: 'box', index: 0 }], pattern: [cell], blockers: [], cell, digit, eliminations: [], text: '', key, options: 3, notes: null };

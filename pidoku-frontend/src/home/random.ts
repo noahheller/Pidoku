@@ -1,6 +1,6 @@
-import { fetchRandom } from '../api/client';
 import type { Difficulty } from '../game/difficulty';
 import type { PuzzleDef } from '../game/puzzleFile';
+import { fetchRandom } from './api';
 
 /** How many times to ask again for a puzzle this browser hasn't played, before settling for a repeat. */
 const MAX_TRIES = 5;

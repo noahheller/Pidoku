@@ -1,17 +1,13 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signInWithGoogle, SignInError } from '../api/auth';
-import { ApiError, sendFriendRequest } from '../api/client';
-import { AddFriendPage } from '../friends/FriendsPage';
-import { loadStreak, loadSupporterFlag, saveStreak } from '../storage/storage';
 import { currentCosmetics, reloadCosmetics, setSupporter } from './cosmetics';
 import { GoogleButton } from './GoogleButton';
+import { loadStreak, loadSupporterFlag, saveStreak } from './storage';
 
-// No test opens Google's window or calls the API: each says what they answer.
+// No test opens Google's window: each says what it answers.
 vi.mock('../api/auth', async (original) => ({ ...(await original<typeof import('../api/auth')>()), signInWithGoogle: vi.fn() }));
-vi.mock('../api/client', async (original) => ({ ...(await original<typeof import('../api/client')>()), sendFriendRequest: vi.fn() }));
 
 const googleAnswers = (result: 'linked' | 'switched' | 'canceled') => vi.mocked(signInWithGoogle).mockResolvedValue(result);
 
@@ -66,27 +62,5 @@ describe('GoogleButton', () => {
     expect((await screen.findByRole('alert')).textContent).toBe("Couldn't reach Google.");
     expect(screen.getByRole<HTMLButtonElement>('button').disabled).toBe(false);
     expect(onDone).not.toHaveBeenCalled();
-  });
-});
-
-describe('AddFriendPage', () => {
-  it("doesn't keep the old player's streak when sending the request needed another account", async () => {
-    googleAnswers('switched');
-    vi.mocked(sendFriendRequest)
-      .mockRejectedValueOnce(new ApiError('Sign in with Google to add friends.', 403))
-      .mockResolvedValueOnce({ status: 'sent', friend: { id: 7, displayName: 'Ada', currentStreak: null } });
-    render(
-      <MemoryRouter initialEntries={['/f/ABCD2345']}>
-        <Routes>
-          <Route path="/f/:code" element={<AddFriendPage />} />
-        </Routes>
-      </MemoryRouter>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Send friend request' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with Google' }));
-    await screen.findByText('Request sent');
-    expect(sendFriendRequest).toHaveBeenCalledTimes(2);
-    expect(loadStreak()).toBeNull();
-    expect(loadSupporterFlag()).toBe(false);
   });
 });

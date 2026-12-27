@@ -1,28 +1,16 @@
 import { BarChart3, CalendarDays, ChartScatter, Clock, FlaskConical, Flame, Hourglass, Lightbulb, Pi, Sparkles, Target, TrendingDown, TrendingUp, Trophy } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { fetchSolves, type DifficultyStats, type PlayerSolves, type StatsSolve, type StatsSource } from '../api/client';
 import { useLoad } from '../api/useLoad';
 import type { Difficulty } from '../game/difficulty';
 import { capitalize, formatPenalty, formatTime } from '../game/format';
 import { KOFI_URL } from '../player/support';
-import {
-  loadStatsFrame,
-  loadStatsIncludeAssisted,
-  loadStatsSource,
-  loadStatsTime,
-  loadTuning,
-  saveStatsFrame,
-  saveStatsIncludeAssisted,
-  saveStatsSource,
-  saveStatsTime,
-  saveTuning,
-} from '../storage/storage';
 import { Card } from '../ui/Card';
 import { LoadStatus } from '../ui/LoadStatus';
 import { SubPage } from '../ui/SubPage';
 import { Switch } from '../ui/Switch';
 import { Tile } from '../ui/Tile';
+import { fetchSolves, type PlayerSolves, type StatsSolve } from './api';
 import { Bars } from './charts/Bars';
 import { Calendar } from './charts/Calendar';
 import { Dial } from './charts/Dial';
@@ -41,9 +29,12 @@ import {
   timeOf,
   timeSplit,
   whenPlayed,
+  type DifficultyStats,
+  type StatsSource,
   type TimeKind,
 } from './solveStats';
 import { cleanPercent, formatMistakes, trendLine } from './stats';
+import { loadStatsFrame, loadStatsIncludeAssisted, loadStatsSource, loadStatsTime, loadTuning, saveStatsFrame, saveStatsIncludeAssisted, saveStatsSource, saveStatsTime, saveTuning } from './storage';
 import { inFrame, shownBy, type TimeFrame, type Zoom } from './timeFrame';
 import { TunePanel } from './TunePanel';
 import { average, DEFAULT_TUNING, tuned, type AverageKind, type Tuning } from './tuning';

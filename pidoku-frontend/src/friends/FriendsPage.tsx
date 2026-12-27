@@ -1,26 +1,12 @@
 import { Check, ChevronRight, Flame, UserPlus, UserRound, Users, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
-import {
-  acceptFriendRequest,
-  ApiError,
-  errorMessage,
-  fetchFriendRequests,
-  fetchFriends,
-  fetchFriendSuggestions,
-  fetchPlayer,
-  removeFriend,
-  removeFriendRequest,
-  sendFriendRequest,
-  type Friend,
-  type FriendRequest,
-  type FriendSuggestion,
-  type SentRequest,
-} from '../api/client';
+import { ApiError, errorMessage } from '../api/http';
 import { useAction } from '../api/useAction';
 import { useLoad } from '../api/useLoad';
 import { friendUrl } from '../game/daily';
 import { nameOrAnonymous } from '../game/format';
+import { fetchPlayer } from '../player/api';
 import { GoogleButton } from '../player/GoogleButton';
 import { PlayerName } from '../player/PlayerName';
 import { SignInCard } from '../player/SignInCard';
@@ -31,6 +17,19 @@ import { LoadStatus } from '../ui/LoadStatus';
 import { ShareButton } from '../ui/ShareButton';
 import { Spinner } from '../ui/Spinner';
 import { SubPage } from '../ui/SubPage';
+import {
+  acceptFriendRequest,
+  fetchFriendRequests,
+  fetchFriends,
+  fetchFriendSuggestions,
+  removeFriend,
+  removeFriendRequest,
+  sendFriendRequest,
+  type Friend,
+  type FriendRequest,
+  type FriendSuggestion,
+  type SentRequest,
+} from './api';
 import { friendsWith } from './friends';
 import { PlayerActions } from './PlayerActions';
 

@@ -1,13 +1,13 @@
 import { CircleX, Dumbbell, Eye, EyeOff, Lightbulb, MonitorSmartphone, Mountain, Play, Trophy, Undo2, UserRound, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import type { BreakdownTip, PuzzleBreakdown, YourMove, YourSolveBreakdown } from '../api/client';
 import { formatTime } from '../game/format';
 import type { MoveLog } from '../game/moveLog';
 import { strategyInfo, strategyName } from '../game/strategies';
 import { DrillBoard } from '../practice/DrillBoard';
 import { gradeLocally, LESSON_TECHNIQUES, placesDigits } from '../practice/practice';
 import { Card } from '../ui/Card';
+import type { BreakdownTip, PuzzleBreakdown, YourMove, YourSolveBreakdown } from './api';
 import {
   aTechnique,
   cellName,

@@ -1,9 +1,9 @@
 import { CircleAlert, Dumbbell, Flame, GraduationCap, PartyPopper, Puzzle, RotateCw, Shuffle, Timer, Trophy, UserRound, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { fetchDailySummary, fetchIncomingRequestCount, fetchRecent, type DailyStats } from '../api/client';
 import { useAction } from '../api/useAction';
 import { useLoad, type Load } from '../api/useLoad';
+import { fetchIncomingRequestCount } from '../friends/api';
 import { localDate } from '../game/daily';
 import { DAILY_DIFFICULTIES, DIFFICULTIES, type Difficulty } from '../game/difficulty';
 import { formatDate, formatPenalty, formatTime } from '../game/format';
@@ -11,24 +11,16 @@ import { canAutoNote } from '../game/game';
 import type { PuzzleDef } from '../game/puzzleFile';
 import { PI_DIGITS } from '../game/rules';
 import { strategyName } from '../game/strategies';
-import type { TimeToBeat } from '../leaderboard/leaderboardStats';
+import type { PlayOptions } from '../play/Game';
+import { loadStreak } from '../player/storage';
 import { useStreak } from '../player/useStreak';
-import { clearProgress, clearResult, loadProgress, loadStreak, saveProgress, saveResult } from '../storage/storage';
+import { clearProgress, clearResult, loadProgress, saveProgress, saveResult } from '../storage/progress';
 import { Spinner } from '../ui/Spinner';
+import { fetchDailySummary, fetchRecent, type DailyStats } from './api';
 import { cardStats, solvedElsewhere } from './dailyStats';
 import { pickRandom } from './random';
 import { localEntries, recentList, serverEntries, solvedFromServer } from './recent';
 import { useDaily } from './useDaily';
-
-/** How to open a puzzle (see App's routes). */
-export interface PlayOptions {
-  /** Start it from scratch, restarting any unfinished attempt's clock. */
-  replay?: boolean;
-  /** Shown above the board when it opens. */
-  notice?: string | null;
-  /** Someone's solve to race, e.g. from their puzzle history: the puzzle waits on a start screen showing it. */
-  timeToBeat?: TimeToBeat | null;
-}
 
 interface PuzzlePickerProps {
   bundled: PuzzleDef[];

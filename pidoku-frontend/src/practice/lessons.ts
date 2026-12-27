@@ -1,4 +1,4 @@
-import type { ExplainedMove } from '../api/client';
+import type { ExplainedMove } from '../game/hints';
 import file from './lessons.json';
 import type { DrillBoardDef, DrillMove } from './practice';
 

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { DailyPuzzles } from '../api/client';
+import type { DailyPuzzles } from '../api/puzzles';
 import { useLoad, type Load } from '../api/useLoad';
 import { localDate } from '../game/daily';
-import { loadDailies } from '../storage/storage';
 import { fetchTodaysDailies, keepTomorrowsDailies } from './dailies';
+import { loadDailies } from './storage';
 
 /** How often an open page checks whether the player's date has changed. */
 const DATE_CHECK_MS = 60_000;

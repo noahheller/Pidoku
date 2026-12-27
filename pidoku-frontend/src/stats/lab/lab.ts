@@ -1,5 +1,5 @@
-import type { StatsSolve } from '../../api/client';
 import type { Difficulty } from '../../game/difficulty';
+import type { StatsSolve } from '../api';
 import { isAssisted } from '../solveStats';
 
 /**

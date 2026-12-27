@@ -1,6 +1,6 @@
-import type { Leaderboard, LeaderboardEntry } from '../api/client';
 import { capitalize, formatTime, nameOrAnonymous } from '../game/format';
 import { rankedMs } from '../game/penalties';
+import type { Leaderboard, LeaderboardEntry } from './api';
 
 /**
  * Fun facts about a leaderboard, worked out in the browser from what the API already sent, so

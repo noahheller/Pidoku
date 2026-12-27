@@ -1,4 +1,7 @@
-import type { DigitMove, DigitSolve, StatsSolve } from '../api/client';
+import type { DigitMove, DigitSolve, StatsSolve } from './api';
+
+/** For a test that simulates many players: it takes seconds, and longer on a busy machine than Vitest's 5 s limit. */
+export const SIMULATION = { timeout: 30_000 };
 
 /** Made-up solves for the stats tests. */
 export function solve(over: Partial<StatsSolve> = {}): StatsSolve {

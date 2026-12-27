@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ApiComboLesson } from '../api/client';
 import { strategyName } from '../game/strategies';
+import type { ApiComboLesson } from './api';
 import { comboLesson, gradeStage } from './combos';
 import { comboText, comboTitle } from './lessonText';
 // The API serves this file to supporters as is; the engine writes it (LessonExport.COMBOS).

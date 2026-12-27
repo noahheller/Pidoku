@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { existingAccount } from '../api/auth';
 import { sendPendingCompletions } from '../api/completions';
-import { hasAccount, setMovedWithoutGoogle } from '../storage/storage';
+import { hasAccount } from '../storage/account';
 import { isOldHost, moveDecision, movedUrl, readMoved, type Moved } from './domainMove';
+import { setMovedWithoutGoogle } from './storage';
 
 /** The move from pidoku.web.app to pidoku.com: the parts outside the screens in MoveScreen.tsx. */
 

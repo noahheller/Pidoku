@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Attempt } from '../api/client';
+import type { Attempt } from '../api/attempts';
 import type { SavedProgress } from '../game/game';
 import { boardChanged, newerOnServer } from './sync';
 

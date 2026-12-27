@@ -1,8 +1,8 @@
 import { ZoomIn, ZoomOut } from 'lucide-react';
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { Link } from 'react-router';
-import type { StatsSolve } from '../../api/client';
 import { formatTime } from '../../game/format';
+import type { StatsSolve } from '../api';
 import { logTicks, timeTicks } from '../solveStats';
 import { MIN_ZOOM, shownBy, zoomIn, zoomOut, zoomTo, type Zoom } from '../timeFrame';
 import { Legend, Numbers, Readout } from './parts';

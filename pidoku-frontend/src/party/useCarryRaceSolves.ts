@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import type { PartyState } from '../api/client';
+import { clearProgress, loadProgress, saveProgress, saveResult } from '../storage/progress';
 import { moveFinishedSolve } from '../storage/solveHistory';
-import { clearProgress, loadProgress, saveProgress, saveResult } from '../storage/storage';
+import type { PartyState } from './api';
 import { carriedRaceSolve, partyPuzzleId } from './party';
 
 /**

@@ -1,6 +1,5 @@
-import type { ExplainedMove } from '../api/client';
 import { newGame, type GameState } from '../game/game';
-import { cellsOfUnits, whereToLook, type BoardHighlight } from '../game/hints';
+import { cellsOfUnits, whereToLook, type ExplainedMove, type BoardHighlight } from '../game/hints';
 import { boxOf, colOf, EMPTY, rowOf, rulesFor, unitIsFullFor, type UnitRef } from '../game/rules';
 import { strategyName } from '../game/strategies';
 

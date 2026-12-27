@@ -1,36 +1,25 @@
 import { ArrowRight, BookOpen, CircleCheck, Coffee, Dumbbell, Eye, Infinity as Unlimited, Lock, Repeat, RotateCw, Target, Workflow } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
-import {
-  answerDrill,
-  ApiError,
-  completeLesson,
-  DrillLimitError,
-  fetchPractice,
-  hintDrill,
-  revealDrill,
-  startDrill,
-  type Practice,
-  type PracticeCombo,
-  type PracticeTechnique,
-} from '../api/client';
+import { ApiError } from '../api/http';
 import { useLoad } from '../api/useLoad';
 import { Board } from '../board/Board';
 import { PiSays } from '../board/PiGuide';
 import { strategyInfo, strategyName } from '../game/strategies';
 import { KOFI_URL } from '../player/support';
-import { isPracticeIntroSeen } from '../storage/storage';
 import { Card } from '../ui/Card';
 import { ErrorText } from '../ui/ErrorText';
 import { Failed, Loading } from '../ui/LoadStatus';
 import { Spinner } from '../ui/Spinner';
 import { SubPage } from '../ui/SubPage';
+import { answerDrill, completeLesson, DrillLimitError, fetchPractice, hintDrill, revealDrill, startDrill, type Practice, type PracticeCombo, type PracticeTechnique } from './api';
 import { DrillBoard } from './DrillBoard';
 import { LessonBadge } from './LessonBadge';
 import { LessonIntro } from './LessonIntro';
 import { lessonFor, LESSONS, TIERS, type Lesson, type LessonBoard } from './lessons';
 import { comboText, comboTitle, lessonText } from './lessonText';
 import { drillGame, drillsLeftText, FREE_DRILLS, gradeLocally, moveHighlight, nextDrillText, placesDigits, techniqueNoun, type DrillAnswer } from './practice';
+import { isPracticeIntroSeen } from './storage';
 import { useScrollToTop } from './useScrollToTop';
 
 export { ComboPage } from './ComboLesson';

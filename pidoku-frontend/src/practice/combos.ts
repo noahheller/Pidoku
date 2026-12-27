@@ -1,4 +1,5 @@
-import type { ApiComboLesson, ApiComboStage, ExplainedMove } from '../api/client';
+import type { ExplainedMove } from '../game/hints';
+import type { ApiComboLesson, ApiComboStage } from './api';
 import type { LessonBoard } from './lessons';
 import { gradeLocally, type DrillAnswer, type DrillMove, type Verdict } from './practice';
 

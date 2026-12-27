@@ -1,7 +1,7 @@
 import { ChevronRight, CloudOff, Coffee, Flame, History as HistoryIcon, Lock, Swords, Target, Trophy, UserPlus, Workflow } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { ApiError, fetchHistory, fetchProfile, type HistoryEntry, type PlayerProfile } from '../api/client';
+import { ApiError } from '../api/http';
 import { useLoad } from '../api/useLoad';
 import { PlayerActions } from '../friends/PlayerActions';
 import { dailyLabel } from '../game/daily';
@@ -9,10 +9,10 @@ import { DAILY_DIFFICULTIES } from '../game/difficulty';
 import { formatDate, formatPenalty, formatTime, nameOrAnonymous } from '../game/format';
 import type { PuzzleDef } from '../game/puzzleFile';
 import { strategyName } from '../game/strategies';
-import type { PlayOptions } from '../home/PuzzlePicker';
 import { formatGap } from '../leaderboard/leaderboardStats';
+import type { PlayOptions } from '../play/Game';
 import { SignInCard } from '../player/SignInCard';
-import { VISIBILITY } from '../player/visibility';
+import { VISIBILITY, historyShownTo } from '../player/visibility';
 import { LessonBadge } from '../practice/LessonBadge';
 import { comboTitle } from '../practice/lessonText';
 import { LESSON_TECHNIQUES } from '../practice/practice';
@@ -21,7 +21,8 @@ import { LoadStatus } from '../ui/LoadStatus';
 import { Spinner } from '../ui/Spinner';
 import { Switch } from '../ui/Switch';
 import { Tile } from '../ui/Tile';
-import { challengeFrom, historyShownTo, versus, type HistoryOwner } from './history';
+import { fetchHistory, fetchProfile, type HistoryEntry, type PlayerProfile } from './api';
+import { challengeFrom, versus, type HistoryOwner } from './history';
 
 /** Opens a puzzle the way the home screen does (it goes on Recent), with a time to beat if there is one. */
 type OnPlay = (puzzle: PuzzleDef, options?: PlayOptions) => void;

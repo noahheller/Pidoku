@@ -1,7 +1,7 @@
 import { Handshake, NotebookPen, Plus, Swords, Trash2 } from 'lucide-react';
-import type { PartyMode } from '../api/client';
 import { DIFFICULTIES, type Difficulty } from '../game/difficulty';
 import { Card } from '../ui/Card';
+import type { PartyMode } from './api';
 import { MAX_PARTY_PUZZLES } from './party';
 
 const MODES: { mode: PartyMode; icon: typeof Swords; title: string; text: string }[] = [

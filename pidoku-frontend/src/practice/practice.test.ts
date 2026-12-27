@@ -1,9 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import practiceServiceSource from '../../../pidoku-api/src/main/java/dev/noahheller/pidoku/pidokuapi/practice/PracticeService.java?raw';
-import type { ExplainedMove } from '../api/client';
 import { gameReducer } from '../game/game';
+import type { ExplainedMove } from '../game/hints';
 import lessonsFile from './lessons.json';
-import { answerOf, asShown, boardSteps, drillGame, LESSON_TECHNIQUES, drillsLeftText, FREE_DRILLS, gradeLocally, nextDrillText, placesDigits, PRACTICE_HINTS, practiceHint, techniqueNoun, verdictMessage, whyNot, type DrillAnswer, type DrillBoardDef, type DrillMove } from './practice';
+import {
+  answerOf,
+  asShown,
+  boardSteps,
+  drillGame,
+  LESSON_TECHNIQUES,
+  drillsLeftText,
+  FREE_DRILLS,
+  gradeLocally,
+  nextDrillText,
+  placesDigits,
+  PRACTICE_HINTS,
+  practiceHint,
+  techniqueNoun,
+  verdictMessage,
+  whyNot,
+  type DrillAnswer,
+  type DrillBoardDef,
+  type DrillMove,
+} from './practice';
 
 interface LessonBoard extends DrillBoardDef {
   moves: DrillMove[];

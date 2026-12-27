@@ -8,8 +8,8 @@ import { PiSays } from '../board/PiGuide';
 import { gameReducer, isMistake, newGame, type GameAction } from '../game/game';
 import type { BoardHighlight } from '../game/hints';
 import { actionForKey } from '../game/keys';
-import { markTutorialSeen } from '../storage/storage';
 import { highlightFor, isDone, lessons, nextStep, tutorialPuzzle, type Lesson } from './lessons';
+import { markTutorialSeen } from './storage';
 
 interface TutorialProps {
   /** Called once the player finishes or skips it (it's then remembered as seen). */

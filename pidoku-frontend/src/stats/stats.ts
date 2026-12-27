@@ -1,5 +1,5 @@
-import type { DifficultyStats } from '../api/client';
 import { formatTime } from '../game/format';
+import type { DifficultyStats } from './solveStats';
 
 /** Clean solves as a whole percentage of those counted, or null when none are counted. */
 export function cleanPercent(stats: Pick<DifficultyStats, 'solved' | 'cleanSolves'>): number | null {

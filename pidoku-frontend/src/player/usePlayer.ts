@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { currentAccount, type Account } from '../api/auth';
-import { fetchPlayer, type Player } from '../api/client';
 import { useLoad } from '../api/useLoad';
+import { fetchPlayer, type Player } from './api';
 import { setSupporter } from './cosmetics';
 import { forgetPlayer } from './forgetPlayer';
 

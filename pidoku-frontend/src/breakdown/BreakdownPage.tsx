@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, Flame, Footprints, Lock, Puzzle, Route, Trophy, Undo2, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
-import { ApiError, type BreakdownStep, type PuzzleBreakdown } from '../api/client';
+import { ApiError } from '../api/http';
 import { useLoad } from '../api/useLoad';
 import { Board } from '../board/Board';
 import { PiSays } from '../board/PiGuide';
@@ -11,12 +11,13 @@ import { KOFI_URL } from '../player/support';
 import { SupporterCard } from '../player/SupporterCard';
 import { LESSON_TECHNIQUES } from '../practice/practice';
 import { loadFinishedSolve, requestPersistence } from '../storage/solveHistory';
-import { loadBreakdownAllSteps, loadNotStuck, saveBreakdownAllSteps } from '../storage/storage';
 import { Card } from '../ui/Card';
 import { Failed, Loading } from '../ui/LoadStatus';
 import { SubPage } from '../ui/SubPage';
+import type { BreakdownStep, PuzzleBreakdown } from './api';
 import { boardAt, logBody, nearestVisible, stepHighlight, stuckTeaser, summaryLine, teaserLine, techniqueLabel, visibleSteps } from './breakdown';
 import { fetchMarkedBreakdown, markNotStuck, takeBackNotStuck } from './notStuck';
+import { loadBreakdownAllSteps, loadNotStuck, saveBreakdownAllSteps } from './storage';
 import { YourSolve } from './YourSolve';
 
 const WITH_LESSON = new Set(LESSON_TECHNIQUES.map((t) => t.strategy));

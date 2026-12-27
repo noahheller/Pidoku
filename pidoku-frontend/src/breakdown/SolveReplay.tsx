@@ -1,12 +1,12 @@
 import { ArrowUp, ChevronLeft, ChevronRight, Crosshair, Lightbulb, Pause, Play, Route, SkipBack, SkipForward, Trophy } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import type { BreakdownTip, PuzzleBreakdown, YourMove } from '../api/client';
 import { Board } from '../board/Board';
 import { PiSays } from '../board/PiGuide';
 import { formatTime } from '../game/format';
 import type { BoardHighlight } from '../game/hints';
 import type { LogEvent } from '../game/moveLog';
 import { strategyName } from '../game/strategies';
+import type { BreakdownTip, PuzzleBreakdown, YourMove } from './api';
 import {
   adjacentMoment,
   moveCaption,

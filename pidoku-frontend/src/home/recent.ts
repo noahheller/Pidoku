@@ -1,8 +1,8 @@
-import type { RecentPuzzle, YourSolve } from '../api/client';
 import type { SavedProgress } from '../game/game';
 import { penaltyMs } from '../game/penalties';
 import type { PuzzleDef } from '../game/puzzleFile';
-import { loadProgress, loadResult, type RecordedResult } from '../storage/storage';
+import { loadProgress, loadResult, type RecordedResult } from '../storage/progress';
+import type { RecentPuzzle, YourSolve } from './api';
 import { solvedElsewhere } from './dailyStats';
 
 /**

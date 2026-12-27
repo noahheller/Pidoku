@@ -1,11 +1,11 @@
-import { fetchBreakdown, type PuzzleBreakdown, type SolveLogBody } from '../api/client';
-import { loadNotStuck, saveNotStuck, type NotStuck } from '../storage/storage';
+import { fetchBreakdown, type PuzzleBreakdown, type SolveLogBody } from './api';
 import { compareBody } from './breakdown';
+import { loadNotStuck, saveNotStuck, type NotStuck } from './storage';
 
 /**
  * The moves of a solve the player says they weren't stuck before ("I wasn't stuck"), between this
  * browser and their account. A supporter's kept solve keeps them, so every device agrees; this
- * browser remembers them too (storage/storage.ts), for a solve the account doesn't have.
+ * browser remembers them too (breakdown/storage.ts), for a solve the account doesn't have.
  *
  * Only changes are sent, each until the account has it: the moves marked here and those taken back.
  * Never the whole list, which would undo what another device said that this one hasn't seen.

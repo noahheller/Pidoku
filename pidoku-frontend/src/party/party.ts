@@ -1,9 +1,11 @@
-import type { PartyAllowance, PartyMember, PartyState } from '../api/client';
+import { toPuzzleDef } from '../api/puzzles';
 import { formatDate, nameOrAnonymous } from '../game/format';
 import type { SavedProgress } from '../game/game';
+import type { PuzzleDef } from '../game/puzzleFile';
 import { EMPTY } from '../game/rules';
 import { ordinal } from '../leaderboard/leaderboardStats';
-import type { RecordedResult } from '../storage/storage';
+import type { RecordedResult } from '../storage/progress';
+import type { PartyAllowance, PartyMember, PartyState, RacePuzzle } from './api';
 
 /** How many parties a week a player without a supporter badge may start (pidoku-api's PartyService.FREE_PARTIES). */
 export const FREE_PARTIES = 3;
@@ -81,9 +83,14 @@ export function partyUrl(code: string, origin: string = window.location.origin):
   return `${origin}/r/${code}`;
 }
 
-/** This browser's key for a party's puzzle (api/client.ts partyPuzzleDef), 1 being the first. */
+/** This browser's key for a party's puzzle, 1 being the first. */
 export function partyPuzzleId(code: string, position: number): string {
   return `party-${code}-${position}`;
+}
+
+/** A party puzzle as the game plays it: kept in this browser under the party, not its share code. */
+export function partyPuzzleDef(code: string, position: number, puzzle: RacePuzzle['puzzle']): PuzzleDef {
+  return { ...toPuzzleDef({ ...puzzle, shareCode: '' }, `Puzzle ${position}`), id: partyPuzzleId(code, position), shareCode: undefined };
 }
 
 /**

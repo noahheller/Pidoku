@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { existingAccount } from '../api/auth';
 import { GoogleButton } from '../player/GoogleButton';
+import { loadStreak } from '../player/storage';
 import { useStreak } from '../player/useStreak';
-import { loadStreak, movedWithoutGoogle, setMovedWithoutGoogle } from '../storage/storage';
 import { isSkipConfirmed, OLD_ORIGIN, SKIP_PHRASE } from './domainMove';
+import { movedWithoutGoogle, setMovedWithoutGoogle } from './storage';
 import { arrivedFrom, flushThenLeave, forgetArrival, leave } from './useDomainMove';
 
 /**

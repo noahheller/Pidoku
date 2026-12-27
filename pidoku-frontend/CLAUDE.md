@@ -6,30 +6,37 @@ goals, rules and commands are in the root `CLAUDE.md`; how the e2e tests run is 
 ## Structure
 
 Folders go by feature, as the API's packages do. A feature's pages, their parts, its logic and its tests sit
-together. Lowest layer first; a folder uses the ones above it in this table:
+together. Lowest layer first: a folder uses only the ones above it in this table, never one in its own row.
+`layers.test.ts` fails otherwise; a new folder goes in its `LAYERS` and here.
 
 | Layer | Folders | Holds |
 |---|---|---|
 | 1 | `game` | Pure rules: the reducer, hints, keys, formatting, penalties, strategies, difficulty, cosmetics |
-| 2 | `storage`, `puzzles` | What this browser keeps (localStorage, solves in IndexedDB); the bundled puzzles |
-| 3 | `api` | Calls to the API, sign-in, `useLoad` and `useAction`, and what's queued to send later |
+| 2 | `storage`, `puzzles` | How this browser keeps things: localStorage helpers, each puzzle's progress, solves in IndexedDB. The bundled puzzles |
+| 3 | `api` | `http.ts` (every call goes through it), sign-in, `useLoad` and `useAction`, the calls several features make, and what's queued to send later |
 | 4 | `ui` | Parts any page can use, which know nothing about players or puzzles: `Card`, `LoadStatus`, `ErrorText`... |
 | 5 | `player`, `board` | Who's playing: Google sign-in, `SignInCard`, `SupporterCard`, `useStreak`. The board, its controls and Pi |
 | 6 | `friends`, `practice`, `tutorial` | |
 | 7 | `leaderboard`, `breakdown`, `stats` | `stats` includes the Lab, the patterns and the charts |
 | 8 | `play` | The solo game and its result |
 | 9 | `party`, `home`, `profile`, `you` | `you` is the `/me` pages |
-| 10 | `app`, `prerender` | Routes, SEO, the old address's move screen, the privacy page. `main.tsx` starts it |
+| 10 | `app` | Routes, SEO, the old address's move screen, the privacy page. `main.tsx` starts it |
+| 11 | `prerender` | Renders the public pages to HTML at build time |
 
+- **A feature's calls to the API, with the types they answer with, are in its `api.ts`; what it keeps in this
+  browser is in its `storage.ts`.** When a second feature needs one, import it from there if the layers allow,
+  or move it down.
+- `requestAsPlayer` signs a call with the player's token, `withOptionalToken` when signing in is optional.
+- **Never rename a storage key** (`pidoku:...`): players would lose what's saved under it.
 - Look in `ui/` and `player/` before writing a part of your own.
 - Don't give two files names that differ only in case (`practice.ts`, `Practice.tsx`): on a Mac or Windows an import
   can load the wrong one.
 - **Load with `useLoad`, act with `useAction`** (both in `api/`). `useLoad` fetches what a page shows; `useAction`
   runs what its buttons do, and says when it's busy and what went wrong. Don't write loading, busy or error
   state by hand, unless there are more outcomes than done or failed (`AddFriendPage`).
-- `api/client.ts` always calls relative `/api` URLs. In production Firebase Hosting rewrites `/api/**`
-  to Cloud Run (`firebase.json`), so the app is same-origin with no CORS. When the API is unreachable,
-  it falls back to bundled puzzles in `src/puzzles/*.json`, which are engine `Main` output from `output/`.
+- Calls go to relative `/api` URLs. In production Firebase Hosting rewrites `/api/**` to Cloud Run
+  (`firebase.json`), so the app is same-origin with no CORS. When the API is unreachable, the home screen
+  offers the bundled puzzles in `src/puzzles/*.json`, which are engine `Main` output from `output/`.
 - `tutorial/tutorial.json` and `practice/lessons.json` are written by the engine (`exportTutorial`,
   `exportLessons`). Don't edit them by hand.
 
@@ -54,8 +61,10 @@ Those tests import the Java files by path, so moving or renaming one fails `npm 
 
 - Tests run in Node. One that needs a page starts with `// @vitest-environment jsdom` and uses React
   Testing Library; call its `cleanup` in `afterEach`.
+- `storage/testStorage.ts` gives a test in Node a localStorage. `api/testApi.ts` fakes sign-in and `fetch`, to test
+  an `api.ts`.
 - Test plain functions first. Test a component or hook for what it does, not how it works inside.
-- Lint fails on import cycles (`import/no-cycle`): move what both files need down into `game/`.
+- Lint fails on import cycles (`import/no-cycle`): move what both files need into a third, lower down.
 
 ## Routes and prerendering
 

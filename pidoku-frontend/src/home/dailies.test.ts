@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchDailyOn, type DailyPuzzles } from '../api/client';
+import { fetchDailyOn, type DailyPuzzles } from '../api/puzzles';
 import { localDate } from '../game/daily';
 import { DAILY_DIFFICULTIES } from '../game/difficulty';
-import { loadDailies, saveDailies } from '../storage/storage';
+import { stubLocalStorage } from '../storage/testStorage';
 import { fetchTodaysDailies, keepTomorrowsDailies } from './dailies';
+import { loadDailies, saveDailies } from './storage';
 
-vi.mock('../api/client', async (original) => ({ ...(await original<typeof import('../api/client')>()), fetchDailyOn: vi.fn() }));
+vi.mock('../api/puzzles', async (original) => ({ ...(await original<typeof import('../api/puzzles')>()), fetchDailyOn: vi.fn() }));
 vi.mock('../api/auth', () => ({ idToken: vi.fn(), existingIdToken: vi.fn() }));
 
 const dailies = (date: string, count: number = DAILY_DIFFICULTIES.length): DailyPuzzles => ({
@@ -25,11 +26,7 @@ const dailies = (date: string, count: number = DAILY_DIFFICULTIES.length): Daily
 
 let store: Map<string, string>;
 beforeEach(() => {
-  store = new Map();
-  vi.stubGlobal('localStorage', {
-    getItem: (key: string) => store.get(key) ?? null,
-    setItem: (key: string, value: string) => void store.set(key, value),
-  });
+  store = stubLocalStorage();
   vi.mocked(fetchDailyOn).mockReset().mockImplementation(async (date) => dailies(date));
 });
 afterEach(() => vi.unstubAllGlobals());

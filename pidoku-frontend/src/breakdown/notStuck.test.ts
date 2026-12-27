@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, fetchBreakdown, type PuzzleBreakdown, type SolveLogBody, type YourSolveBreakdown } from '../api/client';
-import { clearNotStuck, loadNotStuck, saveNotStuck } from '../storage/storage';
+import { ApiError } from '../api/http';
+import { stubLocalStorage } from '../storage/testStorage';
+import { fetchBreakdown, type PuzzleBreakdown, type SolveLogBody, type YourSolveBreakdown } from './api';
 import { fetchMarkedBreakdown, markNotStuck, takeBackNotStuck } from './notStuck';
+import { clearNotStuck, loadNotStuck, saveNotStuck } from './storage';
 
-vi.mock('../api/client', async (original) => ({ ...(await original<typeof import('../api/client')>()), fetchBreakdown: vi.fn() }));
+vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), fetchBreakdown: vi.fn() }));
 const fetched = vi.mocked(fetchBreakdown);
 
 const CODE = 'ABCD2345';
@@ -15,17 +17,7 @@ const sent = () => fetched.mock.calls.map(([, , body]) => body ?? null);
 let store: Map<string, string>;
 
 beforeEach(() => {
-  // Vitest runs these in Node, which has no localStorage.
-  store = new Map();
-  vi.stubGlobal('localStorage', {
-    get length() {
-      return store.size;
-    },
-    key: (i: number) => [...store.keys()][i] ?? null,
-    getItem: (key: string) => store.get(key) ?? null,
-    setItem: (key: string, value: string) => void store.set(key, value),
-    removeItem: (key: string) => void store.delete(key),
-  });
+  store = stubLocalStorage();
   fetched.mockReset();
 });
 

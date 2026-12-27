@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError, fetchParty, type PartyState } from '../api/client';
+import { ApiError } from '../api/http';
+import { fetchParty, type PartyState } from './api';
 import { serverOffsetMs } from './party';
 
 /** How a party is polled: a plain read, or for a racer, a progress report that answers with the party. */

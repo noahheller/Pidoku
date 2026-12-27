@@ -1,17 +1,33 @@
 import { CircleAlert, CircleCheck, Eye, Lightbulb, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { errorMessage, type ExplainedMove } from '../api/client';
+import { errorMessage } from '../api/http';
 import { Board } from '../board/Board';
 import { Controls } from '../board/Controls';
 import { NumberPad } from '../board/NumberPad';
 import { PiSays, type PiMood } from '../board/PiGuide';
 import { gameReducer, type GameAction } from '../game/game';
-import { cellsOfUnits } from '../game/hints';
+import { cellsOfUnits, type ExplainedMove } from '../game/hints';
 import { actionForKey } from '../game/keys';
 import { EMPTY, type UnitRef } from '../game/rules';
 import { strategyName } from '../game/strategies';
 import { Spinner } from '../ui/Spinner';
-import { answerOf, asShown, boardSteps, drillGame, moveHighlight, notesAfter, placesDigits, PRACTICE_HINTS, practiceHint, techniqueNoun, verdictMessage, whyNot, type DrillAnswer, type DrillBoardDef, type Verdict } from './practice';
+import {
+  answerOf,
+  asShown,
+  boardSteps,
+  drillGame,
+  moveHighlight,
+  notesAfter,
+  placesDigits,
+  PRACTICE_HINTS,
+  practiceHint,
+  techniqueNoun,
+  verdictMessage,
+  whyNot,
+  type DrillAnswer,
+  type DrillBoardDef,
+  type Verdict,
+} from './practice';
 
 interface DrillBoardProps {
   def: DrillBoardDef;

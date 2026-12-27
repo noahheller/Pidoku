@@ -1,11 +1,11 @@
 import { Check, ChevronRight, LogIn, UserCheck, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { sendFriendRequest, type SentRequest } from '../api/client';
 import { useAction } from '../api/useAction';
 import { nameOrAnonymous } from '../game/format';
 import { ErrorText } from '../ui/ErrorText';
 import { Spinner } from '../ui/Spinner';
+import { sendFriendRequest, type SentRequest } from './api';
 
 /** Another player, as a leaderboard or a party shows them. */
 export interface OtherPlayer {

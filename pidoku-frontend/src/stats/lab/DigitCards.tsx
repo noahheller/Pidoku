@@ -1,7 +1,7 @@
 import { Gauge, Grid3x3, Hourglass } from 'lucide-react';
 import { useMemo } from 'react';
-import type { DigitSolve } from '../../api/client';
 import { Card } from '../../ui/Card';
+import type { DigitSolve } from '../api';
 import { Legend, Numbers, Readout } from '../charts/parts';
 import { Plot } from '../charts/Plot';
 import { pointIn, tint, usePick, useWidth } from '../charts/useChart';

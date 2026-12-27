@@ -26,6 +26,19 @@ export interface Hint {
   hintPenaltyMs: number;
 }
 
+/** A move as the engine explains it (a hint's last step, or a lesson's step). */
+export interface ExplainedMove {
+  strategy: string;
+  units: UnitRef[];
+  pattern: number[];
+  blockers: number[];
+  /** The cell a digit goes in; null for a move that only removes candidates. */
+  cell: number | null;
+  digit: number | null;
+  eliminations: { cell: number; digit: number }[];
+  text: string;
+}
+
 /**
  * Cells to point the player at, for the tutorial (and hints): what "Explain a move" says to look
  * at. All are row-major cell indices.

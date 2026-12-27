@@ -1,8 +1,8 @@
 import { BarChart3, ChevronRight, CircleCheck, Coffee, Compass, IdCard, Palette, ShieldCheck, FlaskConical, UserRound, type LucideIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { updateDisplayName, type Player } from '../api/client';
 import { useAction } from '../api/useAction';
+import { updateDisplayName, type Player } from '../player/api';
 import { GoogleButton } from '../player/GoogleButton';
 import { KOFI_URL } from '../player/support';
 import { usePlayer } from '../player/usePlayer';

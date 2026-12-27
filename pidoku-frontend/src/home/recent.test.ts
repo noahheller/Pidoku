@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { PuzzleDef } from '../game/puzzleFile';
-import { saveProgress, saveResult } from '../storage/storage';
+import { saveProgress, saveResult } from '../storage/progress';
+import { stubLocalStorage } from '../storage/testStorage';
 import { addRecent, localEntries, recentList, serverEntries, solvedFromServer, type RecentEntry } from './recent';
 
 const puzzle = (id: string, dailyDate?: string): PuzzleDef => ({ id, name: id, difficulty: null, size: 9, givens: [], solution: null, score: null, hardestStrategy: null, ...(dailyDate ? { dailyDate } : {}) });
@@ -8,16 +9,7 @@ const entry = (id: string, lastPlayedAt: number, completed = false): RecentEntry
 const ids = (entries: RecentEntry[]) => entries.map((e) => e.puzzle.id);
 
 beforeEach(() => {
-  const store = new Map<string, string>();
-  vi.stubGlobal('localStorage', {
-    get length() {
-      return store.size;
-    },
-    key: (i: number) => [...store.keys()][i] ?? null,
-    getItem: (key: string) => store.get(key) ?? null,
-    setItem: (key: string, value: string) => void store.set(key, value),
-    removeItem: (key: string) => void store.delete(key),
-  });
+  stubLocalStorage();
 });
 
 describe('addRecent', () => {

@@ -2,11 +2,12 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, fetchPlayer, updateDisplayName, type Player } from '../api/client';
+import { ApiError } from '../api/http';
+import { fetchPlayer, updateDisplayName, type Player } from '../player/api';
 import { YouPage } from './YouPage';
 
 vi.mock('../api/auth', async (original) => ({ ...(await original<typeof import('../api/auth')>()), currentAccount: vi.fn(async () => ({ isAnonymous: true, email: null })) }));
-vi.mock('../api/client', async (original) => ({ ...(await original<typeof import('../api/client')>()), fetchPlayer: vi.fn(), updateDisplayName: vi.fn() }));
+vi.mock('../player/api', async (original) => ({ ...(await original<typeof import('../player/api')>()), fetchPlayer: vi.fn(), updateDisplayName: vi.fn() }));
 
 const player: Player = {
   id: 1,

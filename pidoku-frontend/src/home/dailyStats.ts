@@ -1,7 +1,7 @@
-import type { DailyStats, SummaryTime, YourSolve } from '../api/client';
 import { formatTime, nameOrAnonymous } from '../game/format';
 import type { SavedProgress } from '../game/game';
 import type { PuzzleDef } from '../game/puzzleFile';
+import type { DailyStats, SummaryTime, YourSolve } from './api';
 
 /** What a daily's card says about who has solved it. */
 export interface CardStats {

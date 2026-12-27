@@ -1,7 +1,7 @@
 import { DoorOpen, PartyPopper } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ApiError, createParty, fetchPartyAllowance } from '../api/client';
+import { ApiError } from '../api/http';
 import { useAction } from '../api/useAction';
 import { useLoad } from '../api/useLoad';
 import { SignInCard } from '../player/SignInCard';
@@ -9,6 +9,7 @@ import { Card } from '../ui/Card';
 import { ErrorText } from '../ui/ErrorText';
 import { LoadStatus } from '../ui/LoadStatus';
 import { SubPage } from '../ui/SubPage';
+import { createParty, fetchPartyAllowance } from './api';
 import { normalizePartyCode, partiesLeftText } from './party';
 import { PartySettingsFields, type PartySettings } from './PartySettingsFields';
 

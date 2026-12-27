@@ -1,16 +1,7 @@
 import { CircleX, Flag, Timer, Trophy } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import {
-  ApiError,
-  completeAttempt,
-  errorMessage,
-  fetchHint,
-  fetchRacePuzzle,
-  partyPuzzleDef,
-  reportRaceProgress,
-  type PartyState,
-  type RacePuzzle,
-} from '../api/client';
+import { completeAttempt, fetchHint } from '../api/attempts';
+import { ApiError, errorMessage } from '../api/http';
 import { useLoad } from '../api/useLoad';
 import { Board } from '../board/Board';
 import { Controls } from '../board/Controls';
@@ -23,9 +14,10 @@ import { hintHighlight, hintUsed } from '../game/hints';
 import { placementsOf } from '../game/moveLog';
 import { penaltyMs } from '../game/penalties';
 import { useMoveLog } from '../play/useMoveLog';
-import { loadProgress, saveProgress } from '../storage/storage';
+import { loadProgress, saveProgress } from '../storage/progress';
 import { Failed, Loading } from '../ui/LoadStatus';
-import { filledCorrectly, msSince } from './party';
+import { fetchRacePuzzle, reportRaceProgress, type PartyState, type RacePuzzle } from './api';
+import { filledCorrectly, msSince, partyPuzzleDef } from './party';
 import { PartyProgress } from './PartyMembers';
 import { useNow } from './useNow';
 import type { PartyConnection } from './useParty';

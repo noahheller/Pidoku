@@ -1,4 +1,3 @@
-import type { BreakdownStep, BreakdownTip, CompareBody, MoveMistake, PuzzleBreakdown, SolveLogBody, StuckMomentDto, StuckSummary, YourMove, YourSolveBreakdown } from '../api/client';
 import { formatTime } from '../game/format';
 import { newGame, type GameState } from '../game/game';
 import { cellsOfUnits, type BoardHighlight } from '../game/hints';
@@ -6,6 +5,7 @@ import { boardAt as logBoardAt, DIGIT, NOTES, placementsOf, RESUMED, SYNC_NOTES,
 import { EMPTY, rulesFor } from '../game/rules';
 import { strategyInfo, strategyName, techniqueRank } from '../game/strategies';
 import { placesDigits, techniqueNoun, type DrillBoardDef, type DrillMove } from '../practice/practice';
+import type { BreakdownStep, BreakdownTip, CompareBody, MoveMistake, PuzzleBreakdown, SolveLogBody, StuckMomentDto, StuckSummary, YourMove, YourSolveBreakdown } from './api';
 
 /**
  * A puzzle's breakdown (`GET /api/puzzles/{shareCode}/breakdown`): the route the engine's human

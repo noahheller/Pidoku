@@ -1,5 +1,5 @@
-import { clearPlayerCaches } from '../storage/storage';
 import { reloadCosmetics } from './cosmetics';
+import { clearPlayerCaches } from './storage';
 
 /**
  * Another player is signed in here now, so what this browser kept about the old one (their streak,

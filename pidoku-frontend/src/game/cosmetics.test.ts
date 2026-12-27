@@ -1,7 +1,6 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearPlayerCaches, loadCosmetics, loadSupporterFlag, saveCosmetics, saveSupporterFlag } from '../storage/storage';
+import { describe, expect, it } from 'vitest';
 import { CELEBRATIONS, DEFAULT_COSMETICS, DIGIT_STYLES, hasLockedChoice, INKS, inkColor, inkOption, parseCosmetics, PI_STREAM, resolveCosmetics, THEMES, type Cosmetics } from './cosmetics';
 import { PI_DIGITS } from './rules';
 
@@ -73,39 +72,5 @@ describe('options', () => {
 
   it('starts the π stream with the board’s digits', () => {
     expect(PI_STREAM.slice(0, PI_DIGITS.length)).toBe(PI_DIGITS.join(''));
-  });
-});
-
-describe('storage', () => {
-  let store: Map<string, string>;
-
-  beforeEach(() => {
-    // Vitest runs these in Node, which has no localStorage.
-    store = new Map();
-    vi.stubGlobal('localStorage', {
-      get length() {
-        return store.size;
-      },
-      key: (i: number) => [...store.keys()][i] ?? null,
-      getItem: (key: string) => store.get(key) ?? null,
-      setItem: (key: string, value: string) => void store.set(key, value),
-      removeItem: (key: string) => void store.delete(key),
-    });
-  });
-
-  it('saves the choices and the supporter flag', () => {
-    expect(loadSupporterFlag()).toBe(false);
-    saveCosmetics(fancy);
-    saveSupporterFlag(true);
-    expect(parseCosmetics(loadCosmetics())).toEqual(fancy);
-    expect(loadSupporterFlag()).toBe(true);
-  });
-
-  it('forgets the supporter flag for another player, but keeps the choices', () => {
-    saveCosmetics(fancy);
-    saveSupporterFlag(true);
-    clearPlayerCaches();
-    expect(loadSupporterFlag()).toBe(false);
-    expect(resolveCosmetics(parseCosmetics(loadCosmetics()), loadSupporterFlag())).toEqual(DEFAULT_COSMETICS);
   });
 });

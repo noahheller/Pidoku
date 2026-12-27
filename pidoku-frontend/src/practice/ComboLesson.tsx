@@ -1,7 +1,7 @@
 import { ArrowRight, BookOpen, CircleCheck, Eye, Workflow } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
-import { ApiError, completeCombo, fetchCombo } from '../api/client';
+import { ApiError } from '../api/http';
 import { useLoad } from '../api/useLoad';
 import { Board } from '../board/Board';
 import { PiSays } from '../board/PiGuide';
@@ -10,6 +10,7 @@ import { SupporterCard } from '../player/SupporterCard';
 import { Card } from '../ui/Card';
 import { Failed, Loading } from '../ui/LoadStatus';
 import { SubPage } from '../ui/SubPage';
+import { completeCombo, fetchCombo } from './api';
 import { comboLesson, gradeStage, type ComboBoard, type ComboLesson, type ComboStage } from './combos';
 import { DrillBoard } from './DrillBoard';
 import { LessonIntro } from './LessonIntro';

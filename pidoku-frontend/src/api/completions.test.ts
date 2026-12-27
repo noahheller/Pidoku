@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadPendingCompletions, savePendingCompletions } from '../storage/storage';
-import { ApiError, completeAttempt, type Attempt } from './client';
-import { recordCompletion, sendPendingCompletions } from './completions';
+import { stubLocalStorage } from '../storage/testStorage';
+import { completeAttempt, type Attempt } from './attempts';
+import { loadPendingCompletions, recordCompletion, savePendingCompletions, sendPendingCompletions } from './completions';
+import { ApiError } from './http';
 
-vi.mock('./client', async (original) => ({ ...(await original<typeof import('./client')>()), completeAttempt: vi.fn() }));
+vi.mock('./attempts', async (original) => ({ ...(await original<typeof import('./attempts')>()), completeAttempt: vi.fn() }));
 const complete = vi.mocked(completeAttempt);
 
 const attempt = (id: number): Attempt => ({ id, puzzleId: 5, startedAt: '2026-11-16T10:00:00Z', completedAt: null, elapsedMs: null, mistakes: 0, hintsUsed: 0, hintPenaltyMs: 0, penaltyMs: 0, activeMs: null, late: false, progress: null, progressUpdatedAt: null, autoNotesUsed: false });
@@ -13,13 +14,7 @@ const solve = (grid: number[], mistakes: number) => ({ grid, mistakes, activeMs:
 const at = (ms: number) => () => ms;
 
 beforeEach(() => {
-  // Vitest runs these in Node, which has no localStorage.
-  const store = new Map<string, string>();
-  vi.stubGlobal('localStorage', {
-    getItem: (key: string) => store.get(key) ?? null,
-    setItem: (key: string, value: string) => void store.set(key, value),
-    removeItem: (key: string) => void store.delete(key),
-  });
+  stubLocalStorage();
   complete.mockReset();
 });
 

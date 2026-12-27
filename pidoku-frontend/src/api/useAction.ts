@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { errorMessage } from './client';
+import { errorMessage } from './http';
 
 /** What a page needs to show about something the player asked for: that it's under way, and what went wrong. */
 export interface Action<K> {

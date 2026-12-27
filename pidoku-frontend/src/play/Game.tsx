@@ -1,8 +1,9 @@
 import { ArrowLeft, CalendarDays, CircleX, Info, Pause, Play, Swords, Timer, X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type RefObject } from 'react';
-import { ApiError, fetchHint, saveProgress as uploadProgress, startAttempt, type Attempt } from '../api/client';
+import { fetchHint, saveProgress as uploadProgress, startAttempt, type Attempt } from '../api/attempts';
 import { recordCompletion } from '../api/completions';
 import { flushEvents, recordEvent } from '../api/events';
+import { ApiError } from '../api/http';
 import { Board } from '../board/Board';
 import { Celebration } from '../board/Celebration';
 import { Controls } from '../board/Controls';
@@ -20,14 +21,15 @@ import type { PuzzleDef } from '../game/puzzleFile';
 import { EMPTY } from '../game/rules';
 import type { TimeToBeat } from '../leaderboard/leaderboardStats';
 import { useCosmetics } from '../player/cosmetics';
-import { isTutorialSeen, loadHint, loadProgress, loadResult, saveHint, saveProgress, saveResult } from '../storage/storage';
+import { loadHint, loadProgress, loadResult, saveHint, saveProgress, saveResult } from '../storage/progress';
+import { isTutorialSeen } from '../tutorial/storage';
 import { Tutorial } from '../tutorial/Tutorial';
 import { Result, type Recorded } from './Result';
 import { boardChanged, newerOnServer, SYNC_INTERVAL_MS } from './sync';
 import { useMoveLog } from './useMoveLog';
 
-interface GameProps {
-  puzzle: PuzzleDef;
+/** How to open a puzzle (see App's routes). */
+export interface PlayOptions {
   /** Played before and being started over: restart the server's clock on any unfinished attempt. */
   replay?: boolean;
   /** Shown above the board, e.g. "You've played every hard puzzle. Here's one again." */
@@ -38,6 +40,10 @@ interface GameProps {
    * player is ready. A daily shows it on its own start screen.
    */
   timeToBeat?: TimeToBeat | null;
+}
+
+interface GameProps extends PlayOptions {
+  puzzle: PuzzleDef;
   onExit: () => void;
 }
 

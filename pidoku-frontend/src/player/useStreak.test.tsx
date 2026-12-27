@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, fetchStreak } from '../api/client';
-import { loadStreak, saveStreak } from '../storage/storage';
+import { ApiError } from '../api/http';
+import { fetchStreak } from './api';
+import { loadStreak, saveStreak } from './storage';
 import { useStreak } from './useStreak';
 
-vi.mock('../api/client', async (original) => ({ ...(await original<typeof import('../api/client')>()), fetchStreak: vi.fn() }));
+vi.mock('./api', async (original) => ({ ...(await original<typeof import('./api')>()), fetchStreak: vi.fn() }));
 
 const yesterday = { current: 4, best: 9, solvedToday: true, asOf: '2026-12-25' };
 

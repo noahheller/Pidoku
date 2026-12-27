@@ -1,5 +1,6 @@
-import { read, remove, write } from '../storage/storage';
-import { isRefusedForGood, postEvents, type ApiEvent } from './client';
+import { read, remove, write } from '../storage/local';
+import { isRefusedForGood } from './http';
+import { postEvents, type ApiEvent } from './postEvents';
 
 /**
  * Analytics events (see "Analytics" in docs/ROADMAP.md): a few things `attempts` doesn't record,

@@ -1,4 +1,4 @@
-import type { FriendSuggestion } from '../api/client';
+import type { FriendSuggestion } from './api';
 
 /** How someone the player may know is connected: "Friends with Ada and Bob", "Friends with Ada and 2 others". */
 export function friendsWith({ mutualFriends, mutualNames }: Pick<FriendSuggestion, 'mutualFriends' | 'mutualNames'>): string {

@@ -5,10 +5,10 @@ import { Board } from '../board/Board';
 import type { GameState } from '../game/game';
 import { cellsOfUnits, whereToLook, type BoardHighlight } from '../game/hints';
 import { rulesFor } from '../game/rules';
-import { markPracticeIntroSeen } from '../storage/storage';
 import { SubPage } from '../ui/SubPage';
 import { lessonFor, type LessonBoard } from './lessons';
 import { drillGame, moveHighlight } from './practice';
+import { markPracticeIntroSeen } from './storage';
 
 /**
  * `/practice/intro`: "Reading the board", before the lessons. What the notes are, what each kind of

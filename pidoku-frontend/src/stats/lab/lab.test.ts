@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { StatsSolve } from '../../api/client';
-import { normal, randoms, solve } from '../testSolves';
+import type { StatsSolve } from '../api';
+import { normal, randoms, SIMULATION, solve } from '../testSolves';
 import { chanceUnder, fitLearning, formatChance, gcd, learningSolves, outlook, perDoubling, piFromTimes, tCdf, timeAtChance, tQuantile } from './lab';
 
 describe("Student's t", () => {
@@ -63,7 +63,7 @@ describe('the learning curve', () => {
 });
 
 describe('the odds machine', () => {
-  it('is right about as often as it says, for a player who keeps improving', () => {
+  it('is right about as often as it says, for a player who keeps improving', SIMULATION, () => {
     const under: Record<string, number> = { '0.25': 0, '0.5': 0, '0.9': 0 };
     const runs = 400;
     for (let seed = 1; seed <= runs; seed++) {

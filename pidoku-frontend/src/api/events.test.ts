@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, postEvents } from './client';
+import { stubLocalStorage } from '../storage/testStorage';
 import { flushEvents, recordEvent } from './events';
+import { ApiError } from './http';
+import { postEvents } from './postEvents';
 
-vi.mock('./client', async (original) => ({ ...(await original<typeof import('./client')>()), postEvents: vi.fn() }));
+vi.mock('./postEvents', async (original) => ({ ...(await original<typeof import('./postEvents')>()), postEvents: vi.fn() }));
 const post = vi.mocked(postEvents);
 
 let store: Map<string, string>;
@@ -10,12 +12,7 @@ const queued = () => JSON.parse(store.get('pidoku:pending-events') ?? '[]') as u
 const at = new Date('2026-11-21T10:00:00Z');
 
 beforeEach(() => {
-  store = new Map();
-  vi.stubGlobal('localStorage', {
-    getItem: (key: string) => store.get(key) ?? null,
-    setItem: (key: string, value: string) => void store.set(key, value),
-    removeItem: (key: string) => void store.delete(key),
-  });
+  store = stubLocalStorage();
   post.mockReset();
 });
 

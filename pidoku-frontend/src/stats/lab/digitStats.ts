@@ -1,5 +1,5 @@
-import type { DigitSolve } from '../../api/client';
 import { rulesFor } from '../../game/rules';
+import type { DigitSolve } from '../api';
 import { median, quantile } from '../tuning';
 
 /** The Lab's math on a supporter's kept solves, digit by digit. It describes how they solve, and gives no advice. */

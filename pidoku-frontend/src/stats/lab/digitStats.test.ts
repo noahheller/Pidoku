@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { DigitMove } from '../../api/client';
-import { digitSolve, normal, randoms } from '../testSolves';
+import type { DigitMove } from '../api';
+import { digitSolve, normal, randoms, SIMULATION } from '../testSolves';
 import { boardOrder, digitSpeeds, solveCurve } from './digitStats';
 
 const DIGITS = [3, 1, 4, 1, 5, 9, 2, 6, 5];
@@ -66,7 +66,7 @@ describe('habits', () => {
     expect(boardOrder(player(26, 0.5, 5))!.habit).toBe(true);
   });
 
-  it('are hardly ever seen in a random order', () => {
+  it('are hardly ever seen in a random order', SIMULATION, () => {
     let wrong = 0;
     for (let seed = 1; seed <= 40; seed++) if (boardOrder(player(15, 0, seed * 7717))!.habit) wrong++;
     expect(wrong).toBeLessThanOrEqual(2);
@@ -99,7 +99,7 @@ describe('digitSpeeds', () => {
     expect(speeds.doubled!.high).toBeGreaterThan(speeds.doubled!.ratio);
   });
 
-  it("rarely finds a difference that isn't there", () => {
+  it("rarely finds a difference that isn't there", SIMULATION, () => {
     let wrong = 0;
     let digits = 0;
     for (let seed = 1; seed <= 60; seed++) {
