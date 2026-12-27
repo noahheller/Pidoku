@@ -1,7 +1,8 @@
 import { Crown, DoorOpen, EyeOff, Flag, Medal, PartyPopper, Puzzle, RotateCcw, UserCheck, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { errorMessage, startRematch, type PartyMember, type PartyState } from '../../api/client';
+import { startRematch, type PartyMember, type PartyState } from '../../api/client';
+import { useAction } from '../../api/useAction';
 import { formatPenalty, formatTime } from '../../game/format';
 import { memberName, raceProgress, raceStanding } from '../../game/party';
 import { PlayerActions } from '../PlayerActions';
@@ -115,8 +116,7 @@ function Rematch({ party }: { party: PartyState }) {
   const navigate = useNavigate();
   // Null from an API that doesn't know rematches yet, too.
   const rematchCode = party.rematchCode ?? null;
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { busy, error: problem, run } = useAction();
   // What it was when these results came up: a rematch opened since is followed.
   const [openedBefore] = useState(rematchCode);
   const follow = rematchCode !== null && rematchCode !== openedBefore && party.member && !party.host;
@@ -124,16 +124,7 @@ function Rematch({ party }: { party: PartyState }) {
     if (follow) void navigate(`/r/${rematchCode}`, { state: { join: true } });
   }, [follow, navigate, rematchCode]);
 
-  const playAgain = () => {
-    setBusy(true);
-    setProblem(null);
-    startRematch(party.code)
-      .then((rematch) => navigate(`/r/${rematch.code}`))
-      .catch((e: unknown) => {
-        setProblem(errorMessage(e));
-        setBusy(false);
-      });
-  };
+  const playAgain = () => run(() => startRematch(party.code).then((rematch) => navigate(`/r/${rematch.code}`)));
 
   return (
     <div className="grid gap-2">

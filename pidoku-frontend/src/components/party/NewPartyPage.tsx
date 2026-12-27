@@ -1,11 +1,15 @@
 import { DoorOpen, PartyPopper } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ApiError, createParty, errorMessage, fetchPartyAllowance } from '../../api/client';
+import { ApiError, createParty, fetchPartyAllowance } from '../../api/client';
+import { useAction } from '../../api/useAction';
 import { useLoad } from '../../api/useLoad';
 import { normalizePartyCode, partiesLeftText } from '../../game/party';
-import { GoogleButton } from '../GoogleButton';
-import { Card, LoadStatus, SubPage } from '../SubPage';
+import { SignInCard } from '../../player/SignInCard';
+import { Card } from '../../ui/Card';
+import { ErrorText } from '../../ui/ErrorText';
+import { LoadStatus } from '../../ui/LoadStatus';
+import { SubPage } from '../../ui/SubPage';
 import { PartySettingsFields, type PartySettings } from './PartySettingsFields';
 
 /**
@@ -17,21 +21,22 @@ export function NewPartyPage() {
   const { state, reload } = useLoad('party-allowance', (signal) => fetchPartyAllowance(signal));
   const allowance = state.status === 'loaded' ? state.value : null;
   const [settings, setSettings] = useState<PartySettings>({ mode: 'race', difficulties: ['easy'], sharedNotes: false });
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { busy, error: problem, run } = useAction();
   const navigate = useNavigate();
 
+  const open = async () => {
+    try {
+      const party = await createParty(settings.mode, settings.difficulties, settings.sharedNotes);
+      await navigate(`/r/${party.code}`);
+    } catch (e) {
+      // None left after all: show how many there really are.
+      if (e instanceof ApiError && e.status === 429) reload();
+      throw e;
+    }
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    setBusy(true);
-    setProblem(null);
-    createParty(settings.mode, settings.difficulties, settings.sharedNotes)
-      .then((party) => navigate(`/r/${party.code}`))
-      .catch((e: unknown) => {
-        setProblem(errorMessage(e));
-        if (e instanceof ApiError && e.status === 429) reload();
-        setBusy(false);
-      });
+    run(open);
   };
 
   const left = allowance ? partiesLeftText(allowance) : null;
@@ -42,16 +47,9 @@ export function NewPartyPage() {
       <JoinByCode />
       <LoadStatus state={state} onRetry={reload} />
       {allowance && !allowance.google && (
-        <section className="card border border-base-300 bg-base-100 shadow-sm">
-          <div className="card-body items-center gap-3 p-5 text-center">
-            <PartyPopper className="size-8 text-primary" aria-hidden="true" />
-            <h2 className="text-lg font-bold">Sign in to host a party</h2>
-            <p className="text-sm text-base-content/70">
-              Hosting needs a Google sign-in. Anyone you send the link to can join without one.
-            </p>
-            <GoogleButton className="btn btn-primary" onDone={reload} />
-          </div>
-        </section>
+        <SignInCard icon={PartyPopper} title="Sign in to host a party" onSignedIn={reload}>
+          Hosting needs a Google sign-in. Anyone you send the link to can join without one.
+        </SignInCard>
       )}
       {allowance?.google && (
         <form onSubmit={submit} className="grid gap-5">
@@ -121,11 +119,7 @@ function JoinByCode() {
             <DoorOpen className="size-4" aria-hidden="true" /> Join
           </button>
         </div>
-        {invalid && (
-          <p id="party-code-error" className="text-sm text-error" role="alert">
-            That isn’t a party code: they’re 8 letters and digits, like 7KQ4M2XD.
-          </p>
-        )}
+        {invalid && <ErrorText id="party-code-error">That isn’t a party code: they’re 8 letters and digits, like 7KQ4M2XD.</ErrorText>}
       </form>
     </Card>
   );

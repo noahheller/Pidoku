@@ -1,34 +1,37 @@
 import { ArrowRight, BookOpen, CircleCheck, Coffee, Dumbbell, Eye, Infinity as Unlimited, Lock, Repeat, RotateCw, Target, Workflow } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import {
   answerDrill,
   ApiError,
   completeLesson,
   DrillLimitError,
-  errorMessage,
   fetchPractice,
   hintDrill,
   revealDrill,
   startDrill,
-  type ApiDrill,
   type Practice,
   type PracticeCombo,
   type PracticeTechnique,
 } from '../api/client';
+import { useLoad } from '../api/useLoad';
 import { drillGame, drillsLeftText, FREE_DRILLS, gradeLocally, moveHighlight, nextDrillText, placesDigits, techniqueNoun, type DrillAnswer } from '../game/practice';
 import { isPracticeIntroSeen } from '../game/storage';
 import { strategyInfo, strategyName } from '../game/strategies';
 import { lessonFor, LESSONS, TIERS, type Lesson, type LessonBoard } from '../practice/lessons';
 import { comboText, comboTitle, lessonText } from '../practice/lessonText';
 import { KOFI_URL } from '../support';
+import { Card } from '../ui/Card';
+import { ErrorText } from '../ui/ErrorText';
+import { Failed, Loading } from '../ui/LoadStatus';
+import { Spinner } from '../ui/Spinner';
+import { SubPage } from '../ui/SubPage';
 import { Board } from './Board';
 import { DrillBoard } from './DrillBoard';
 import { LessonBadge } from './LessonBadge';
 import { LessonIntro } from './LessonIntro';
 import { PiSays } from './PiGuide';
 import { useScrollToTop } from './useScrollToTop';
-import { Card, Failed, Loading, SubPage } from './SubPage';
 
 export { ComboPage } from './ComboLesson';
 export { PracticeIntroPage } from './PracticeIntro';
@@ -40,36 +43,9 @@ export { PracticeIntroPage } from './PracticeIntro';
  * supporters.
  */
 
-type Load<T> = { status: 'loading' } | { status: 'loaded'; value: T } | { status: 'failed'; message: string };
-
-function usePractice() {
-  const [state, setState] = useState<Load<Practice>>({ status: 'loading' });
-  // Starts out loading, so only a retry needs to say so.
-  const load = useCallback((signal?: AbortSignal) => {
-    fetchPractice(signal)
-      .then((value) => setState({ status: 'loaded', value }))
-      .catch((e: unknown) => {
-        if (e instanceof DOMException && e.name === 'AbortError') return;
-        setState({ status: 'failed', message: errorMessage(e) });
-      });
-  }, []);
-  useEffect(() => {
-    const controller = new AbortController();
-    load(controller.signal);
-    return () => controller.abort();
-  }, [load]);
-  return {
-    state,
-    reload: () => {
-      setState({ status: 'loading' });
-      load();
-    },
-  };
-}
-
 /** `/practice`: every technique with a lesson, by tier, with the player's progress. */
 export function PracticePage() {
-  const { state, reload } = usePractice();
+  const { state, reload } = useLoad('practice', fetchPractice);
   const progress = useMemo(() => {
     const byStrategy = new Map<string, PracticeTechnique>();
     if (state.status === 'loaded') for (const t of state.value.techniques) byStrategy.set(t.strategy, t);
@@ -291,16 +267,12 @@ function LessonSteps({ lesson }: { lesson: Lesson }) {
   useScrollToTop(index);
 
   // The lesson itself works offline; only the record of finishing it needs the server, and the
-  // drills wait for that record. Starts out saving, so only a retry needs to say so.
-  const [record, setRecord] = useState<{ status: 'saving' | 'saved' } | { status: 'failed'; message: string }>({ status: 'saving' });
-  const save = useCallback(() => {
-    completeLesson(lesson.strategy)
-      .then(() => setRecord({ status: 'saved' }))
-      .catch((e: unknown) => setRecord({ status: 'failed', message: errorMessage(e) }));
-  }, [lesson.strategy]);
-  useEffect(() => {
-    if (done) save();
-  }, [done, save]);
+  // drills wait for that record. Like a page's data, it's sent without being asked for, and again
+  // if they retry.
+  const { state: record, reload: saveAgain } = useLoad(done ? lesson.strategy : null, async () => {
+    await completeLesson(lesson.strategy);
+    return true;
+  });
 
   return (
     <SubPage back={{ to: '/practice', label: 'Practice' }} icon={BookOpen} title={info.name}>
@@ -364,28 +336,19 @@ function LessonSteps({ lesson }: { lesson: Lesson }) {
             </p>
           </div>
           {record.status === 'failed' && (
-            <p role="alert" className="text-sm text-error">
-              Couldn't save that you finished the lesson, so its drills are still locked. {record.message}
-            </p>
+            <ErrorText>Couldn't save that you finished the lesson, so its drills are still locked. {record.message}</ErrorText>
           )}
           <div className="flex flex-wrap gap-2">
-            {record.status === 'saved' ? (
+            {record.status === 'loaded' ? (
               <Link to={`/practice/${lesson.strategy}/drill`} className="btn btn-primary btn-sm">
                 <Target className="size-4" aria-hidden="true" /> Drill
               </Link>
-            ) : record.status === 'saving' ? (
+            ) : record.status === 'loading' ? (
               <span className="btn btn-primary btn-sm btn-disabled" aria-disabled="true">
-                <span className="loading loading-spinner loading-xs" aria-hidden="true" /> Drill
+                <Spinner /> Drill
               </span>
             ) : (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => {
-                  setRecord({ status: 'saving' });
-                  save();
-                }}
-              >
+              <button type="button" className="btn btn-primary btn-sm" onClick={saveAgain}>
                 <RotateCw className="size-4" aria-hidden="true" /> Try again
               </button>
             )}
@@ -426,14 +389,6 @@ function Example({ board, onNext }: { board: LessonBoard; onNext: () => void }) 
   );
 }
 
-type DrillState =
-  | { status: 'loading' }
-  | { status: 'ready'; drill: ApiDrill; finished: boolean }
-  | { status: 'limit'; nextDrillAt: string }
-  | { status: 'none' }
-  | { status: 'locked' }
-  | { status: 'failed'; message: string };
-
 /** `/practice/{strategy}/drill`: drills of the technique, one after another. */
 export function DrillPage() {
   const { strategy = '' } = useParams();
@@ -444,82 +399,71 @@ export function DrillPage() {
 }
 
 function DrillSession({ strategy }: { strategy: string }) {
-  const [state, setState] = useState<DrillState>({ status: 'loading' });
-  useScrollToTop(state.status === 'ready' ? state.drill.attemptId : null);
-
-  // Starts out loading, so only Next and Retry need to say so.
-  const fetchDrill = useCallback(() => {
-    startDrill(strategy)
-      .then((drill) => setState({ status: 'ready', drill, finished: false }))
-      .catch((e: unknown) => {
-        if (e instanceof DrillLimitError) setState({ status: 'limit', nextDrillAt: e.nextDrillAt });
-        else if (e instanceof ApiError && e.status === 404) setState({ status: 'none' });
-        else if (e instanceof ApiError && e.status === 403) setState({ status: 'locked' });
-        else setState({ status: 'failed', message: errorMessage(e) });
-      });
-  }, [strategy]);
-
-  const next = () => {
-    setState({ status: 'loading' });
-    fetchDrill();
-  };
-
-  useEffect(() => {
-    fetchDrill();
-  }, [fetchDrill]);
+  const { state, reload: next } = useLoad(strategy, () => startDrill(strategy));
+  const drill = state.status === 'loaded' ? state.value : null;
+  // The last drill solved or given up on: the one on screen, until the next comes.
+  const [finished, setFinished] = useState<number | null>(null);
+  useScrollToTop(drill?.attemptId ?? null);
 
   const name = strategyName(strategy) ?? strategy;
 
   return (
     <SubPage back={{ to: '/practice', label: 'Practice' }} icon={Target} title={`${name} drill`}>
       {state.status === 'loading' && <Loading />}
-      {state.status === 'failed' && <Failed message={state.message} onRetry={next} />}
-      {state.status === 'none' && (
-        <Card>
-          <p>There are no {techniqueNoun(name)} drills yet. They come from new puzzles, so check back soon.</p>
-          <Link to={`/practice/${strategy}`} className="btn btn-plain btn-sm w-fit">
-            <BookOpen className="size-4" aria-hidden="true" /> The lesson
-          </Link>
-        </Card>
-      )}
-      {state.status === 'locked' && (
-        <Card title={<><Lock className="size-5 text-primary" aria-hidden="true" /> Finish the lesson first</>}>
-          <p>{name} drills open once you've done its lesson: what to look for, a worked example, and three boards to try.</p>
-          <Link to={`/practice/${strategy}`} className="btn btn-primary btn-sm w-fit">
-            <BookOpen className="size-4" aria-hidden="true" /> The lesson
-          </Link>
-        </Card>
-      )}
-      {state.status === 'limit' && <LimitCard nextDrillAt={state.nextDrillAt} strategy={strategy} />}
-      {state.status === 'ready' && (
+      {state.status === 'failed' && <NoDrill strategy={strategy} name={name} error={state.error} message={state.message} onRetry={next} />}
+      {drill && (
         <>
-          {state.drill.repeat && (
+          {drill.repeat && (
             <p className="flex items-center gap-2 text-sm text-base-content/70">
               <Repeat className="size-4 shrink-0" aria-hidden="true" /> You've done every {techniqueNoun(name)} drill there is, so here's one you've seen.
             </p>
           )}
           <DrillBoard
-            key={state.drill.attemptId}
-            def={{ size: state.drill.size, board: state.drill.board, notes: state.drill.notes, solution: null }}
+            key={drill.attemptId}
+            def={{ size: drill.size, board: drill.board, notes: drill.notes, solution: null }}
             strategy={strategy}
-            area={state.drill.area}
-            hint={async (level) => (await hintDrill(state.drill.attemptId, level)).explanation}
-            initialHints={state.drill.hintsUsed}
+            area={drill.area}
+            hint={async (level) => (await hintDrill(drill.attemptId, level)).explanation}
+            initialHints={drill.hintsUsed}
             grade={async (answer) => {
-              const result = await answerDrill(
-                state.drill.attemptId,
-                answer.kind === 'place' ? { cell: answer.cell, digit: answer.digit } : { eliminations: answer.eliminations },
-              );
+              const result = await answerDrill(drill.attemptId, answer.kind === 'place' ? { cell: answer.cell, digit: answer.digit } : { eliminations: answer.eliminations });
               return { verdict: result.verdict === 'REVEALED' ? 'WRONG' : result.verdict, move: result.explanation };
             }}
-            reveal={async () => (await revealDrill(state.drill.attemptId)).explanation ?? null}
-            onFinished={() => setState((s) => (s.status === 'ready' ? { ...s, finished: true } : s))}
+            reveal={async () => (await revealDrill(drill.attemptId)).explanation ?? null}
+            onFinished={() => setFinished(drill.attemptId)}
           />
-          {state.finished && <AfterDrill drillsLeft={state.drill.drillsLeft} onNext={next} />}
+          {finished === drill.attemptId && <AfterDrill drillsLeft={drill.drillsLeft} onNext={next} />}
         </>
       )}
     </SubPage>
   );
+}
+
+/** Why there's no drill: none left today, none of the technique yet, its lesson isn't done, or something went wrong. */
+function NoDrill({ strategy, name, error, message, onRetry }: { strategy: string; name: string; error: unknown; message: string; onRetry: () => void }) {
+  if (error instanceof DrillLimitError) return <LimitCard nextDrillAt={error.nextDrillAt} strategy={strategy} />;
+  const status = error instanceof ApiError ? error.status : null;
+  if (status === 404) {
+    return (
+      <Card>
+        <p>There are no {techniqueNoun(name)} drills yet. They come from new puzzles, so check back soon.</p>
+        <Link to={`/practice/${strategy}`} className="btn btn-plain btn-sm w-fit">
+          <BookOpen className="size-4" aria-hidden="true" /> The lesson
+        </Link>
+      </Card>
+    );
+  }
+  if (status === 403) {
+    return (
+      <Card title={<><Lock className="size-5 text-primary" aria-hidden="true" /> Finish the lesson first</>}>
+        <p>{name} drills open once you've done its lesson: what to look for, a worked example, and three boards to try.</p>
+        <Link to={`/practice/${strategy}`} className="btn btn-primary btn-sm w-fit">
+          <BookOpen className="size-4" aria-hidden="true" /> The lesson
+        </Link>
+      </Card>
+    );
+  }
+  return <Failed message={message} onRetry={onRetry} />;
 }
 
 /** After a drill: the next one, or (with no free ones left) when the next comes. */

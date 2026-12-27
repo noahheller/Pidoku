@@ -1,5 +1,5 @@
 import type { Leaderboard, LeaderboardEntry } from '../api/client';
-import { capitalize, formatTime } from './format';
+import { capitalize, formatTime, nameOrAnonymous } from './format';
 import { rankedMs } from './penalties';
 
 /**
@@ -79,10 +79,9 @@ export function standing(board: Leaderboard): string | null {
 export function gapLine(board: Leaderboard): string | null {
   const g = gaps(board.entries);
   if (!g || (!g.behind && !g.ahead)) return null;
-  const name = (n: string | null) => n ?? 'Anonymous';
   const parts: string[] = [];
-  if (g.behind) parts.push(g.behind.ms === 0 ? `tied with ${name(g.behind.name)}` : `${formatGap(g.behind.ms)} behind ${name(g.behind.name)}`);
-  if (g.ahead) parts.push(g.ahead.ms === 0 ? `tied with ${name(g.ahead.name)}` : `${formatGap(g.ahead.ms)} ahead of ${name(g.ahead.name)}`);
+  if (g.behind) parts.push(g.behind.ms === 0 ? `tied with ${nameOrAnonymous(g.behind.name)}` : `${formatGap(g.behind.ms)} behind ${nameOrAnonymous(g.behind.name)}`);
+  if (g.ahead) parts.push(g.ahead.ms === 0 ? `tied with ${nameOrAnonymous(g.ahead.name)}` : `${formatGap(g.ahead.ms)} ahead of ${nameOrAnonymous(g.ahead.name)}`);
   return capitalize(parts.join(' · '));
 }
 

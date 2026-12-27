@@ -1,5 +1,5 @@
 import type { DailyStats, SummaryTime, YourSolve } from '../api/client';
-import { formatTime } from './format';
+import { formatTime, nameOrAnonymous } from './format';
 import type { SavedProgress } from './game';
 import type { PuzzleDef } from './puzzleFile';
 
@@ -26,7 +26,7 @@ export function cardStats(stats: DailyStats): CardStats {
 
 function describe(time: SummaryTime | null): CardStats['fastest'] {
   if (!time) return null;
-  return { name: time.you ? 'You' : (time.displayName ?? 'Anonymous'), time: formatTime(time.elapsedMs) };
+  return { name: time.you ? 'You' : nameOrAnonymous(time.displayName), time: formatTime(time.elapsedMs) };
 }
 
 /**

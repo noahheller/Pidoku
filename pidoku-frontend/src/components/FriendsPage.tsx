@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Copy, Flame, Share2, UserPlus, UserRound, Users, X } from 'lucide-react';
+import { Check, ChevronRight, Flame, UserPlus, UserRound, Users, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import {
@@ -17,12 +17,22 @@ import {
   type FriendSuggestion,
   type SentRequest,
 } from '../api/client';
+import { useAction } from '../api/useAction';
 import { useLoad } from '../api/useLoad';
 import { friendUrl } from '../game/daily';
+import { nameOrAnonymous } from '../game/format';
 import { friendsWith } from '../game/friends';
+import { PlayerName } from '../player/PlayerName';
+import { SignInCard } from '../player/SignInCard';
+import { Card } from '../ui/Card';
+import { CopyButton } from '../ui/CopyButton';
+import { ErrorText } from '../ui/ErrorText';
+import { LoadStatus } from '../ui/LoadStatus';
+import { ShareButton } from '../ui/ShareButton';
+import { Spinner } from '../ui/Spinner';
+import { SubPage } from '../ui/SubPage';
 import { GoogleButton } from './GoogleButton';
 import { PlayerActions } from './PlayerActions';
-import { Card, LoadStatus, SubPage } from './SubPage';
 
 /**
  * `/friends`: requests to answer, the player's friend code to send, sending a request by someone's
@@ -116,16 +126,9 @@ export function FriendsPage() {
 
 function SignInToAddFriends({ onSignedIn }: { onSignedIn: () => void }) {
   return (
-    <section className="card border border-base-300 bg-base-100 shadow-sm">
-      <div className="card-body items-center gap-3 p-5 text-center">
-        <UserPlus className="size-8 text-primary" aria-hidden="true" />
-        <h2 className="text-lg font-bold">Sign in to add friends</h2>
-        <p className="text-sm text-base-content/70">
-          Friend requests are for players signed in with Google, so your friends can always find you. Signing in also keeps your streak and times safe on any device.
-        </p>
-        <GoogleButton className="btn btn-primary" onDone={onSignedIn} />
-      </div>
-    </section>
+    <SignInCard icon={UserPlus} title="Sign in to add friends" onSignedIn={onSignedIn}>
+      Friend requests are for players signed in with Google, so your friends can always find you. Signing in also keeps your streak and times safe on any device.
+    </SignInCard>
   );
 }
 
@@ -139,10 +142,6 @@ function mutualLine(count: number): string | null {
   return count === 0 ? null : `${count} friend${count === 1 ? '' : 's'} in common`;
 }
 
-function PlayerName({ name }: { name: string | null }) {
-  return name === null ? <span className="text-base-content/60 italic">Anonymous</span> : <>{name}</>;
-}
-
 function IncomingRequests({
   requests,
   canAccept,
@@ -154,16 +153,7 @@ function IncomingRequests({
   onAccepted: (friend: Friend) => void;
   onDeclined: (playerId: number) => void;
 }) {
-  const [busy, setBusy] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const act = (playerId: number, action: () => Promise<void>) => {
-    setBusy(playerId);
-    setError(null);
-    action()
-      .catch((e: unknown) => setError(errorMessage(e)))
-      .finally(() => setBusy(null));
-  };
+  const { busyWith, error, run } = useAction<number>();
 
   return (
     <div className="grid gap-1">
@@ -179,29 +169,25 @@ function IncomingRequests({
             <button
               type="button"
               className="btn btn-primary btn-sm"
-              disabled={!canAccept || busy === r.playerId}
+              disabled={!canAccept || busyWith === r.playerId}
               title={canAccept ? undefined : 'Sign in with Google to accept'}
-              onClick={() => act(r.playerId, () => acceptFriendRequest(r.playerId).then(onAccepted))}
+              onClick={() => run(() => acceptFriendRequest(r.playerId).then(onAccepted), r.playerId)}
             >
               <Check className="size-4" aria-hidden="true" /> Accept
             </button>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              disabled={busy === r.playerId}
-              aria-label={`Decline ${r.displayName ?? 'Anonymous'}'s request`}
-              onClick={() => act(r.playerId, () => removeFriendRequest(r.playerId).then(() => onDeclined(r.playerId)))}
+              disabled={busyWith === r.playerId}
+              aria-label={`Decline ${nameOrAnonymous(r.displayName)}'s request`}
+              onClick={() => run(() => removeFriendRequest(r.playerId).then(() => onDeclined(r.playerId)), r.playerId)}
             >
               Decline
             </button>
           </li>
         ))}
       </ul>
-      {error && (
-        <p className="text-sm text-error" role="alert">
-          {error}
-        </p>
-      )}
+      <ErrorText>{error}</ErrorText>
     </div>
   );
 }
@@ -219,7 +205,7 @@ function OutgoingRequests({ requests, onCanceled }: { requests: FriendRequest[];
             <button
               type="button"
               className="btn btn-ghost btn-xs"
-              aria-label={`Cancel your request to ${r.displayName ?? 'Anonymous'}`}
+              aria-label={`Cancel your request to ${nameOrAnonymous(r.displayName)}`}
               onClick={() => {
                 removeFriendRequest(r.playerId)
                   .then(() => onCanceled(r.playerId))
@@ -258,24 +244,7 @@ function mergeFriend(friends: Friend[], friend: Friend): Friend[] {
 }
 
 function FriendCode({ code }: { code: string }) {
-  const [copied, setCopied] = useState(false);
   const url = friendUrl(code);
-  const canShare = typeof navigator.share === 'function';
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      // No clipboard access: the code is on screen to copy by hand.
-    }
-  };
-  const share = () => {
-    navigator.share({ title: 'Pidoku', text: 'Add me as a friend on Pidoku and compare times on the daily puzzles:', url }).catch(() => {
-      // Canceled, or not allowed: nothing to do.
-    });
-  };
-
   return (
     <div className="grid gap-2">
       <p className="text-sm text-base-content/70">Send friends your link, or have them enter your code on their Friends page. Once you accept their request, you'll see each other's times on the Friends leaderboard.</p>
@@ -284,15 +253,8 @@ function FriendCode({ code }: { code: string }) {
           {code}
         </span>
         <div className="ml-auto flex gap-2">
-          <button type="button" className="btn btn-plain btn-sm" onClick={copy}>
-            {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-            {copied ? 'Link copied' : 'Copy link'}
-          </button>
-          {canShare && (
-            <button type="button" className="btn btn-sm btn-primary" onClick={share}>
-              <Share2 className="size-4" aria-hidden="true" /> Share
-            </button>
-          )}
+          <CopyButton text={url} label="Copy link" copiedLabel="Link copied" />
+          <ShareButton data={{ title: 'Pidoku', text: 'Add me as a friend on Pidoku and compare times on the daily puzzles:', url }} />
         </div>
       </div>
     </div>
@@ -301,22 +263,19 @@ function FriendCode({ code }: { code: string }) {
 
 function AddFriendForm({ onSent }: { onSent: (sent: SentRequest) => void }) {
   const [code, setCode] = useState('');
-  const [adding, setAdding] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const { busy, error, run } = useAction();
 
   const add = (e: FormEvent) => {
     e.preventDefault();
-    setAdding(true);
-    setMessage(null);
-    sendFriendRequest({ friendCode: code })
-      .then((sent) => {
-        onSent(sent);
-        setCode('');
-        const name = sent.friend.displayName ?? 'Anonymous';
-        setMessage({ ok: true, text: sent.status === 'friends' ? `${name} is now your friend.` : `Request sent. You'll be friends once ${name} accepts.` });
-      })
-      .catch((err: unknown) => setMessage({ ok: false, text: errorMessage(err) }))
-      .finally(() => setAdding(false));
+    setDone(null);
+    run(async () => {
+      const sent = await sendFriendRequest({ friendCode: code });
+      onSent(sent);
+      setCode('');
+      const name = nameOrAnonymous(sent.friend.displayName);
+      setDone(sent.status === 'friends' ? `${name} is now your friend.` : `Request sent. You'll be friends once ${name} accepts.`);
+    });
   };
 
   return (
@@ -337,13 +296,14 @@ function AddFriendForm({ onSent }: { onSent: (sent: SentRequest) => void }) {
           spellCheck={false}
           placeholder="e.g. 7KQ4M2XD"
         />
-        <button type="submit" className="btn btn-plain" disabled={adding || !code.trim()}>
-          {adding ? <span className="loading loading-spinner loading-xs" aria-hidden="true" /> : <UserPlus className="size-4" aria-hidden="true" />} Send request
+        <button type="submit" className="btn btn-plain" disabled={busy || !code.trim()}>
+          {busy ? <Spinner /> : <UserPlus className="size-4" aria-hidden="true" />} Send request
         </button>
       </div>
-      {message && (
-        <p className={`text-sm ${message.ok ? 'text-success' : 'text-error'}`} role={message.ok ? 'status' : 'alert'}>
-          {message.text}
+      <ErrorText>{error}</ErrorText>
+      {done && (
+        <p className="text-sm text-success" role="status">
+          {done}
         </p>
       )}
     </form>
@@ -351,15 +311,12 @@ function AddFriendForm({ onSent }: { onSent: (sent: SentRequest) => void }) {
 }
 
 function FriendList({ friends, onRemoved }: { friends: Friend[]; onRemoved: (id: number) => void }) {
-  const [error, setError] = useState<string | null>(null);
+  const { error, run } = useAction();
   if (friends.length === 0) return <p className="text-sm text-base-content/60">No friends yet. Send them your link above, or find people on a leaderboard, and their times will show on the Friends leaderboard.</p>;
 
   const remove = (friend: Friend) => {
     if (!confirm(`Remove ${friend.displayName ?? 'this friend'}? You'll each drop off the other's Friends leaderboard.`)) return;
-    setError(null);
-    removeFriend(friend.id)
-      .then(() => onRemoved(friend.id))
-      .catch((err: unknown) => setError(errorMessage(err)));
+    run(() => removeFriend(friend.id).then(() => onRemoved(friend.id)));
   };
 
   return (
@@ -368,7 +325,9 @@ function FriendList({ friends, onRemoved }: { friends: Friend[]; onRemoved: (id:
         {friends.map((friend) => (
           <li key={friend.id} className="flex items-center gap-2 rounded-field px-2 py-1.5 hover:bg-base-200">
             <Link to={`/players/${friend.id}`} className="flex min-w-0 flex-1 items-center gap-2 rounded-field py-0.5 focus-visible:outline-2 focus-visible:outline-primary">
-              <span className="min-w-0 flex-1 truncate">{friend.displayName ?? <span className="text-base-content/60 italic">Anonymous</span>}</span>
+              <span className="min-w-0 flex-1 truncate">
+                <PlayerName name={friend.displayName} />
+              </span>
               {friend.currentStreak !== null && friend.currentStreak > 0 && (
                 <span className="flex items-center gap-0.5 text-sm font-semibold text-warning tabular-nums" title={`${friend.currentStreak}-day streak`}>
                   <Flame className="size-4" aria-hidden="true" /> {friend.currentStreak}
@@ -388,11 +347,7 @@ function FriendList({ friends, onRemoved }: { friends: Friend[]; onRemoved: (id:
           </li>
         ))}
       </ul>
-      {error && (
-        <p className="text-sm text-error" role="alert">
-          {error}
-        </p>
-      )}
+      <ErrorText>{error}</ErrorText>
     </div>
   );
 }
@@ -452,15 +407,11 @@ export function AddFriendPage() {
                 </>
               ) : (
                 <button type="button" className="btn btn-primary btn-lg w-full" onClick={add} disabled={state.status === 'adding'}>
-                  {state.status === 'adding' ? <span className="loading loading-spinner loading-sm" aria-hidden="true" /> : <UserPlus className="size-5" aria-hidden="true" />} Send friend
+                  {state.status === 'adding' ? <Spinner size="sm" /> : <UserPlus className="size-5" aria-hidden="true" />} Send friend
                   request
                 </button>
               )}
-              {state.status === 'failed' && (
-                <p className="text-sm text-error" role="alert">
-                  {state.message}
-                </p>
-              )}
+              {state.status === 'failed' && <ErrorText>{state.message}</ErrorText>}
             </>
           )}
         </div>

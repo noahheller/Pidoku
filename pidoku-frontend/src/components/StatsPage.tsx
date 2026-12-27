@@ -37,13 +37,15 @@ import {
 import { inFrame, shownBy, type TimeFrame, type Zoom } from '../game/timeFrame';
 import { average, DEFAULT_TUNING, tuned, type AverageKind, type Tuning } from '../game/tuning';
 import { KOFI_URL } from '../support';
+import { Card } from '../ui/Card';
+import { LoadStatus } from '../ui/LoadStatus';
+import { SubPage } from '../ui/SubPage';
+import { Switch } from '../ui/Switch';
+import { Tile } from '../ui/Tile';
 import { Bars } from './charts/Bars';
 import { Calendar } from './charts/Calendar';
 import { Dial } from './charts/Dial';
 import { TimesChart, type TimePoint } from './charts/TimesChart';
-import { Switch } from './Leaderboard';
-import { Tile } from './PlayerPage';
-import { Card, LoadStatus, SubPage } from './SubPage';
 import { TunePanel } from './TunePanel';
 
 const SOURCES: [StatsSource, string][] = [

@@ -2,10 +2,10 @@ import { Gauge, Grid3x3, Hourglass } from 'lucide-react';
 import { useMemo } from 'react';
 import type { DigitSolve } from '../../api/client';
 import { boardOrder, digitSpeeds, MIN_FOR_CURVE, MIN_FOR_HEATMAP, MIN_FOR_SPEEDS, solveCurve } from '../../game/digitStats';
+import { Card } from '../../ui/Card';
 import { Legend, Numbers, Readout } from '../charts/parts';
 import { Plot } from '../charts/Plot';
 import { pointIn, tint, usePick, useWidth } from '../charts/useChart';
-import { Card } from '../SubPage';
 import { NotYet } from './SolveCards';
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;

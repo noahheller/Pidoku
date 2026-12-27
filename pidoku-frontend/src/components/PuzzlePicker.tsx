@@ -1,8 +1,9 @@
 import { CircleAlert, Dumbbell, Flame, GraduationCap, PartyPopper, Puzzle, RotateCw, Shuffle, Timer, Trophy, UserRound, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { errorMessage, fetchDailySummary, fetchIncomingRequestCount, fetchRecent, fetchStreak, type DailyStats } from '../api/client';
+import { fetchDailySummary, fetchIncomingRequestCount, fetchRecent, type DailyStats } from '../api/client';
 import { pickRandom } from '../api/random';
+import { useAction } from '../api/useAction';
 import { useDaily } from '../api/useDaily';
 import { useLoad, type Load } from '../api/useLoad';
 import { localDate } from '../game/daily';
@@ -11,11 +12,13 @@ import { DAILY_DIFFICULTIES, DIFFICULTIES, type Difficulty } from '../game/diffi
 import { formatDate, formatPenalty, formatTime } from '../game/format';
 import type { PuzzleDef } from '../game/puzzleFile';
 import type { TimeToBeat } from '../game/leaderboardStats';
-import { localEntries, recentList, serverEntries, solvedFromServer, type RecentEntry } from '../game/recent';
+import { localEntries, recentList, serverEntries, solvedFromServer } from '../game/recent';
 import { canAutoNote } from '../game/game';
 import { PI_DIGITS } from '../game/rules';
-import { clearProgress, clearResult, loadProgress, loadStreak, saveProgress, saveResult, saveStreak, type CachedStreak } from '../game/storage';
+import { clearProgress, clearResult, loadProgress, loadStreak, saveProgress, saveResult } from '../game/storage';
 import { strategyName } from '../game/strategies';
+import { useStreak } from '../player/useStreak';
+import { Spinner } from '../ui/Spinner';
 
 /** How to open a puzzle (see App's routes). */
 export interface PlayOptions {
@@ -273,23 +276,16 @@ function PuzzleListSkeleton({ count }: { count: number }) {
 
 /** One button per difficulty; each fetches a random pool puzzle and starts it. */
 function RandomPuzzle({ onPlay }: { onPlay: (puzzle: PuzzleDef, options: PlayOptions) => void }) {
-  const [loading, setLoading] = useState<Difficulty | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, busyWith, error, run } = useAction<Difficulty>();
 
-  const play = (difficulty: Difficulty) => {
-    setLoading(difficulty);
-    setError(null);
-    pickRandom(difficulty, (puzzle) => loadProgress(puzzle.id) !== null)
-      .then(({ puzzle, replay, notice }) => {
-        if (replay) {
-          // A puzzle they've played: start it over rather than reopening the old, finished board.
-          clearProgress(puzzle.id);
-          clearResult(puzzle.id);
-        }
-        onPlay(puzzle, { replay, notice });
-      })
-      .catch((e: unknown) => setError(errorMessage(e)))
-      .finally(() => setLoading(null));
+  const play = async (difficulty: Difficulty) => {
+    const { puzzle, replay, notice } = await pickRandom(difficulty, (p) => loadProgress(p.id) !== null);
+    if (replay) {
+      // A puzzle they've played: start it over rather than reopening the old, finished board.
+      clearProgress(puzzle.id);
+      clearResult(puzzle.id);
+    }
+    onPlay(puzzle, { replay, notice });
   };
 
   return (
@@ -304,10 +300,10 @@ function RandomPuzzle({ onPlay }: { onPlay: (puzzle: PuzzleDef, options: PlayOpt
             key={difficulty}
             type="button"
             className="btn btn-plain btn-sm capitalize"
-            disabled={loading !== null}
-            onClick={() => play(difficulty)}
+            disabled={busy}
+            onClick={() => run(() => play(difficulty), difficulty)}
           >
-            {loading === difficulty ? <span className="loading loading-spinner loading-xs" aria-hidden="true" /> : <Shuffle className="size-4" aria-hidden="true" />}
+            {busyWith === difficulty ? <Spinner /> : <Shuffle className="size-4" aria-hidden="true" />}
             {difficulty}
           </button>
         ))}
@@ -328,27 +324,9 @@ function RandomPuzzle({ onPlay }: { onPlay: (puzzle: PuzzleDef, options: PlayOpt
  * the cached one shows at once (if it's from today) while a fresh one is fetched.
  */
 function StreakBadge() {
-  const [streak, setStreak] = useState<CachedStreak | null>(() => {
-    const cached = loadStreak();
-    return cached?.asOf === localDate(new Date()) ? cached : null;
-  });
-
-  useEffect(() => {
-    if (!loadStreak()) return;
-    const controller = new AbortController();
-    const now = new Date();
-    fetchStreak(controller.signal, now)
-      .then((fresh) => {
-        const cached = { ...fresh, asOf: localDate(now) };
-        saveStreak(cached);
-        setStreak(cached);
-      })
-      .catch(() => {
-        // Keep whatever was cached.
-      });
-    return () => controller.abort();
-  }, []);
-
+  const [cached] = useState(loadStreak);
+  const [today] = useState(() => localDate(new Date()));
+  const streak = useStreak(cached !== null) ?? (cached?.asOf === today ? cached : null);
   if (!streak || streak.current === 0) return null;
   return (
     <span className="flex w-full items-center gap-1 text-sm font-semibold text-warning sm:ml-auto sm:w-auto">
@@ -374,20 +352,10 @@ function ProgressBadge({ id, solvedMs }: { id: string; solvedMs?: number }) {
  * included), with this browser's own puzzles until it answers or if it can't be reached.
  */
 function Recent({ local, onPlay }: { local: PuzzleDef[]; onPlay: (p: PuzzleDef) => void }) {
-  const [server, setServer] = useState<RecentEntry[] | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchRecent(controller.signal)
-      .then((recent) => {
-        if (recent) setServer(serverEntries(recent));
-      })
-      .catch(() => {
-        // This browser's list stands in.
-      });
-    return () => controller.abort();
-  }, []);
+  const { state } = useLoad('recent', fetchRecent);
+  const recent = state.status === 'loaded' ? state.value : null;
 
-  const entries = recentList(server, localEntries(local));
+  const entries = recentList(recent && serverEntries(recent), localEntries(local));
   if (entries.length === 0) return null;
   return (
     <section aria-labelledby="recent-title">

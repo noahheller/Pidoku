@@ -6,10 +6,10 @@ import { capitalize, formatTime } from '../../game/format';
 import { chanceUnder, fitLearning, formatChance, learningSolves, MIN_FOR_LEARNING, MIN_FOR_ODDS, MIN_FOR_PI, outlook, perDoubling, piFromTimes, timeAtChance, type Learning } from '../../game/lab';
 import { MAX_WALK, piDigits, piWalk } from '../../game/piDigits';
 import { digitsWritten } from '../../game/solveStats';
+import { Card } from '../../ui/Card';
 import { Legend, Numbers, Readout } from '../charts/parts';
 import { Plot } from '../charts/Plot';
 import { linePath, usePick } from '../charts/useChart';
-import { Card } from '../SubPage';
 
 const CURVE = 'var(--color-base-content)';
 const percent = (share: number) => `${Math.round(Math.abs(share) * 100)}%`;

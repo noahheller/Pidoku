@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, CircleCheck, Coffee, Eye, Lock, Workflow } from 'lucide-react';
+import { ArrowRight, BookOpen, CircleCheck, Eye, Workflow } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { ApiError, completeCombo, fetchCombo } from '../api/client';
@@ -7,13 +7,15 @@ import { drillGame, moveHighlight } from '../game/practice';
 import { strategyName } from '../game/strategies';
 import { comboLesson, gradeStage, type ComboBoard, type ComboLesson, type ComboStage } from '../practice/combos';
 import { comboSubject, comboText, comboTitle } from '../practice/lessonText';
-import { KOFI_URL } from '../support';
+import { SupporterCard } from '../player/SupporterCard';
+import { Card } from '../ui/Card';
+import { Failed, Loading } from '../ui/LoadStatus';
+import { SubPage } from '../ui/SubPage';
 import { Board } from './Board';
 import { DrillBoard } from './DrillBoard';
 import { LessonIntro } from './LessonIntro';
 import { PiSays } from './PiGuide';
 import { useScrollToTop } from './useScrollToTop';
-import { Card, Failed, Loading, SubPage } from './SubPage';
 
 /**
  * `/practice/combos/{strategy}`: a combo lesson, a thank-you for supporters. An elimination
@@ -46,22 +48,16 @@ export function ComboPage() {
 /** For a player who isn't a supporter: what a combo lesson is, and where to get it. */
 function SupportersOnly({ strategy, name }: { strategy: string; name: string }) {
   return (
-    <Card title={<><Lock className="size-5 text-secondary" aria-hidden="true" /> A lesson for supporters</>}>
-      <p>
-        Combo lessons are a thank-you for supporting Pidoku on Ko-fi: a technique, then the single it leaves, the way they come up in a real solve. The lesson on{' '}
-        {comboSubject(name)} by itself is free.
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        {KOFI_URL !== null && (
-          <Link to="/me/support" className="btn btn-secondary btn-sm">
-            <Coffee className="size-4" aria-hidden="true" /> Support Pidoku
-          </Link>
-        )}
+    <SupporterCard
+      title="A lesson for supporters"
+      more={
         <Link to={`/practice/${strategy}`} className="btn btn-plain btn-sm">
           <BookOpen className="size-4" aria-hidden="true" /> The {name} lesson
         </Link>
-      </div>
-    </Card>
+      }
+    >
+      Combo lessons are a thank-you for supporting Pidoku on Ko-fi: a technique, then the single it leaves, the way they come up in a real solve. The lesson on {comboSubject(name)} by itself is free.
+    </SupporterCard>
   );
 }
 

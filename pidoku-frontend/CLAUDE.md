@@ -7,6 +7,12 @@ goals, rules and commands are in the root `CLAUDE.md`; how the e2e tests run is 
 
 - `game/` holds the pure, Vitest-tested logic: notes and auto-notes, hints, penalties, daily stats,
   localStorage progress and cross-device `sync`. `components/` holds the React UI.
+- `ui/` holds the parts any page can use (`Card`, `LoadStatus`, `Spinner`, `ErrorText`, `CopyButton`...), which
+  know nothing about players or puzzles. `player/` holds what depends on who's playing: `SignInCard`,
+  `SupporterCard`, `PlayerName`, `useStreak`. Look in both before writing one of your own.
+- **Load with `useLoad`, act with `useAction`** (both in `api/`). `useLoad` fetches what a page shows; `useAction`
+  runs what its buttons do, and says when it's busy and what went wrong. Don't write loading, busy or error
+  state by hand, unless there are more outcomes than done or failed (`AddFriendPage`).
 - `api/client.ts` always calls relative `/api` URLs. In production Firebase Hosting rewrites `/api/**`
   to Cloud Run (`firebase.json`), so the app is same-origin with no CORS. When the API is unreachable,
   it falls back to bundled puzzles in `src/puzzles/*.json`, which are engine `Main` output from `output/`.

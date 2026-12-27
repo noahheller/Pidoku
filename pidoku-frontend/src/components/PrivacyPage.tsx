@@ -1,7 +1,7 @@
 import { ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { BackLink } from './SubPage';
+import { BackLink } from '../ui/BackLink';
 
 const CONTACT = 'pidoku@googlegroups.com';
 const UPDATED = 'December 23, 2026';

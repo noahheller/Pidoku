@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capitalize, formatPenalty } from './format';
+import { capitalize, formatPenalty, nameOrAnonymous } from './format';
 
 describe('formatPenalty', () => {
   it('is empty for none, seconds under a minute, and minutes past that', () => {
@@ -14,5 +14,12 @@ describe('capitalize', () => {
     expect(capitalize('hard')).toBe('Hard');
     expect(capitalize('tied with Bob')).toBe('Tied with Bob');
     expect(capitalize('')).toBe('');
+  });
+});
+
+describe('nameOrAnonymous', () => {
+  it('is Anonymous until the player picks a name', () => {
+    expect(nameOrAnonymous('Ada')).toBe('Ada');
+    expect(nameOrAnonymous(null)).toBe('Anonymous');
   });
 });

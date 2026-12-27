@@ -33,9 +33,9 @@ import { formatTime } from '../game/format';
 import type { MoveLog } from '../game/moveLog';
 import { gradeLocally, LESSON_TECHNIQUES, placesDigits } from '../game/practice';
 import { strategyInfo, strategyName } from '../game/strategies';
+import { Card } from '../ui/Card';
 import { DrillBoard } from './DrillBoard';
 import { SolveReplay, type ReplayAt } from './SolveReplay';
-import { Card } from './SubPage';
 
 const WITH_LESSON = new Set(LESSON_TECHNIQUES.map((t) => t.strategy));
 

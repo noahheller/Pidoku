@@ -1,7 +1,9 @@
-import { useState } from 'react';
-import { signInWithGoogle, SignInError } from '../api/auth';
+import { signInWithGoogle } from '../api/auth';
 import { mergeAnonymousPlayer } from '../api/client';
 import { sendPendingCompletions } from '../api/completions';
+import { useAction } from '../api/useAction';
+import { ErrorText } from '../ui/ErrorText';
+import { Spinner } from '../ui/Spinner';
 import { forgetPlayer } from './forgetPlayer';
 
 /**
@@ -12,34 +14,24 @@ import { forgetPlayer } from './forgetPlayer';
  * one that was already a player (`switched`). By then the old player's cached data is gone.
  */
 export function GoogleButton({ onDone, className = 'btn' }: { onDone: (result: 'linked' | 'switched') => void; className?: string }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, error, run } = useAction();
 
-  const signIn = () => {
-    setBusy(true);
-    setError(null);
-    // Unsent solves belong to this browser's account, so send them before switching away from it,
-    // then move that account's games into the Google one.
-    signInWithGoogle(() => sendPendingCompletions(), mergeAnonymousPlayer)
-      .then((result) => {
-        if (result === 'canceled') return;
-        if (result === 'switched') forgetPlayer();
-        onDone(result);
-      })
-      .catch((e: unknown) => setError(e instanceof SignInError ? e.message : String(e)))
-      .finally(() => setBusy(false));
-  };
+  const signIn = () =>
+    run(async () => {
+      // Unsent solves belong to this browser's account, so send them before switching away from it,
+      // then move that account's games into the Google one.
+      const result = await signInWithGoogle(() => sendPendingCompletions(), mergeAnonymousPlayer);
+      if (result === 'canceled') return;
+      if (result === 'switched') forgetPlayer();
+      onDone(result);
+    });
 
   return (
     <div className="grid gap-2">
       <button type="button" className={`${className} focus-visible:outline-none`} onClick={signIn} disabled={busy}>
-        {busy ? <span className="loading loading-spinner loading-xs" aria-hidden="true" /> : <GoogleIcon />} Sign in with Google
+        {busy ? <Spinner /> : <GoogleIcon />} Sign in with Google
       </button>
-      {error && (
-        <p className="text-sm text-error" role="alert">
-          {error}
-        </p>
-      )}
+      <ErrorText>{error}</ErrorText>
     </div>
   );
 }

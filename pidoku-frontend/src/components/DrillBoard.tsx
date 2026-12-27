@@ -7,6 +7,7 @@ import { actionForKey } from '../game/keys';
 import { answerOf, asShown, boardSteps, drillGame, moveHighlight, notesAfter, placesDigits, PRACTICE_HINTS, practiceHint, techniqueNoun, verdictMessage, whyNot, type DrillAnswer, type DrillBoardDef, type Verdict } from '../game/practice';
 import { EMPTY, type UnitRef } from '../game/rules';
 import { strategyName } from '../game/strategies';
+import { Spinner } from '../ui/Spinner';
 import { Board } from './Board';
 import { Controls } from './Controls';
 import { NumberPad } from './NumberPad';
@@ -258,7 +259,7 @@ export function DrillBoard({ def, strategy, grade, reveal, onFinished, area = nu
                     onClick={() => removal?.kind === 'remove' && submit(removal)}
                     disabled={status.kind === 'busy' || removal?.kind !== 'remove'}
                   >
-                    {status.kind === 'busy' ? <span className="loading loading-spinner loading-xs" aria-hidden="true" /> : <Trash2 className="size-4" aria-hidden="true" />}
+                    {status.kind === 'busy' ? <Spinner /> : <Trash2 className="size-4" aria-hidden="true" />}
                     Check{removal?.kind === 'remove' ? ` (${removal.eliminations.length} removed)` : ''}
                   </button>
                 )}

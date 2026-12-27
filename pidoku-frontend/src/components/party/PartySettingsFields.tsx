@@ -2,7 +2,7 @@ import { Handshake, NotebookPen, Plus, Swords, Trash2 } from 'lucide-react';
 import type { PartyMode } from '../../api/client';
 import { DIFFICULTIES, type Difficulty } from '../../game/difficulty';
 import { MAX_PARTY_PUZZLES } from '../../game/party';
-import { Card } from '../SubPage';
+import { Card } from '../../ui/Card';
 
 const MODES: { mode: PartyMode; icon: typeof Swords; title: string; text: string }[] = [
   { mode: 'race', icon: Swords, title: 'Race', text: 'Everyone gets the same puzzles at the same moment. Fastest to finish wins.' },

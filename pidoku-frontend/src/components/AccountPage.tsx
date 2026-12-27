@@ -2,13 +2,18 @@ import { Check, ChevronRight, FileText, LogOut, ShieldCheck, Trash2, UserRound }
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { deleteAccount, signOut, type Account } from '../api/auth';
-import { deletePlayer, errorMessage, updateVisibility, type Player, type ProfileVisibility } from '../api/client';
+import { deletePlayer, updateVisibility, type Player, type ProfileVisibility } from '../api/client';
+import { useAction } from '../api/useAction';
 import { historyShownTo } from '../game/history';
 import { clearSolves } from '../game/solveHistory';
 import { clearAllLocalData, clearNotStuck } from '../game/storage';
+import { Card } from '../ui/Card';
+import { ErrorText } from '../ui/ErrorText';
+import { LoadStatus } from '../ui/LoadStatus';
+import { Spinner } from '../ui/Spinner';
+import { SubPage } from '../ui/SubPage';
 import { reloadCosmetics } from './cosmetics';
 import { GoogleButton } from './GoogleButton';
-import { Card, LoadStatus, SubPage } from './SubPage';
 import { usePlayer } from './usePlayer';
 import { VISIBILITY } from './visibility';
 
@@ -166,23 +171,16 @@ function VisibilityChoice({
   save: (visibility: ProfileVisibility) => Promise<Player>;
   onSaved: (player: Player) => void;
 }) {
-  const [saving, setSaving] = useState<ProfileVisibility | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, busyWith: saving, error, run } = useAction<ProfileVisibility>();
   const shown = saving ?? value;
 
   const pick = (visibility: ProfileVisibility) => {
-    if (visibility === value || saving) return;
-    setSaving(visibility);
-    setError(null);
-    save(visibility)
-      .then(onSaved)
-      .catch((err: unknown) => setError(errorMessage(err)))
-      .finally(() => setSaving(null));
+    if (visibility !== value && !busy) run(() => save(visibility).then(onSaved), visibility);
   };
 
   return (
     <>
-      <fieldset className="grid gap-2" disabled={saving !== null}>
+      <fieldset className="grid gap-2" disabled={busy}>
         <legend className="sr-only">{legend}</legend>
         {(Object.keys(VISIBILITY) as ProfileVisibility[]).map((visibility) => {
           const { label, description, Icon } = VISIBILITY[visibility];
@@ -195,7 +193,7 @@ function VisibilityChoice({
               <span className="grid gap-0.5">
                 <span className="flex items-center gap-1.5 font-medium">
                   <Icon className="size-4" aria-hidden="true" /> {label}
-                  {saving === visibility && <span className="loading loading-spinner loading-xs" aria-hidden="true" />}
+                  {saving === visibility && <Spinner />}
                 </span>
                 <span className="text-sm text-base-content/70">{description}</span>
               </span>
@@ -203,44 +201,29 @@ function VisibilityChoice({
           );
         })}
       </fieldset>
-      {error && (
-        <p className="text-sm text-error" role="alert">
-          {error}
-        </p>
-      )}
+      <ErrorText>{error}</ErrorText>
     </>
   );
 }
 
 /** Deletes the player for good, after they confirm on the page (not a dialog, which is easy to click through). */
 function DeleteAccount({ account, onDeleted }: { account: Account; onDeleted: () => void }) {
-  const [step, setStep] = useState<'idle' | 'confirming' | 'deleting'>('idle');
-  const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const { busy, error, run } = useAction();
 
-  const remove = () => {
-    setStep('deleting');
-    setError(null);
-    deleteAccount(deletePlayer)
-      .then((result) => {
-        if (result === 'canceled') {
-          setStep('confirming');
-          return;
-        }
-        clearAllLocalData();
-        reloadCosmetics();
-        onDeleted();
-      })
-      .catch((e: unknown) => {
-        setError(errorMessage(e));
-        setStep('confirming');
-      });
-  };
+  const remove = () =>
+    run(async () => {
+      if ((await deleteAccount(deletePlayer)) === 'canceled') return;
+      clearAllLocalData();
+      reloadCosmetics();
+      onDeleted();
+    });
 
-  if (step === 'idle') {
+  if (!confirming) {
     return (
       <div className="grid gap-3">
         <p className="text-sm text-base-content/70">Delete your name, friends, streak and every solve, from the server and from this browser.</p>
-        <button type="button" className="btn btn-sm btn-outline btn-error w-fit" onClick={() => setStep('confirming')}>
+        <button type="button" className="btn btn-sm btn-outline btn-error w-fit" onClick={() => setConfirming(true)}>
           <Trash2 className="size-4" aria-hidden="true" /> Delete my account
         </button>
       </div>
@@ -257,10 +240,10 @@ function DeleteAccount({ account, onDeleted }: { account: Account; onDeleted: ()
       </ul>
       {!account.isAnonymous && <p className="text-sm text-base-content/70">Google will ask you to confirm it's you first.</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-sm btn-error" onClick={remove} disabled={step === 'deleting'}>
-          {step === 'deleting' ? <span className="loading loading-spinner loading-xs" aria-hidden="true" /> : <Trash2 className="size-4" aria-hidden="true" />} Delete forever
+        <button type="button" className="btn btn-sm btn-error" onClick={remove} disabled={busy}>
+          {busy ? <Spinner /> : <Trash2 className="size-4" aria-hidden="true" />} Delete forever
         </button>
-        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setStep('idle')} disabled={step === 'deleting'}>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setConfirming(false)} disabled={busy}>
           Cancel
         </button>
       </div>

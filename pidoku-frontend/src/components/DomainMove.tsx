@@ -2,9 +2,9 @@ import { ArrowRight, ShieldCheck, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { existingAccount } from '../api/auth';
-import { fetchStreak } from '../api/client';
 import { isSkipConfirmed, OLD_ORIGIN, SKIP_PHRASE } from '../game/domainMove';
 import { loadStreak, movedWithoutGoogle, setMovedWithoutGoogle } from '../game/storage';
+import { useStreak } from '../player/useStreak';
 import { GoogleButton } from './GoogleButton';
 import { arrivedFrom, flushThenLeave, forgetArrival, leave } from './useDomainMove';
 
@@ -63,17 +63,9 @@ export function MoveScreen() {
 /** Giving up progress: says what goes, and only happens with `SKIP_PHRASE` typed out. */
 function ConfirmSkip({ onBack, onSignedIn }: { onBack: () => void; onSignedIn: () => void }) {
   const [typed, setTyped] = useState('');
-  const [streak, setStreak] = useState(() => loadStreak());
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchStreak(controller.signal)
-      .then((s) => setStreak({ ...s, asOf: '' }))
-      .catch(() => {
-        // Offline: the cached one will do.
-      });
-    return () => controller.abort();
-  }, []);
+  // Offline, the one kept here will do.
+  const [cached] = useState(loadStreak);
+  const streak = useStreak(true) ?? cached;
 
   const confirmed = isSkipConfirmed(typed);
 

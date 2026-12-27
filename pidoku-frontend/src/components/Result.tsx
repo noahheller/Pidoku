@@ -1,22 +1,28 @@
-import { ArrowRight, Check, CircleAlert, CircleX, CloudOff, Copy, Flame, GitCompareArrows, Lightbulb, PencilLine, Route, Share2, ShieldCheck, Sparkles, Timer, Trophy } from 'lucide-react';
+import { ArrowRight, Check, CircleAlert, CircleX, CloudOff, Flame, GitCompareArrows, Lightbulb, PencilLine, Route, ShieldCheck, Sparkles, Timer, Trophy } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { currentAccount } from '../api/auth';
 import { recordEvent } from '../api/events';
 import { fetchMarkedBreakdown } from '../api/notStuck';
+import { useAction } from '../api/useAction';
 import { useLoad } from '../api/useLoad';
-import { errorMessage, fetchDailyOn, fetchPlayer, fetchStreak, updateDisplayName, type Streak } from '../api/client';
-import { dailyNumber, localDate, nextUnsolved, shareLine, shareUrl } from '../game/daily';
+import { fetchDailyOn, fetchPlayer, updateDisplayName, type Streak } from '../api/client';
+import { dailyNumber, nextUnsolved, shareLine, shareUrl } from '../game/daily';
 import { formatPenalty, formatTime } from '../game/format';
 import { canAutoNote } from '../game/game';
 import { mistakePenaltyMs } from '../game/penalties';
 import type { PuzzleDef } from '../game/puzzleFile';
-import { dismissGooglePrompt, dismissNamePrompt, isGooglePromptDismissed, isNamePromptDismissed, loadProgress, saveStreak } from '../game/storage';
+import { dismissGooglePrompt, dismissNamePrompt, isGooglePromptDismissed, isNamePromptDismissed, loadProgress } from '../game/storage';
 import { BreakdownSummary, SupportersOnly } from './BreakdownPage';
 import { logBody, stuckTeaser, teaserLine } from '../game/breakdown';
 import { DAILY_DIFFICULTIES } from '../game/difficulty';
 import type { MoveLog } from '../game/moveLog';
 import { loadFinishedSolve } from '../game/solveHistory';
+import { useStreak } from '../player/useStreak';
+import { CopyButton } from '../ui/CopyButton';
+import { ErrorText } from '../ui/ErrorText';
+import { ShareButton } from '../ui/ShareButton';
+import { Spinner } from '../ui/Spinner';
 import { LeaderboardView } from './Leaderboard';
 import { GoogleButton } from './GoogleButton';
 
@@ -64,6 +70,7 @@ interface ResultProps {
  */
 export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, penaltyMs, recorded, solveLog, onExit }: ResultProps) {
   const isRecorded = recorded.status === 'recorded';
+  // Only once the solve is recorded: it's computed from recorded solves.
   const streak = useStreak(isRecorded && puzzle.dailyDate !== undefined);
   const dailyDifficulty = DAILY_DIFFICULTIES.find((d) => d === puzzle.difficulty?.toLowerCase());
   const time = isRecorded ? recorded.elapsedMs : elapsedMs;
@@ -165,7 +172,7 @@ export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, 
             {share}
           </pre>
           <div className="flex flex-wrap justify-end gap-2">
-            <ShareButton text={shareLine({ ...shareDetails, url: null })} url={url} onShared={() => shared('share')} />
+            <ShareButton data={{ text: shareLine({ ...shareDetails, url: null }), ...(url && { url }) }} tone="btn-plain" onShared={() => shared('share')} />
             <CopyButton text={share} onCopied={() => shared('copy')} />
             {puzzle.dailyDate ? (
               <NextDailyButton puzzle={puzzle} onExit={onExit} />
@@ -272,28 +279,6 @@ function Stat({ icon, label, value, extra, note }: { icon: ReactNode; label: str
       {note && <dd className="text-xs text-base-content/60">{note}</dd>}
     </div>
   );
-}
-
-/** The player's streak, fetched once the solve is recorded (it's computed from recorded solves). */
-function useStreak(ready: boolean): Streak | null {
-  const [streak, setStreak] = useState<Streak | null>(null);
-
-  useEffect(() => {
-    if (!ready) return;
-    const controller = new AbortController();
-    const now = new Date();
-    fetchStreak(controller.signal, now)
-      .then((s) => {
-        setStreak(s);
-        saveStreak({ ...s, asOf: localDate(now) });
-      })
-      .catch(() => {
-        // The streak is a nice extra here; without it the result still stands.
-      });
-    return () => controller.abort();
-  }, [ready]);
-
-  return streak;
 }
 
 function StreakStat({ streak }: { streak: Streak }) {
@@ -407,7 +392,7 @@ function NextDailyButton({ puzzle, onExit }: { puzzle: PuzzleDef; onExit: () => 
   if (next.status === 'loading') {
     return (
       <button type="button" className="btn btn-sm btn-primary" disabled>
-        <span className="loading loading-spinner loading-xs" aria-hidden="true" /> Next daily
+        <Spinner /> Next daily
       </button>
     );
   }
@@ -432,76 +417,29 @@ function NextDailyButton({ puzzle, onExit }: { puzzle: PuzzleDef; onExit: () => 
   );
 }
 
-/** The phone's share sheet, where there is one: how a result gets into the group chat. */
-function ShareButton({ text, url, onShared }: { text: string; url: string | null; onShared: () => void }) {
-  if (typeof navigator.share !== 'function') return null;
-  const share = () => {
-    navigator.share(url ? { text, url } : { text }).then(onShared, () => {
-      // Closed the share sheet, or sharing isn't allowed: Copy is right next to it.
-    });
-  };
-  return (
-    <button type="button" className="btn btn-plain btn-sm" onClick={share}>
-      <Share2 className="size-4 shrink-0" aria-hidden="true" /> Share
-    </button>
-  );
-}
-
-function CopyButton({ text, onCopied }: { text: string; onCopied: () => void }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      onCopied();
-    } catch {
-      // No clipboard access (an old browser, or not allowed): the line is on screen to copy by hand.
-      setCopied(false);
-    }
-  };
-  return (
-    <button type="button" className="btn btn-plain btn-sm" onClick={copy}>
-      {copied ? <Check className="size-4 shrink-0" aria-hidden="true" /> : <Copy className="size-4 shrink-0" aria-hidden="true" />}
-      {copied ? 'Copied' : 'Copy'}
-    </button>
-  );
-}
-
-type NameState = { status: 'hidden' } | { status: 'asking'; saving: boolean; error: string | null } | { status: 'saved'; name: string };
-
 /**
  * Asks for a display name, for friends and leaderboards, if the player has none and hasn't said
  * no before. Shown with the first recorded result.
  */
 function NamePrompt() {
-  const [state, setState] = useState<NameState>({ status: 'hidden' });
+  const [dismissed, setDismissed] = useState(isNamePromptDismissed);
+  const { state } = useLoad(dismissed ? null : 'name-prompt', fetchPlayer);
   const [name, setName] = useState('');
+  const [savedName, setSavedName] = useState<string | null>(null);
+  const { busy, error, run } = useAction();
 
-  useEffect(() => {
-    if (isNamePromptDismissed()) return;
-    const controller = new AbortController();
-    fetchPlayer(controller.signal)
-      .then((player) => {
-        if (player.displayName === null) setState({ status: 'asking', saving: false, error: null });
-      })
-      .catch(() => {
-        // Ask another time.
-      });
-    return () => controller.abort();
-  }, []);
-
-  if (state.status === 'hidden') return null;
-  if (state.status === 'saved') {
+  // If it can't be fetched, ask another time.
+  if (dismissed || state.status !== 'loaded' || state.value.displayName !== null) return null;
+  if (savedName !== null) {
     return (
       <p className="flex items-center gap-1.5 text-sm text-success" role="status">
         <Check className="size-4 shrink-0" aria-hidden="true" />
         <span>
-          Friends will see you as {state.name}. Change it any time on the{' '}
+          Friends will see you as {savedName}. Change it any time on the{' '}
           <Link to="/me" className="link">
             You
           </Link>{' '}
-          page
-          .
+          page.
         </span>
       </p>
     );
@@ -509,10 +447,7 @@ function NamePrompt() {
 
   const save = (e: FormEvent) => {
     e.preventDefault();
-    setState({ status: 'asking', saving: true, error: null });
-    updateDisplayName(name)
-      .then((player) => setState({ status: 'saved', name: player.displayName ?? name.trim() }))
-      .catch((err: unknown) => setState({ status: 'asking', saving: false, error: errorMessage(err) }));
+    run(() => updateDisplayName(name).then((player) => setSavedName(player.displayName ?? name.trim())));
   };
 
   return (
@@ -530,27 +465,23 @@ function NamePrompt() {
           maxLength={60}
           autoComplete="nickname"
           placeholder="Your name"
-          aria-describedby={state.error ? 'display-name-error' : undefined}
+          aria-describedby={error ? 'display-name-error' : undefined}
         />
-        <button type="submit" className="btn btn-sm btn-primary" disabled={state.saving || !name.trim()}>
-          {state.saving && <span className="loading loading-spinner loading-xs" aria-hidden="true" />} Save
+        <button type="submit" className="btn btn-sm btn-primary" disabled={busy || !name.trim()}>
+          {busy && <Spinner />} Save
         </button>
         <button
           type="button"
           className="btn btn-sm btn-ghost"
           onClick={() => {
             dismissNamePrompt();
-            setState({ status: 'hidden' });
+            setDismissed(true);
           }}
         >
           Not now
         </button>
       </div>
-      {state.error && (
-        <p id="display-name-error" className="text-sm text-error" role="alert">
-          {state.error}
-        </p>
-      )}
+      <ErrorText id="display-name-error">{error}</ErrorText>
     </form>
   );
 }

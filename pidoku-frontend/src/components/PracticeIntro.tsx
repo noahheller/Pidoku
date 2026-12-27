@@ -7,8 +7,8 @@ import { drillGame, moveHighlight } from '../game/practice';
 import { rulesFor } from '../game/rules';
 import { markPracticeIntroSeen } from '../game/storage';
 import { lessonFor, type LessonBoard } from '../practice/lessons';
+import { SubPage } from '../ui/SubPage';
 import { Board } from './Board';
-import { SubPage } from './SubPage';
 
 /**
  * `/practice/intro`: "Reading the board", before the lessons. What the notes are, what each kind of

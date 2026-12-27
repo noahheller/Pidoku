@@ -22,7 +22,6 @@ import { NewPartyPage } from './components/party/NewPartyPage';
 import { PartyPage } from './components/party/PartyPage';
 import { PuzzlePicker, type PlayOptions } from './components/PuzzlePicker';
 import { StatsPage } from './components/StatsPage';
-import { Failed, Loading } from './components/SubPage';
 import { SupportPage } from './components/Support';
 import { Tutorial } from './components/Tutorial';
 import { YouPage } from './components/YouPage';
@@ -34,6 +33,7 @@ import { clearProgress, clearResult, hasAccount, loadProgress, loadRecentPuzzles
 import { bundledPuzzles } from './puzzles';
 import { loadedPractice, loadPractice } from './practiceLoader';
 import { applyPageMeta } from './seo';
+import { Failed, Loading } from './ui/LoadStatus';
 
 /** Whether this browser had never signed in when the page loaded, before anything here signs it in. */
 const firstVisit = !hasAccount();
@@ -354,9 +354,7 @@ function SharedPuzzle() {
       {fetched.status === 'failed' ? (
         <Failed message={fetched.message} onRetry={reload} />
       ) : (
-        <p className="flex items-center gap-2 text-base-content/60" role="status">
-          <span className="loading loading-spinner loading-sm" aria-hidden="true" /> Loading puzzle {shareCode.toUpperCase()}…
-        </p>
+        <Loading>Loading puzzle {shareCode.toUpperCase()}…</Loading>
       )}
       <Link to="/" className="link link-primary">
         Go to today's puzzles

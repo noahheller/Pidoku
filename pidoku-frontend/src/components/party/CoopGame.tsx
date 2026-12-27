@@ -8,12 +8,12 @@ import { gameReducer, isLocked, newGame, noteChanges, toSaved, type GameAction, 
 import { msSince } from '../../game/party';
 import { EMPTY, isPlayable } from '../../game/rules';
 import { loadProgress, saveProgress } from '../../game/storage';
+import { Failed, Loading } from '../../ui/LoadStatus';
 import { Board } from '../Board';
 import { Controls } from '../Controls';
 import { RulesHint, Shortcuts } from '../gameParts';
 import { useGameKeys } from '../useGameKeys';
 import { NumberPad } from '../NumberPad';
-import { Failed, Loading } from '../SubPage';
 import { PartyProgress } from './PartyMembers';
 import { useNow } from './useNow';
 

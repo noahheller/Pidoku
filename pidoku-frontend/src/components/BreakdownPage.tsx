@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Coffee, Flame, Footprints, Lock, Puzzle, Route, Trophy, Undo2, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Flame, Footprints, Lock, Puzzle, Route, Trophy, Undo2, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
 import { ApiError, type BreakdownStep, type PuzzleBreakdown } from '../api/client';
@@ -10,10 +10,13 @@ import { loadFinishedSolve, requestPersistence } from '../game/solveHistory';
 import { LESSON_TECHNIQUES } from '../game/practice';
 import { loadBreakdownAllSteps, loadNotStuck, saveBreakdownAllSteps } from '../game/storage';
 import { strategyName } from '../game/strategies';
+import { SupporterCard } from '../player/SupporterCard';
 import { KOFI_URL } from '../support';
+import { Card } from '../ui/Card';
+import { Failed, Loading } from '../ui/LoadStatus';
+import { SubPage } from '../ui/SubPage';
 import { Board } from './Board';
 import { PiSays } from './PiGuide';
-import { Card, Failed, Loading, SubPage } from './SubPage';
 import { YourSolve } from './YourSolve';
 
 const WITH_LESSON = new Set(LESSON_TECHNIQUES.map((t) => t.strategy));
@@ -227,14 +230,9 @@ export function SupportersOnly({ compact = false }: { compact?: boolean }) {
     );
   }
   return (
-    <Card title={<><Lock className="size-5 text-secondary" aria-hidden="true" /> Your solve and the solver's, for supporters</>}>
-      <p>{text} It's a thank-you for supporting Pidoku on Ko-fi, and it's only for puzzles you've already solved.</p>
-      {KOFI_URL !== null && (
-        <Link to="/me/support" className="btn btn-secondary btn-sm w-fit">
-          <Coffee className="size-4" aria-hidden="true" /> Support Pidoku
-        </Link>
-      )}
-    </Card>
+    <SupporterCard title="Your solve and the solver's, for supporters">
+      {text} It's a thank-you for supporting Pidoku on Ko-fi, and it's only for puzzles you've already solved.
+    </SupporterCard>
   );
 }
 

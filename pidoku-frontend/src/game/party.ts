@@ -1,5 +1,5 @@
 import type { PartyAllowance, PartyMember, PartyState } from '../api/client';
-import { formatDate } from './format';
+import { formatDate, nameOrAnonymous } from './format';
 import type { SavedProgress } from './game';
 import type { RecordedResult } from './storage';
 import { ordinal } from './leaderboardStats';
@@ -66,7 +66,7 @@ export function raceProgress(member: Pick<PartyMember, 'solved' | 'filledPercent
 }
 
 export function memberName(member: Pick<PartyMember, 'displayName' | 'you'>): string {
-  const name = member.displayName ?? 'Anonymous';
+  const name = nameOrAnonymous(member.displayName);
   return member.you ? `${name} (you)` : name;
 }
 

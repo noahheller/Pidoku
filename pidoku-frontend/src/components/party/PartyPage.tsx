@@ -1,10 +1,14 @@
-import { Check, Clock, Copy, DoorOpen, LogOut, PartyPopper, Pencil, Play, Share2, Users, WifiOff } from 'lucide-react';
+import { Check, Clock, DoorOpen, LogOut, PartyPopper, Pencil, Play, Users, WifiOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError, errorMessage, joinParty, leaveParty, startParty, updatePartySettings, type PartyState } from '../../api/client';
+import { useAction } from '../../api/useAction';
 import { useParty, type PartyConnection } from '../../api/useParty';
 import { partyUrl, puzzleList, secondsUntil } from '../../game/party';
-import { BackLink, Failed, Loading } from '../SubPage';
+import { BackLink } from '../../ui/BackLink';
+import { CopyButton } from '../../ui/CopyButton';
+import { Failed, Loading } from '../../ui/LoadStatus';
+import { ShareButton } from '../../ui/ShareButton';
 import { CoopGame } from './CoopGame';
 import { LobbyMembers, PartyProgress, PartyResults } from './PartyMembers';
 import { PartySettingsFields, type PartySettings } from './PartySettingsFields';
@@ -108,23 +112,20 @@ function Countdown({ seconds, party }: { seconds: number; party: PartyState }) {
 }
 
 function Lobby({ party, connection, onLeave }: { party: PartyState; connection: PartyConnection; onLeave: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { busy, error: problem, clearError, run } = useAction();
   const [editing, setEditing] = useState<PartySettings | null>(null);
-  const act = (request: () => Promise<PartyState>, after?: () => void) => {
-    setBusy(true);
-    setProblem(null);
-    request()
-      .then((state) => {
-        connection.apply(state);
-        after?.();
-      })
-      .catch((e: unknown) => {
-        setProblem(errorMessage(e));
+  /** Asks for a change to the party, and shows it as the server answers. */
+  const act = (request: () => Promise<PartyState>, after?: () => void) =>
+    run(async () => {
+      try {
+        connection.apply(await request());
+      } catch (e) {
+        // Refused, so what's on screen may be out of date.
         connection.refresh();
-      })
-      .finally(() => setBusy(false));
-  };
+        throw e;
+      }
+      after?.();
+    });
   const full = party.members.length >= party.maxMembers;
   const enough = party.members.length >= 2;
 
@@ -192,7 +193,7 @@ function Lobby({ party, connection, onLeave }: { party: PartyState; connection: 
                 className="btn btn-plain btn-sm"
                 disabled={busy}
                 onClick={() => {
-                  setProblem(null);
+                  clearError();
                   setEditing({ mode: party.mode, difficulties: party.difficulties, sharedNotes: party.sharedNotes ?? false });
                 }}
               >
@@ -261,22 +262,7 @@ function Lobby({ party, connection, onLeave }: { party: PartyState; connection: 
 }
 
 function InviteLink({ code }: { code: string }) {
-  const [copied, setCopied] = useState(false);
   const url = partyUrl(code);
-  const canShare = typeof navigator.share === 'function';
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      // No clipboard access: the link is on screen to copy by hand.
-    }
-  };
-  const share = () => {
-    navigator.share({ title: 'Pidoku party', text: 'Join my Pidoku party:', url }).catch(() => {
-      // Canceled, or not allowed: nothing to do.
-    });
-  };
   return (
     <div className="grid gap-2">
       <p className="text-sm text-base-content/70">
@@ -291,15 +277,8 @@ function InviteLink({ code }: { code: string }) {
           {url}
         </span>
         <div className="ml-auto flex gap-2">
-          <button type="button" className="btn btn-plain btn-sm" onClick={copy}>
-            {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-            {copied ? 'Link copied' : 'Copy link'}
-          </button>
-          {canShare && (
-            <button type="button" className="btn btn-sm btn-primary" onClick={share}>
-              <Share2 className="size-4" aria-hidden="true" /> Share
-            </button>
-          )}
+          <CopyButton text={url} label="Copy link" copiedLabel="Link copied" />
+          <ShareButton data={{ title: 'Pidoku party', text: 'Join my Pidoku party:', url }} />
         </div>
       </div>
     </div>

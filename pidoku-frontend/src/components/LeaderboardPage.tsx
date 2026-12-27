@@ -4,8 +4,8 @@ import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { addDays, clampDate, dailyLabel, LAUNCH_DATE, localDate } from '../game/daily';
 import { DAILY_DIFFICULTIES, type Difficulty } from '../game/difficulty';
 import { formatDate } from '../game/format';
+import { BackLink } from '../ui/BackLink';
 import { LeaderboardView } from './Leaderboard';
-import { BackLink } from './SubPage';
 
 /**
  * `/leaderboard/{date}?difficulty=hard`: one date's daily leaderboards, a tab per difficulty.

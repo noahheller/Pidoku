@@ -1,6 +1,6 @@
 import { ArrowRight, SearchX } from 'lucide-react';
 import { Link } from 'react-router';
-import { SubPage } from './SubPage';
+import { SubPage } from '../ui/SubPage';
 
 /**
  * Any address that isn't a page. Firebase Hosting serves it as 404.html with a 404 status (see

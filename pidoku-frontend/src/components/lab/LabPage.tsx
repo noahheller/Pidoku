@@ -1,9 +1,9 @@
-import { Coffee, FlaskConical, Lock } from 'lucide-react';
-import { Link } from 'react-router';
+import { FlaskConical } from 'lucide-react';
 import { fetchDigits, fetchSolves } from '../../api/client';
 import { useLoad } from '../../api/useLoad';
-import { KOFI_URL } from '../../support';
-import { Card, LoadStatus, SubPage } from '../SubPage';
+import { SupporterCard } from '../../player/SupporterCard';
+import { LoadStatus } from '../../ui/LoadStatus';
+import { SubPage } from '../../ui/SubPage';
 import { DigitCards } from './DigitCards';
 import { PiFromSolvesCard, PiWalkCard, PracticeCards } from './SolveCards';
 
@@ -45,16 +45,9 @@ function Digits() {
 /** For a player who followed a link here without a supporter badge. */
 function SupportersOnly() {
   return (
-    <Card title={<><Lock className="size-5 text-secondary" aria-hidden="true" /> For supporters</>}>
-      <p>
-        The Lab does math on your own solves: your learning curve, the odds of beating a time, a drawing of every digit you&apos;ve written, and an estimate of π from nothing but your solve times. It&apos;s a thank-you for
-        supporting Pidoku on Ko-fi.
-      </p>
-      {KOFI_URL !== null && (
-        <Link to="/me/support" className="btn btn-secondary btn-sm w-fit">
-          <Coffee className="size-4" aria-hidden="true" /> Support Pidoku
-        </Link>
-      )}
-    </Card>
+    <SupporterCard>
+      The Lab does math on your own solves: your learning curve, the odds of beating a time, a drawing of every digit you&apos;ve written, and an estimate of π from nothing but your solve times. It&apos;s a thank-you for
+      supporting Pidoku on Ko-fi.
+    </SupporterCard>
   );
 }

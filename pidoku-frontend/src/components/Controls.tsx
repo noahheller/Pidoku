@@ -1,6 +1,7 @@
 import { Eraser, Lightbulb, Pencil, Redo2, RotateCcw, Sparkles, Undo2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { canAutoNote, type GameAction, type GameState } from '../game/game';
+import { Spinner } from '../ui/Spinner';
 
 interface ControlsProps {
   state: GameState;
@@ -78,7 +79,7 @@ export function Controls({ state, dispatch, restart = true, onHint, hintBusy = f
         disabled={locked || hintBusy || hintDisabled}
         title={hintTitle}
       >
-        {hintBusy ? <span className="loading loading-spinner loading-xs" aria-hidden="true" /> : <Lightbulb className="size-4 shrink-0" aria-hidden="true" />} Hint
+        {hintBusy ? <Spinner /> : <Lightbulb className="size-4 shrink-0" aria-hidden="true" />} Hint
       </button>
     ));
   }

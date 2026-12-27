@@ -1,10 +1,15 @@
 import { BarChart3, ChevronRight, CircleCheck, Coffee, Compass, IdCard, Palette, ShieldCheck, FlaskConical, UserRound, type LucideIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { errorMessage, updateDisplayName, type Player } from '../api/client';
+import { updateDisplayName, type Player } from '../api/client';
+import { useAction } from '../api/useAction';
 import { KOFI_URL } from '../support';
+import { Card } from '../ui/Card';
+import { ErrorText } from '../ui/ErrorText';
+import { LoadStatus } from '../ui/LoadStatus';
+import { Spinner } from '../ui/Spinner';
+import { SubPage } from '../ui/SubPage';
 import { GoogleButton } from './GoogleButton';
-import { Card, LoadStatus, SubPage } from './SubPage';
 import { usePlayer } from './usePlayer';
 import { VISIBILITY } from './visibility';
 
@@ -22,8 +27,7 @@ export function YouPage() {
       {state.status === 'loaded' && (
         <>
           <Card title="Your name">
-            {/* Keyed by the name, so a name set elsewhere (from Google, on sign-in) fills the field. */}
-            <NameForm key={state.player.displayName ?? ''} player={state.player} onSaved={setPlayer} />
+            <NameForm player={state.player} onSaved={setPlayer} />
           </Card>
 
           {linked && (
@@ -115,23 +119,22 @@ function MenuRow({ to, icon: Icon, title, detail }: { to: string; icon: LucideIc
 }
 
 function NameForm({ player, onSaved }: { player: Player; onSaved: (player: Player) => void }) {
-  const [name, setName] = useState(player.displayName ?? '');
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  // What they've typed. Null until they do, and once it's saved, so the field shows the player's
+  // name: a name set elsewhere (from Google, on sign-in) fills it too.
+  const [typed, setTyped] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const { busy, error, run } = useAction();
+  const name = typed ?? player.displayName ?? '';
   const unchanged = name.trim() === (player.displayName ?? '');
 
   const save = (e: FormEvent) => {
     e.preventDefault();
-    setSaving(true);
-    setMessage(null);
-    updateDisplayName(name)
-      .then((saved) => {
-        onSaved(saved);
-        setName(saved.displayName ?? '');
-        setMessage({ ok: true, text: 'Saved. Friends and leaderboards show this name.' });
-      })
-      .catch((err: unknown) => setMessage({ ok: false, text: errorMessage(err) }))
-      .finally(() => setSaving(false));
+    setSaved(false);
+    run(async () => {
+      onSaved(await updateDisplayName(name));
+      setTyped(null);
+      setSaved(true);
+    });
   };
 
   return (
@@ -145,18 +148,19 @@ function NameForm({ player, onSaved }: { player: Player; onSaved: (player: Playe
           id="profile-name"
           className="input min-w-0 flex-1 text-base"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => setTyped(e.target.value)}
           maxLength={60}
           autoComplete="nickname"
           placeholder="Your name"
         />
-        <button type="submit" className="btn btn-primary" disabled={saving || unchanged || !name.trim()}>
-          {saving && <span className="loading loading-spinner loading-xs" aria-hidden="true" />} Save
+        <button type="submit" className="btn btn-primary" disabled={busy || unchanged || !name.trim()}>
+          {busy && <Spinner />} Save
         </button>
       </div>
-      {message && (
-        <p className={`text-sm ${message.ok ? 'text-success' : 'text-error'}`} role={message.ok ? 'status' : 'alert'}>
-          {message.text}
+      <ErrorText>{error}</ErrorText>
+      {saved && (
+        <p className="text-sm text-success" role="status">
+          Saved. Friends and leaderboards show this name.
         </p>
       )}
     </form>

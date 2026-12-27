@@ -33,3 +33,8 @@ export function capitalize(text: string): string {
 export function formatDate(date: string): string {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
 }
+
+/** What a player is called: their name, or "Anonymous" until they pick one. */
+export function nameOrAnonymous(displayName: string | null): string {
+  return displayName ?? 'Anonymous';
+}

@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { fetchLeaderboard, fetchPuzzleLeaderboard, type Leaderboard, type LeaderboardEntry } from '../api/client';
 import { useLoad } from '../api/useLoad';
 import type { Difficulty } from '../game/difficulty';
-import { formatPenalty, formatTime } from '../game/format';
+import { formatPenalty, formatTime, nameOrAnonymous } from '../game/format';
 import { rankedMs } from '../game/penalties';
 import { gapLine, photoFinishes, standing } from '../game/leaderboardStats';
 import {
@@ -17,8 +17,10 @@ import {
   type LeaderboardRanking,
   type LeaderboardScope,
 } from '../game/storage';
+import { PlayerName } from '../player/PlayerName';
+import { Failed } from '../ui/LoadStatus';
+import { Switch } from '../ui/Switch';
 import { PlayerActions } from './PlayerActions';
-import { Failed } from './SubPage';
 
 /** Which puzzle's board: a daily by its date and difficulty, or any puzzle by its share code. */
 export type LeaderboardSource = { date: string; difficulty: Difficulty } | { shareCode: string };
@@ -95,19 +97,6 @@ export function LeaderboardView({ title, ...source }: LeaderboardViewProps) {
       {state.status === 'loading' && <Skeleton />}
       {state.status === 'failed' && <Failed message={state.message} onRetry={reload} />}
       {state.status === 'loaded' && <Board board={state.value} />}
-    </div>
-  );
-}
-
-/** A row of tabs choosing one of a few options. */
-export function Switch<T extends string>({ label, options, value, onChange }: { label: string; options: [T, string][]; value: T; onChange: (value: T) => void }) {
-  return (
-    <div role="tablist" aria-label={label} className="tabs tabs-box tabs-sm">
-      {options.map(([option, text]) => (
-        <button key={option} type="button" role="tab" aria-selected={value === option} className={`tab ${value === option ? 'tab-active' : ''}`} onClick={() => onChange(option)}>
-          {text}
-        </button>
-      ))}
     </div>
   );
 }
@@ -189,7 +178,7 @@ function without(board: Leaderboard): string {
 
 /** The fastest clean solve: a line under the list, with what its badge means. */
 function Highlights({ board }: { board: Leaderboard }) {
-  const name = (e: LeaderboardEntry) => (e.you ? 'You' : (e.displayName ?? 'Anonymous'));
+  const name = (e: LeaderboardEntry) => (e.you ? 'You' : nameOrAnonymous(e.displayName));
   const items: [string, ReactNode][] = [];
   // On the clean board the fastest clean solve is simply first place.
   if (board.fastestClean && !board.cleanOnly) {
@@ -249,20 +238,20 @@ function Row({ entry, photoFinish, showClean, withPenalty }: { entry: Leaderboar
             className="after:absolute after:inset-0 after:rounded-field after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary"
             aria-label="Your profile"
           >
-            <Name entry={entry} />
+            <PlayerName name={entry.displayName} />
           </Link>
         ) : !entry.you ? (
           <button
             type="button"
             className="cursor-pointer text-left after:absolute after:inset-0 after:rounded-field after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary"
             aria-expanded={open}
-            aria-label={`${entry.displayName ?? 'Anonymous'}: profile and friend request`}
+            aria-label={`${nameOrAnonymous(entry.displayName)}: profile and friend request`}
             onClick={() => setOpen((o) => !o)}
           >
-            <Name entry={entry} />
+            <PlayerName name={entry.displayName} />
           </button>
         ) : (
-          <Name entry={entry} />
+          <PlayerName name={entry.displayName} />
         )}
         {entry.friend && <span className="ml-2 badge badge-ghost badge-xs align-middle">friend</span>}
         {entry.supporter && <SupporterBadge />}
@@ -340,10 +329,6 @@ function SupporterBadge() {
       <span className="sr-only">Pidoku supporter</span>
     </span>
   );
-}
-
-function Name({ entry }: { entry: LeaderboardEntry }) {
-  return entry.displayName ?? <span className="text-base-content/60 italic">Anonymous</span>;
 }
 
 function Skeleton() {

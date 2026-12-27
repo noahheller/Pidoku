@@ -1,11 +1,17 @@
-import { Check, Coffee, Copy, ExternalLink, TriangleAlert } from 'lucide-react';
+import { Coffee, ExternalLink, TriangleAlert } from 'lucide-react';
 import { useRef, useState, type MouseEvent } from 'react';
 import { Link, Navigate } from 'react-router';
 import type { Account } from '../api/auth';
-import { createSupporterCode, errorMessage, type Player, type SupporterCode } from '../api/client';
+import { createSupporterCode, type Player } from '../api/client';
+import { useAction } from '../api/useAction';
 import { FREE_DRILLS } from '../game/practice';
 import { KOFI_URL } from '../support';
-import { Card, LoadStatus, SubPage } from './SubPage';
+import { Card } from '../ui/Card';
+import { CopyButton } from '../ui/CopyButton';
+import { ErrorText } from '../ui/ErrorText';
+import { LoadStatus } from '../ui/LoadStatus';
+import { Spinner } from '../ui/Spinner';
+import { SubPage } from '../ui/SubPage';
 import { usePlayer } from './usePlayer';
 
 /** `/me/support`. Back to `/me` when there's nothing to show: no Ko-fi page set, and not a supporter. */
@@ -57,44 +63,30 @@ export function SupportSection({ player, account, kofiUrl = KOFI_URL }: { player
   return <SupportSteps kofiUrl={kofiUrl} anonymous={account?.isAnonymous ?? true} />;
 }
 
-type CodeState = { status: 'none' } | { status: 'loading' } | { status: 'ready'; code: SupporterCode } | { status: 'failed'; message: string };
-
 /**
  * The tip only finds the player through the code in its message, so "Tip on Ko-fi" waits until
  * they have the code and copied it (with the button or by hand). Pressed before that, it says
  * which step is missing and points at its button instead of opening Ko-fi.
  */
 function SupportSteps({ kofiUrl, anonymous }: { kofiUrl: string; anonymous: boolean }) {
-  const [state, setState] = useState<CodeState>({ status: 'none' });
+  const [code, setCode] = useState<string | null>(null);
+  const { busy, error, run } = useAction();
   const [copied, setCopied] = useState(false);
   const [tipBlocked, setTipBlocked] = useState(false);
   const getButton = useRef<HTMLButtonElement>(null);
   const copyButton = useRef<HTMLButtonElement>(null);
-  const canTip = state.status === 'ready' && copied;
+  const canTip = code !== null && copied;
 
   const getCode = () => {
-    setState({ status: 'loading' });
-    setCopied(false);
     setTipBlocked(false);
-    createSupporterCode()
-      .then((code) => setState({ status: 'ready', code }))
-      .catch((e: unknown) => setState({ status: 'failed', message: errorMessage(e) }));
-  };
-  const copy = async (code: string) => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      setTipBlocked(false);
-    } catch {
-      // No clipboard access: the code is on screen to copy by hand.
-    }
+    run(() => createSupporterCode().then((created) => setCode(created.code)));
   };
 
   const tip = (e: MouseEvent<HTMLAnchorElement>) => {
     if (canTip) return;
     e.preventDefault();
     setTipBlocked(true);
-    (state.status === 'ready' ? copyButton : getButton).current?.focus();
+    (code !== null ? copyButton : getButton).current?.focus();
   };
 
   return (
@@ -129,42 +121,29 @@ function SupportSteps({ kofiUrl, anonymous }: { kofiUrl: string; anonymous: bool
         </p>
       )}
 
-      {state.status === 'ready' ? (
-        <div
-          className="grid gap-2 rounded-box bg-base-200 p-3"
-          onCopy={() => {
-            setCopied(true);
-            setTipBlocked(false);
-          }}
-        >
+      {code !== null ? (
+        <div className="grid gap-2 rounded-box bg-base-200 p-3" onCopy={() => setCopied(true)}>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xl font-bold tracking-wider select-all" aria-label={`Your supporter code: ${state.code.code.split('').join(' ')}`}>
-              {state.code.code}
+            <span className="font-mono text-xl font-bold tracking-wider select-all" aria-label={`Your supporter code: ${code.split('').join(' ')}`}>
+              {code}
             </span>
-            <button ref={copyButton} type="button" className="btn btn-plain btn-sm ml-auto" onClick={() => copy(state.code.code)}>
-              {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-              {copied ? 'Copied' : 'Copy code'}
-            </button>
+            <CopyButton ref={copyButton} text={code} label="Copy code" copied={copied} onCopied={() => setCopied(true)} className="btn btn-plain btn-sm ml-auto" />
           </div>
           <p className="text-xs text-base-content/60">Only the code links your tip to you: Pidoku keeps nothing Ko-fi knows about you, such as your name or email.</p>
         </div>
       ) : (
-        <button ref={getButton} type="button" className="btn btn-plain btn-sm w-fit" onClick={getCode} disabled={state.status === 'loading'}>
-          {state.status === 'loading' && <span className="loading loading-spinner loading-xs" aria-hidden="true" />}
+        <button ref={getButton} type="button" className="btn btn-plain btn-sm w-fit" onClick={getCode} disabled={busy}>
+          {busy && <Spinner />}
           Get my supporter code
         </button>
       )}
-      {state.status === 'failed' && (
-        <p role="alert" className="text-sm text-error">
-          {state.message}
-        </p>
-      )}
+      <ErrorText>{error}</ErrorText>
 
       {tipBlocked && !canTip && (
         <p role="alert" className="flex items-start gap-2 text-sm text-warning">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>
-            {state.status === 'ready'
+            {code !== null
               ? "Copy your code first, then paste it into the message of your tip. Without it, the tip can't find you."
               : "Get your supporter code and copy it first, then paste it into the message of your tip. Without it, the tip can't find you."}
           </span>

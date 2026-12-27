@@ -15,9 +15,11 @@ import {
   type ThemeOption,
 } from '../game/cosmetics';
 import { KOFI_URL } from '../support';
+import { Card } from '../ui/Card';
+import { Loading } from '../ui/LoadStatus';
+import { SubPage } from '../ui/SubPage';
 import { Celebration } from './Celebration';
 import { chooseCosmetic, loadMonoFont, useCosmetics } from './cosmetics';
-import { Card, Loading, SubPage } from './SubPage';
 import { usePlayer } from './usePlayer';
 
 /**

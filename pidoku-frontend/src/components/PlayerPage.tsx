@@ -1,23 +1,26 @@
 import { ChevronRight, CloudOff, Coffee, Flame, History as HistoryIcon, Lock, Swords, Target, Trophy, UserPlus, Workflow } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError, fetchHistory, fetchProfile, type HistoryEntry, type PlayerProfile } from '../api/client';
 import { useLoad } from '../api/useLoad';
 import { dailyLabel } from '../game/daily';
 import { DAILY_DIFFICULTIES } from '../game/difficulty';
-import { formatDate, formatPenalty, formatTime } from '../game/format';
+import { formatDate, formatPenalty, formatTime, nameOrAnonymous } from '../game/format';
 import { challengeFrom, historyShownTo, versus, type HistoryOwner } from '../game/history';
 import { formatGap } from '../game/leaderboardStats';
 import { LESSON_TECHNIQUES } from '../game/practice';
 import type { PuzzleDef } from '../game/puzzleFile';
 import { strategyName } from '../game/strategies';
 import { comboTitle } from '../practice/lessonText';
+import { SignInCard } from '../player/SignInCard';
+import { BackLink } from '../ui/BackLink';
+import { LoadStatus } from '../ui/LoadStatus';
+import { Spinner } from '../ui/Spinner';
+import { Switch } from '../ui/Switch';
+import { Tile } from '../ui/Tile';
 import { PlayerActions } from './PlayerActions';
-import { GoogleButton } from './GoogleButton';
 import { LessonBadge } from './LessonBadge';
-import { Switch } from './Leaderboard';
 import type { PlayOptions } from './PuzzlePicker';
-import { BackLink, LoadStatus } from './SubPage';
 import { VISIBILITY } from './visibility';
 
 /** Opens a puzzle the way the home screen does (it goes on Recent), with a time to beat if there is one. */
@@ -60,16 +63,9 @@ function Back() {
 
 function SignInNeeded({ onSignedIn }: { onSignedIn: () => void }) {
   return (
-    <section className="card border border-base-300 bg-base-100 shadow-sm">
-      <div className="card-body items-center gap-3 p-6 text-center">
-        <Lock className="size-8 text-primary" aria-hidden="true" />
-        <h1 className="text-xl font-bold">Sign in to see profiles</h1>
-        <p className="text-sm text-base-content/70">
-          Other players' profiles are for players signed in with Google. Signing in also keeps your streak and times safe, and lets you play on any device.
-        </p>
-        <GoogleButton className="btn btn-primary" onDone={onSignedIn} />
-      </div>
-    </section>
+    <SignInCard icon={Lock} title="Sign in to see profiles" wholePage onSignedIn={onSignedIn}>
+      Other players' profiles are for players signed in with Google. Signing in also keeps your streak and times safe, and lets you play on any device.
+    </SignInCard>
   );
 }
 
@@ -95,7 +91,7 @@ function Subtitle({ profile }: { profile: PlayerProfile }) {
 }
 
 function Profile({ profile, onPlay }: { profile: PlayerProfile; onPlay: OnPlay }) {
-  const name = profile.displayName ?? 'Anonymous';
+  const name = nameOrAnonymous(profile.displayName);
   const cleanPercent = profile.dailiesSolved > 0 ? Math.round((profile.cleanSolves / profile.dailiesSolved) * 100) : null;
   const bests = DAILY_DIFFICULTIES.filter((d) => profile.bestTimes[d] !== undefined);
   const byDate = groupByDate(profile.recent);
@@ -288,7 +284,7 @@ function History({ profile, onPlay }: { profile: PlayerProfile; onPlay: OnPlay }
     const page = await fetchHistory(profile.id, { inCommon }, signal);
     return { entries: page.entries, hasMore: page.hasMore, more: 'idle' };
   });
-  const name = profile.displayName ?? 'Anonymous';
+  const name = nameOrAnonymous(profile.displayName);
   const owner: HistoryOwner = { displayName: profile.displayName, you: profile.you, friend: profile.friendsSince !== null };
 
   const loadMore = () => {
@@ -339,7 +335,7 @@ function History({ profile, onPlay }: { profile: PlayerProfile; onPlay: OnPlay }
             )}
             {pages?.hasMore && (
               <button type="button" className="btn btn-plain btn-sm w-fit" onClick={loadMore} disabled={pages.more === 'loading'}>
-                {pages.more === 'loading' && <span className="loading loading-spinner loading-xs" aria-hidden="true" />}
+                {pages.more === 'loading' && <Spinner />}
                 {pages.more === 'failed' ? "Couldn't load more. Try again" : 'Show more'}
               </button>
             )}
@@ -370,7 +366,7 @@ function HistoryCaption({ profile, inCommon }: { profile: PlayerProfile; inCommo
 }
 
 function EmptyHistory({ profile, inCommon }: { profile: PlayerProfile; inCommon: boolean }) {
-  const name = profile.displayName ?? 'Anonymous';
+  const name = nameOrAnonymous(profile.displayName);
   if (!inCommon) {
     return <p className="text-sm text-base-content/60">{profile.you ? "You haven't solved a puzzle yet." : `${name} hasn't solved a puzzle yet.`}</p>;
   }
@@ -421,7 +417,7 @@ function HistoryRow({ entry, owner, onPlay }: { entry: HistoryEntry; owner: Hist
         <span className="flex flex-wrap gap-1.5">
           {others.map((o) => (
             <span key={o.playerId} className={`flex items-center gap-1 rounded-field px-2 py-0.5 text-xs ${o.you ? 'bg-primary/10 font-semibold' : 'bg-base-200'}`}>
-              <span className={o.displayName || o.you ? '' : 'italic'}>{o.you ? 'You' : (o.displayName ?? 'Anonymous')}</span>{' '}
+              <span className={o.displayName || o.you ? '' : 'italic'}>{o.you ? 'You' : nameOrAnonymous(o.displayName)}</span>{' '}
               <span className="tabular-nums">
                 {formatTime(o.elapsedMs)}
                 {o.penaltyMs > 0 && <span className="text-warning"> {formatPenalty(o.penaltyMs)}</span>}
@@ -448,20 +444,6 @@ function HistoryRow({ entry, owner, onPlay }: { entry: HistoryEntry; owner: Hist
         )}
       </span>
     </button>
-  );
-}
-
-/** One number in a row of stat tiles, inside a `<dl>`. */
-export function Tile({ icon, label, value, note }: { icon?: ReactNode; label: string; value: string; note?: string }) {
-  return (
-    <div className="grid gap-0.5 rounded-box border border-base-300 bg-base-100 p-3">
-      <dt className="flex items-center gap-1 text-xs font-semibold tracking-wide text-base-content/60 uppercase">
-        {icon} {label}
-      </dt>
-      <dd className="text-2xl font-bold tabular-nums">
-        {value} {note && <span className="text-sm font-normal text-base-content/60">{note}</span>}
-      </dd>
-    </div>
   );
 }
 

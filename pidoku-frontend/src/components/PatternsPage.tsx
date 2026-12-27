@@ -1,11 +1,13 @@
-import { Coffee, Compass, Dumbbell, Hourglass, Lock, Mountain, Trophy } from 'lucide-react';
+import { Compass, Dumbbell, Hourglass, Mountain, Trophy } from 'lucide-react';
 import { Link } from 'react-router';
 import { ApiError, fetchPatterns, type PlayerPatterns, type TechniquePattern } from '../api/client';
 import { useLoad } from '../api/useLoad';
 import { capitalize } from '../game/format';
 import { countedText, earlyText, exampleLabel, heldUpInOrder, heldUpText, leftOutText, lessonLink, MIN_PUZZLES, MIN_TIMES, techniques, viewOf, winsInOrder, winText } from '../game/patterns';
-import { KOFI_URL } from '../support';
-import { Card, LoadStatus, SubPage } from './SubPage';
+import { SupporterCard } from '../player/SupporterCard';
+import { Card } from '../ui/Card';
+import { LoadStatus } from '../ui/LoadStatus';
+import { SubPage } from '../ui/SubPage';
 
 /**
  * `/me/patterns`, for supporters: across the solves kept in their account, the techniques they get
@@ -28,22 +30,16 @@ export function PatternsPage() {
 /** For a player who followed a link here without a supporter badge. */
 function SupportersOnly() {
   return (
-    <Card title={<><Lock className="size-5 text-secondary" aria-hidden="true" /> For supporters</>}>
-      <p>
-        Your patterns look across many of your solves for the techniques you get past on your own, and any that keep holding you up. They&apos;re a thank-you for supporting Pidoku on Ko-fi, and go by solves
-        finished while you have a supporter badge.
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        {KOFI_URL !== null && (
-          <Link to="/me/support" className="btn btn-secondary btn-sm">
-            <Coffee className="size-4" aria-hidden="true" /> Support Pidoku
-          </Link>
-        )}
+    <SupporterCard
+      more={
         <Link to="/practice" className="btn btn-plain btn-sm">
           <Dumbbell className="size-4" aria-hidden="true" /> The lessons are free
         </Link>
-      </div>
-    </Card>
+      }
+    >
+      Your patterns look across many of your solves for the techniques you get past on your own, and any that keep holding you up. They&apos;re a thank-you for supporting Pidoku on Ko-fi, and go by solves
+      finished while you have a supporter badge.
+    </SupporterCard>
   );
 }
 

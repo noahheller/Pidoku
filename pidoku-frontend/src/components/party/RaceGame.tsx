@@ -20,13 +20,13 @@ import { placementsOf } from '../../game/moveLog';
 import { filledCorrectly, msSince } from '../../game/party';
 import { penaltyMs } from '../../game/penalties';
 import { loadProgress, saveProgress } from '../../game/storage';
+import { Failed, Loading } from '../../ui/LoadStatus';
 import { Board } from '../Board';
 import { Controls } from '../Controls';
 import { HintPanel, RulesHint, Shortcuts, type HintView } from '../gameParts';
 import { useGameKeys } from '../useGameKeys';
 import { useMoveLog } from '../useMoveLog';
 import { NumberPad } from '../NumberPad';
-import { Failed, Loading } from '../SubPage';
 import { PartyProgress } from './PartyMembers';
 import { useNow } from './useNow';
 
