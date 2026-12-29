@@ -3,10 +3,20 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAction } from '../api/useAction';
 import { PlayerActions } from '../friends/PlayerActions';
-import { formatPenalty, formatTime } from '../game/format';
+import { formatPenalty, formatTime, nameOrAnonymous } from '../game/format';
 import { startRematch, type PartyMember, type PartyState } from './api';
 import { memberName, raceProgress, raceStanding } from './party';
 import { useCarryRaceSolves } from './useCarryRaceSolves';
+
+/** A member's name, on one line, with "(you)" after the player's own. A long name is shortened, "(you)" never is. */
+function MemberName({ member, className }: { member: PartyMember; className: string }) {
+  return (
+    <span className={`flex min-w-0 ${className} ${member.displayName === null ? 'italic' : ''}`}>
+      <span className="truncate">{nameOrAnonymous(member.displayName)}</span>
+      {member.you && <span className="shrink-0 whitespace-pre"> (you)</span>}
+    </span>
+  );
+}
 
 function MemberBadges({ member }: { member: PartyMember }) {
   return (
@@ -28,10 +38,10 @@ function MemberBadges({ member }: { member: PartyMember }) {
 /** Who's in the lobby. */
 export function LobbyMembers({ party }: { party: PartyState }) {
   return (
-    <ul className="grid gap-2" aria-label="Players">
+    <ul className="grid grid-cols-1 gap-2" aria-label="Players">
       {party.members.map((m, i) => (
         <li key={i} className="flex flex-wrap items-center gap-2 rounded-box bg-base-200 px-3 py-2">
-          <span className={`font-medium ${m.displayName === null ? 'italic' : ''}`}>{memberName(m)}</span>
+          <MemberName member={m} className="font-medium" />
           <MemberBadges member={m} />
         </li>
       ))}
@@ -53,9 +63,9 @@ export function PartyProgress({ party }: { party: PartyState }) {
           const percent = party.mode === 'race' ? raceProgress(m, count) : placedTotal === 0 ? 0 : Math.round(((m.placed ?? 0) / placedTotal) * 100);
           const status = party.mode === 'race' ? raceStanding(m, count) : `${m.placed ?? 0} digit${m.placed === 1 ? '' : 's'}${m.mistakes > 0 ? ` · ${m.mistakes} wrong` : ''}`;
           return (
-            <li key={i} className={`grid gap-1 ${m.left ? 'opacity-60' : ''}`}>
+            <li key={i} className={`grid grid-cols-1 gap-1 ${m.left ? 'opacity-60' : ''}`}>
               <div className="flex items-center gap-2 text-sm">
-                <span className={`flex-1 truncate ${m.you ? 'font-semibold' : ''} ${m.displayName === null ? 'italic' : ''}`}>{memberName(m)}</span>
+                <MemberName member={m} className={`flex-1 ${m.you ? 'font-semibold' : ''}`} />
                 {m.away && !m.left && m.rank === null && (
                   <span className="flex items-center gap-1 text-xs text-base-content/60" title="Not on the puzzle right now">
                     <EyeOff className="size-3.5" aria-hidden="true" /> away
@@ -162,10 +172,10 @@ function RaceResults({ party }: { party: PartyState }) {
   return (
     <ol className="grid gap-3" aria-label="Finishing order">
       {party.members.map((m, i) => (
-        <li key={i} className="grid gap-1 rounded-box bg-base-200 p-3">
+        <li key={i} className="grid grid-cols-1 gap-1 rounded-box bg-base-200 p-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="w-10 font-bold tabular-nums">{m.rank !== null ? <RankLabel rank={m.rank} /> : <span className="text-base-content/60">DNF</span>}</span>
-            <span className={`flex-1 font-medium ${m.displayName === null ? 'italic' : ''}`}>{memberName(m)}</span>
+            <MemberName member={m} className="flex-1 font-medium" />
             {m.totalMs !== null ? (
               <span className="font-semibold tabular-nums">{formatTime(m.totalMs)}</span>
             ) : (
@@ -207,9 +217,9 @@ function CoopResults({ party }: { party: PartyState }) {
       )}
       <ul className="grid gap-3" aria-label="Who placed what">
         {party.members.map((m, i) => (
-          <li key={i} className="grid gap-1 rounded-box bg-base-200 p-3">
+          <li key={i} className="grid grid-cols-1 gap-1 rounded-box bg-base-200 p-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={`flex-1 font-medium ${m.displayName === null ? 'italic' : ''}`}>{memberName(m)}</span>
+              <MemberName member={m} className="flex-1 font-medium" />
               <span className="tabular-nums">
                 {m.placed ?? 0} digit{m.placed === 1 ? '' : 's'}
                 {m.mistakes > 0 && <span className="text-warning"> · {m.mistakes} wrong</span>}

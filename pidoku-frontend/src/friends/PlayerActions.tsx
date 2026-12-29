@@ -30,7 +30,7 @@ export function PlayerActions({ player }: { player: OtherPlayer }) {
   const add = (playerId: number) => run(() => sendFriendRequest({ playerId }).then((sent) => setStanding(sent.status)));
 
   return (
-    <div className="grid gap-1.5">
+    <div className="grid grid-cols-1 gap-1.5">
       <div className="flex flex-wrap items-center gap-2">
         {player.profileId !== null && (
           <Link to={`/players/${player.profileId}`} className="btn btn-plain btn-xs">
@@ -46,9 +46,14 @@ export function PlayerActions({ player }: { player: OtherPlayer }) {
             <Check className="size-3.5" aria-hidden="true" /> Request sent
           </span>
         ) : player.playerId !== null ? (
-          <button type="button" className="btn btn-primary btn-xs" onClick={() => add(player.playerId!)} disabled={busy}>
+          <button type="button" className="btn btn-primary btn-xs max-w-full" onClick={() => add(player.playerId!)} disabled={busy}>
             {busy ? <Spinner /> : <UserPlus className="size-3.5" aria-hidden="true" />}
-            Add {nameOrAnonymous(player.displayName)} as a friend
+            {/* A long name is shortened, the words around it aren't. */}
+            <span className="flex min-w-0 whitespace-pre">
+              <span>Add </span>
+              <span className="truncate">{nameOrAnonymous(player.displayName)}</span>
+              <span> as a friend</span>
+            </span>
           </button>
         ) : (
           <Link to="/me/account" className="link link-primary flex items-center gap-1 text-xs">

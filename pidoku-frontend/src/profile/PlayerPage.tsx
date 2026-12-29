@@ -79,7 +79,7 @@ function Profile({ profile, onPlay }: { profile: PlayerProfile; onPlay: OnPlay }
     <>
       <header className="grid gap-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className={`text-3xl font-bold ${profile.displayName ? '' : 'italic'}`}>{name}</h1>
+          <h1 className={`text-3xl font-bold wrap-anywhere ${profile.displayName ? '' : 'italic'}`}>{name}</h1>
           {profile.supporterSince && <SupporterPill since={profile.supporterSince} />}
         </div>
         <Subtitle profile={profile} />

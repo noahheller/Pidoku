@@ -48,7 +48,7 @@ export function AddFriendForm({ onSent }: { onSent: (sent: SentRequest) => void 
       </div>
       <ErrorText>{error}</ErrorText>
       {done && (
-        <p className="text-sm text-success" role="status">
+        <p className="text-sm text-success wrap-anywhere" role="status">
           {done}
         </p>
       )}

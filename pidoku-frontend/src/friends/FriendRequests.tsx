@@ -22,10 +22,10 @@ export function IncomingRequests({
 
   return (
     <div className="grid gap-1">
-      <ul className="grid gap-1" aria-label="Friend requests">
+      <ul className="grid grid-cols-1 gap-1" aria-label="Friend requests">
         {requests.map((r) => (
           <li key={r.playerId} className="flex items-center gap-2 rounded-field px-2 py-1.5">
-            <span className="grid min-w-0 flex-1">
+            <span className="grid min-w-0 flex-1 grid-cols-1">
               <span className="truncate font-semibold">
                 <PlayerName name={r.displayName} />
               </span>
@@ -62,7 +62,7 @@ export function OutgoingRequests({ requests, onCanceled }: { requests: FriendReq
   return (
     <div className="grid gap-1 border-t border-base-300 pt-3">
       <h3 className="text-sm font-semibold text-base-content/70">Waiting for them to accept</h3>
-      <ul className="grid gap-1" aria-label="Requests you sent">
+      <ul className="grid grid-cols-1 gap-1" aria-label="Requests you sent">
         {requests.map((r) => (
           <li key={r.playerId} className="flex items-center gap-2 rounded-field px-2 py-1">
             <span className="min-w-0 flex-1 truncate text-sm">

@@ -25,7 +25,7 @@ export function NamePrompt() {
     return (
       <p className="flex items-center gap-1.5 text-sm text-success" role="status">
         <Check className="size-4 shrink-0" aria-hidden="true" />
-        <span>
+        <span className="wrap-anywhere">
           Friends will see you as {savedName}. Change it any time on the{' '}
           <Link to="/me" className="link">
             You

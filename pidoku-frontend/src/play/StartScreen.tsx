@@ -27,7 +27,7 @@ export function StartScreen({ puzzle, timeToBeat, onStart }: { puzzle: PuzzleDef
         </h2>
         <p className="text-sm text-base-content/60">{countClues(puzzle.givens)} clues</p>
         {timeToBeat && (
-          <p className="rounded-box bg-primary/10 px-4 py-2 text-lg">
+          <p className="rounded-box bg-primary/10 px-4 py-2 text-lg wrap-anywhere">
             <span className="font-semibold">{timeToBeat.name ?? (timeToBeat.friend ? 'A friend' : 'Someone')}</span> solved this in{' '}
             <span className="font-semibold tabular-nums">{formatTime(timeToBeat.elapsedMs)}</span>
             {timeToBeat.penaltyMs > 0 && <span className="text-sm text-warning tabular-nums"> {formatPenalty(timeToBeat.penaltyMs)}</span>}. Can you beat it?

@@ -129,11 +129,11 @@ function Suggestions({ suggestions }: { suggestions: FriendSuggestion[] }) {
   return (
     <ul className="grid gap-2" aria-label="People you may know">
       {suggestions.map((s) => (
-        <li key={s.playerId} className="grid gap-1 rounded-field px-2 py-1.5">
-          <span className="font-semibold">
+        <li key={s.playerId} className="grid grid-cols-1 gap-1 rounded-field px-2 py-1.5">
+          <span className="truncate font-semibold">
             <PlayerName name={s.displayName} />
           </span>
-          <span className="text-xs text-base-content/60">{friendsWith(s)}</span>
+          <span className="text-xs text-base-content/60 wrap-anywhere">{friendsWith(s)}</span>
           <PlayerActions player={{ displayName: s.displayName, profileId: null, playerId: s.playerId, friend: false }} />
         </li>
       ))}

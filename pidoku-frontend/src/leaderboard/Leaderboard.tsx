@@ -123,7 +123,7 @@ function Board({ board }: { board: Leaderboard }) {
   return (
     <div className="grid gap-2">
       {(where || gap) && (
-        <div className="rounded-box bg-primary/10 px-3 py-2 text-sm">
+        <div className="rounded-box bg-primary/10 px-3 py-2 text-sm wrap-anywhere">
           {where && <p className="font-semibold">{where}</p>}
           {gap && <p className="text-base-content/70">{gap}</p>}
         </div>
@@ -186,7 +186,7 @@ function Highlights({ board }: { board: Leaderboard }) {
   }
   if (items.length === 0) return null;
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-base-content/70" aria-label="Highlights">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-base-content/70 wrap-anywhere" aria-label="Highlights">
       {items.map(([key, item]) => (
         <li key={key} className="flex items-center gap-1">
           {item}
@@ -200,15 +200,18 @@ function CleanIcon() {
   return <Target className="inline size-3.5 shrink-0 text-success" aria-hidden="true" />;
 }
 
+/** A time's column, the same in the headings and every row. Narrower on phones, to leave more room for names. */
+const TIME_COLUMN = 'w-12 shrink-0 text-right sm:w-14';
+
 /**
  * Labels over the rows' time columns, laid out like a row's right end so they line up. Only for
  * sighted users: each time cell says what it is to a screen reader itself.
  */
 function ColumnHeads({ withPenalty }: { withPenalty: boolean }) {
   return (
-    <div className="flex items-end justify-end gap-2 px-2 text-xs leading-tight text-base-content/60 sm:gap-3" aria-hidden="true">
-      <span className="w-14 text-right">{withPenalty ? 'Raw' : 'Time'}</span>
-      {withPenalty && <span className="w-14 text-right">With penalty</span>}
+    <div className="flex items-end justify-end gap-1.5 px-2 text-xs leading-tight text-base-content/60 sm:gap-3" aria-hidden="true">
+      <span className={TIME_COLUMN}>{withPenalty ? 'Raw' : 'Time'}</span>
+      {withPenalty && <span className={TIME_COLUMN}>With penalty</span>}
       <span className="size-4 shrink-0" />
     </div>
   );
@@ -226,48 +229,54 @@ function Row({ entry, photoFinish, showClean, withPenalty }: { entry: Leaderboar
   const interactive = entry.you ? entry.profileId !== null : true;
   return (
     <li
-      className={`relative flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-field px-2 py-1.5 sm:gap-x-3 ${entry.you ? 'bg-primary/10 ring-1 ring-primary/40' : ''} ${interactive ? 'transition hover:bg-base-200' : ''} ${open ? 'bg-base-200' : ''}`}
+      className={`relative flex flex-wrap items-center gap-1.5 rounded-field px-2 py-1.5 sm:gap-x-3 ${entry.you ? 'bg-primary/10 ring-1 ring-primary/40' : ''} ${interactive ? 'transition hover:bg-base-200' : ''} ${open ? 'bg-base-200' : ''}`}
     >
       <span className={`grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold tabular-nums ${medal}`}>{entry.rank}</span>
-      {/* w-0: the name takes only the room left over. Without it, its full unwrapped width (badges
-          and all) counts toward the page's minimum width, and long rows made phones zoom out. */}
-      <span className="w-0 min-w-0 flex-1 truncate">
-        {entry.you && entry.profileId !== null ? (
-          <Link
-            to={`/players/${entry.profileId}`}
-            className="after:absolute after:inset-0 after:rounded-field after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary"
-            aria-label="Your profile"
-          >
-            <PlayerName name={entry.displayName} />
-          </Link>
-        ) : !entry.you ? (
-          <button
-            type="button"
-            className="cursor-pointer text-left after:absolute after:inset-0 after:rounded-field after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary"
-            aria-expanded={open}
-            aria-label={`${nameOrAnonymous(entry.displayName)}: profile and friend request`}
-            onClick={() => setOpen((o) => !o)}
-          >
-            <PlayerName name={entry.displayName} />
-          </button>
-        ) : (
-          <PlayerName name={entry.displayName} />
-        )}
-        {entry.friend && <span className="ml-2 badge badge-ghost badge-xs align-middle">friend</span>}
-        {entry.supporter && <SupporterBadge />}
-        {entry.you && <span className="ml-2 badge badge-primary badge-xs align-middle">you</span>}
-        {showClean && entry.fastestClean && (
-          <span className="ml-1.5 inline-flex align-middle" title="Fastest solve with no mistakes or hints">
-            <CleanIcon />
-            <span className="sr-only">Fastest clean solve</span>
-          </span>
-        )}
-        {photoFinish && <span className="ml-2 badge badge-ghost badge-xs align-middle whitespace-nowrap">photo finish</span>}
+      {/* w-0: this takes only the room left over. Without it, its full unwrapped width (labels and
+          all) counts toward the page's minimum width, and long rows made phones zoom out.
+          h-6, here and on the name, is one line: a label that doesn't fit whole wraps below it, out of sight. */}
+      <span className="flex h-6 w-0 flex-1 flex-wrap items-center gap-x-2 overflow-hidden">
+        {/* When room is short only the name gives way: the marks beside it always show. */}
+        <span className="flex h-6 max-w-full min-w-0 items-center gap-1.5">
+          {entry.you && entry.profileId !== null ? (
+            <Link
+              to={`/players/${entry.profileId}`}
+              className="truncate after:absolute after:inset-0 after:rounded-field after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary"
+              aria-label="Your profile"
+            >
+              <PlayerName name={entry.displayName} />
+            </Link>
+          ) : !entry.you ? (
+            <button
+              type="button"
+              className="cursor-pointer truncate text-left after:absolute after:inset-0 after:rounded-field after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-primary"
+              aria-expanded={open}
+              aria-label={`${nameOrAnonymous(entry.displayName)}: profile and friend request`}
+              onClick={() => setOpen((o) => !o)}
+            >
+              <PlayerName name={entry.displayName} />
+            </button>
+          ) : (
+            <span className="truncate">
+              <PlayerName name={entry.displayName} />
+            </span>
+          )}
+          {entry.supporter && <SupporterBadge />}
+          {showClean && entry.fastestClean && (
+            <span className="inline-flex shrink-0" title="Fastest solve with no mistakes or hints">
+              <CleanIcon />
+              <span className="sr-only">Fastest clean solve</span>
+            </span>
+          )}
+        </span>
+        {entry.friend && <span className="badge badge-ghost badge-xs">friend</span>}
         {entry.you && entry.displayName === null && (
-          <Link to="/me" className="link link-primary relative z-10 ml-2 text-xs">
+          <Link to="/me" className="link link-primary relative z-10 text-xs whitespace-nowrap">
             Pick a name
           </Link>
         )}
+        {entry.you && <span className="badge badge-primary badge-xs">you</span>}
+        {photoFinish && <span className="badge badge-ghost badge-xs whitespace-nowrap">photo finish</span>}
       </span>
       {entry.late && (
         <span className="relative z-10 text-base-content/50" title="Sent late (offline at the time): the time is partly what their device reported">
@@ -276,7 +285,7 @@ function Row({ entry, photoFinish, showClean, withPenalty }: { entry: Leaderboar
         </span>
       )}
       <span
-        className={`relative z-10 w-8 text-right text-sm tabular-nums ${entry.mistakes === 0 ? 'text-success' : 'text-base-content/60'}`}
+        className={`relative z-10 w-6 text-right text-sm tabular-nums sm:w-8 ${entry.mistakes === 0 ? 'text-success' : 'text-base-content/60'}`}
         title={entry.mistakes === 0 ? 'No mistakes' : `${entry.mistakes} mistake${entry.mistakes === 1 ? '' : 's'}`}
       >
         {entry.mistakes === 0 ? '✓' : `${entry.mistakes}✗`}
@@ -293,13 +302,13 @@ function Row({ entry, photoFinish, showClean, withPenalty }: { entry: Leaderboar
           <span className="sr-only">Used Auto notes</span>
         </span>
       )}
-      <span className={`w-14 text-right tabular-nums ${withPenalty ? 'text-base-content/70' : 'font-semibold'}`}>
+      <span className={`${TIME_COLUMN} tabular-nums ${withPenalty ? 'text-base-content/70' : 'font-semibold'}`}>
         {withPenalty && <span className="sr-only">Raw time </span>}
         {formatTime(entry.elapsedMs)}
       </span>
       {withPenalty && (
         <span
-          className="relative z-10 w-14 text-right font-semibold tabular-nums"
+          className={`relative z-10 ${TIME_COLUMN} font-semibold tabular-nums`}
           title={entry.penaltyMs > 0 ? `${formatPenalty(entry.penaltyMs)} for mistakes and hints` : 'No penalty'}
         >
           <span className="sr-only">With penalty </span>
@@ -324,7 +333,7 @@ function Row({ entry, photoFinish, showClean, withPenalty }: { entry: Leaderboar
 /** A player who supports Pidoku on Ko-fi. Just a thank-you: it never changes the ranking. */
 function SupporterBadge() {
   return (
-    <span className="ml-1.5 inline-flex align-middle" title="Supports Pidoku on Ko-fi">
+    <span className="inline-flex shrink-0" title="Supports Pidoku on Ko-fi">
       <Coffee className="inline size-3.5 shrink-0 text-secondary" aria-hidden="true" />
       <span className="sr-only">Pidoku supporter</span>
     </span>

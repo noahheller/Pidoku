@@ -46,7 +46,7 @@ export function PuzzleHistory({ profile, onPlay }: { profile: PlayerProfile; onP
           )}
         </div>
         {!visible ? (
-          <p className="text-sm text-base-content/60">
+          <p className="text-sm text-base-content/60 wrap-anywhere">
             {profile.historyVisibility === 'friends' ? `${name} only shows their puzzle history to friends.` : `${name} keeps their puzzle history to themselves.`}
           </p>
         ) : (
@@ -108,10 +108,10 @@ function HistoryCaption({ profile, inCommon }: { profile: PlayerProfile; inCommo
 function EmptyHistory({ profile, inCommon }: { profile: PlayerProfile; inCommon: boolean }) {
   const name = nameOrAnonymous(profile.displayName);
   if (!inCommon) {
-    return <p className="text-sm text-base-content/60">{profile.you ? "You haven't solved a puzzle yet." : `${name} hasn't solved a puzzle yet.`}</p>;
+    return <p className="text-sm text-base-content/60 wrap-anywhere">{profile.you ? "You haven't solved a puzzle yet." : `${name} hasn't solved a puzzle yet.`}</p>;
   }
   return (
-    <p className="text-sm text-base-content/60">
+    <p className="text-sm text-base-content/60 wrap-anywhere">
       {profile.you ? "None of your friends has solved one of your puzzles yet." : `You and your friends haven't solved any of ${name}'s puzzles yet.`}{' '}
       <Link to="/friends" className="link link-primary inline-flex items-center gap-1">
         <UserPlus className="size-4" aria-hidden="true" /> Add friends
@@ -134,7 +134,7 @@ function HistoryRow({ entry, owner, onPlay }: { entry: HistoryEntry; owner: Hist
   return (
     <button
       type="button"
-      className="grid w-full cursor-pointer gap-1.5 rounded-box border border-base-300 p-3 text-left transition hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
+      className="grid w-full cursor-pointer grid-cols-1 gap-1.5 rounded-box border border-base-300 p-3 text-left transition hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
       onClick={() => onPlay(puzzle, { timeToBeat: challenge })}
     >
       <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -151,9 +151,9 @@ function HistoryRow({ entry, owner, onPlay }: { entry: HistoryEntry; owner: Hist
       {others.length > 0 && (
         <span className="flex flex-wrap gap-1.5">
           {others.map((o) => (
-            <span key={o.playerId} className={`flex items-center gap-1 rounded-field px-2 py-0.5 text-xs ${o.you ? 'bg-primary/10 font-semibold' : 'bg-base-200'}`}>
-              <span className={o.displayName || o.you ? '' : 'italic'}>{o.you ? 'You' : nameOrAnonymous(o.displayName)}</span>{' '}
-              <span className="tabular-nums">
+            <span key={o.playerId} className={`flex max-w-full items-center gap-1 rounded-field px-2 py-0.5 text-xs ${o.you ? 'bg-primary/10 font-semibold' : 'bg-base-200'}`}>
+              <span className={`truncate ${o.displayName || o.you ? '' : 'italic'}`}>{o.you ? 'You' : nameOrAnonymous(o.displayName)}</span>{' '}
+              <span className="shrink-0 tabular-nums">
                 {formatTime(o.elapsedMs)}
                 {o.penaltyMs > 0 && <span className="text-warning"> {formatPenalty(o.penaltyMs)}</span>}
               </span>
@@ -170,7 +170,7 @@ function HistoryRow({ entry, owner, onPlay }: { entry: HistoryEntry; owner: Hist
       <span className="flex items-center gap-1 text-xs font-semibold text-primary">
         {challenge ? (
           <>
-            <Swords className="size-3.5" aria-hidden="true" /> Try to beat {owner.displayName ?? 'their time'}
+            <Swords className="size-3.5 shrink-0" aria-hidden="true" /> <span className="truncate">Try to beat {owner.displayName ?? 'their time'}</span>
           </>
         ) : (
           <>

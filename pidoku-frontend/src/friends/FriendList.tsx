@@ -17,7 +17,7 @@ export function FriendList({ friends, onRemoved }: { friends: Friend[]; onRemove
 
   return (
     <div className="grid gap-1">
-      <ul className="grid gap-1 border-t border-base-300 pt-3" aria-label="Your friends">
+      <ul className="grid grid-cols-1 gap-1 border-t border-base-300 pt-3" aria-label="Your friends">
         {friends.map((friend) => (
           <li key={friend.id} className="flex items-center gap-2 rounded-field px-2 py-1.5 hover:bg-base-200">
             <Link to={`/players/${friend.id}`} className="flex min-w-0 flex-1 items-center gap-2 rounded-field py-0.5 focus-visible:outline-2 focus-visible:outline-primary">
