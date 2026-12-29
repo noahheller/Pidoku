@@ -2,6 +2,7 @@ import { BarChart3, ChevronRight, CircleCheck, Coffee, Compass, IdCard, Palette,
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useAction } from '../api/useAction';
+import { formatDay } from '../game/format';
 import { updateDisplayName, type Player } from '../player/api';
 import { GoogleButton } from '../player/GoogleButton';
 import { KOFI_URL } from '../player/support';
@@ -91,10 +92,6 @@ export function YouPage() {
       )}
     </SubPage>
   );
-}
-
-function formatDay(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
 }
 
 /** One row of the You menu: an icon, a title, a line about what's there, and a chevron. */

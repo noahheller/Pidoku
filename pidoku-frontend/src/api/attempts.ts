@@ -79,8 +79,8 @@ export async function completeAttempt(attemptId: number, completion: Completion,
  *
  * @throws ApiError 422 if the board has wrong digits, 409 if there's nothing to hint
  */
-export async function fetchHint(attemptId: number, board: { values: number[]; notes: number[] }): Promise<Hint> {
-  return requestAsPlayer<Hint>(`/api/attempts/${attemptId}/hint`, { method: 'POST', body: board });
+export async function fetchHint(attemptId: number, board: { values: number[]; notes: number[] }, signal?: AbortSignal): Promise<Hint> {
+  return requestAsPlayer<Hint>(`/api/attempts/${attemptId}/hint`, { method: 'POST', body: board, signal });
 }
 
 /**

@@ -147,7 +147,7 @@ function RaceBoard({ party, race, connection, onLeave }: { party: PartyState; ra
   // Hints work as in any game, with their time added to the race.
   const hints = useHints({
     state,
-    ask: (board) => fetchHint(race.attempt.id, board),
+    ask: (board, signal) => fetchHint(race.attempt.id, board, signal),
     onHint: (hint) => {
       syncClock();
       dispatch({ type: 'hinted', hintsUsed: hint.hintsUsed, hintPenaltyMs: hint.hintPenaltyMs });

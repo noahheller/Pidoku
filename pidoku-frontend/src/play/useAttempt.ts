@@ -31,8 +31,8 @@ export interface AttemptControls {
   synced: boolean;
   /** The server's id for the attempt, once it has started. */
   id: RefObject<number | null>;
-  /** The next hint for this board. */
-  hint: (board: { values: number[]; notes: number[] }) => Promise<Hint>;
+  /** The next hint for this board, unless the player restarts first (`signal`). */
+  hint: (board: { values: number[]; notes: number[] }, signal: AbortSignal) => Promise<Hint>;
   /** The player restarted, which resets the timer on screen: the server's clock starts again too. */
   restart: () => void;
 }
@@ -61,6 +61,8 @@ export function useAttempt({ puzzle, ready, completed, replay, latest, dispatch,
   // Only the first start of a replay restarts the clock; later ones (StrictMode's second run of the
   // effect) carry on that attempt.
   const restartOnStart = useRef(replay);
+  /** The server counts hints, also ones taken on another device. */
+  const takeHintTotals = useCallback(({ hintsUsed, hintPenaltyMs }: Attempt) => dispatch({ type: 'hinted', hintsUsed, hintPenaltyMs }), [dispatch]);
 
   useEffect(() => {
     if (apiId === undefined || !ready || completed) return;
@@ -72,8 +74,7 @@ export function useAttempt({ puzzle, ready, completed, replay, latest, dispatch,
     void start.then((attempt) => {
       if (!attempt || !live.current) return;
       id.current = attempt.id;
-      // The server counts hints, also ones taken on another device.
-      dispatch({ type: 'hinted', hintsUsed: attempt.hintsUsed, hintPenaltyMs: attempt.hintPenaltyMs });
+      takeHintTotals(attempt);
       // Signed in now, so any analytics waiting for an account can go.
       void flushEvents();
       // Played on another device since this browser last saved: carry on from there.
@@ -87,7 +88,7 @@ export function useAttempt({ puzzle, ready, completed, replay, latest, dispatch,
     return () => {
       live.current = false;
     };
-  }, [apiId, ready, completed, dispatch, localCopy, markSync]);
+  }, [apiId, ready, completed, dispatch, localCopy, markSync, takeHintTotals]);
 
   useEffect(() => {
     const started = starting.current;
@@ -102,20 +103,27 @@ export function useAttempt({ puzzle, ready, completed, replay, latest, dispatch,
     });
   }, [completed, puzzleId, latest, currentLog]);
 
-  const hint = useCallback(async (board: { values: number[]; notes: number[] }) => {
+  const hint = useCallback(async (board: { values: number[]; notes: number[] }, signal: AbortSignal) => {
     // Waits for the latest start: the attempt may still be starting (Hint pressed straight after
     // opening the puzzle), or a restart still on its way, which the server must see first.
     const attempt = await starting.current;
+    // Restarted meanwhile: the new attempt would be charged for a hint on the old board.
+    signal.throwIfAborted();
     const attemptId = attempt?.id ?? id.current;
     if (attemptId === null) throw new ApiError('Hints need the Pidoku server, which couldn’t be reached when this puzzle started.', null);
-    return fetchHint(attemptId, board);
+    return fetchHint(attemptId, board, signal);
   }, []);
 
   const restart = useCallback(() => {
     if (apiId === undefined) return;
-    starting.current = startAttempt(apiId, true).catch(() => null);
+    const start = startAttempt(apiId, true).catch(() => null);
+    starting.current = start;
+    // A daily keeps its hints, and one may have been charged for without its answer getting here.
+    void start.then((attempt) => {
+      if (attempt && starting.current === start) takeHintTotals(attempt);
+    });
     setSynced(false);
-  }, [apiId]);
+  }, [apiId, takeHintTotals]);
 
   return { recorded, synced, id, hint, restart };
 }

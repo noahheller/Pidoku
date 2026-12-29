@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 const render = async (wanted: boolean) => {
-  const hook = renderHook((props: { wanted: boolean }) => useStreak(props.wanted), { initialProps: { wanted } });
+  const hook = renderHook((props) => useStreak(props.wanted, props.signIns), { initialProps: { wanted } as { wanted: boolean; signIns?: number } });
   await act(async () => {});
   return hook;
 };
@@ -44,6 +44,18 @@ describe('useStreak', () => {
     expect(fetchStreak).not.toHaveBeenCalled();
     await act(async () => rerender({ wanted: true }));
     expect(result.current?.current).toBe(5);
+  });
+
+  it("is asked for again after a sign-in, and not the last player's meanwhile", async () => {
+    vi.mocked(fetchStreak).mockResolvedValue({ current: 1, best: 1, solvedToday: true });
+    const { result, rerender } = await render(true);
+    expect(result.current?.current).toBe(1);
+    vi.mocked(fetchStreak).mockResolvedValue({ current: 40, best: 40, solvedToday: true });
+    rerender({ wanted: true, signIns: 1 });
+    expect(result.current).toBeNull();
+    await act(async () => {});
+    expect(result.current?.current).toBe(40);
+    expect(loadStreak()?.current).toBe(40);
   });
 
   it('leaves the kept one alone when the server cannot be reached', async () => {

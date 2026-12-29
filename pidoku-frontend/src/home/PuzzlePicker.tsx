@@ -1,10 +1,9 @@
-import { CircleAlert, Dumbbell, Flame, GraduationCap, PartyPopper, Puzzle, RotateCw, Shuffle, Timer, Trophy, UserRound, Users } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { CircleAlert, Dumbbell, GraduationCap, PartyPopper, Puzzle, RotateCw, Shuffle, Timer, Trophy, UserRound, Users } from 'lucide-react';
+import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { useAction } from '../api/useAction';
 import { useLoad, type Load } from '../api/useLoad';
 import { fetchIncomingRequestCount } from '../friends/api';
-import { localDate } from '../game/daily';
 import { DAILY_DIFFICULTIES, DIFFICULTIES, type Difficulty } from '../game/difficulty';
 import { formatDate, formatPenalty, formatTime } from '../game/format';
 import { canAutoNote } from '../game/game';
@@ -12,14 +11,13 @@ import type { PuzzleDef } from '../game/puzzleFile';
 import { PI_DIGITS } from '../game/rules';
 import { strategyName } from '../game/strategies';
 import type { OnPlay } from '../play/opening';
-import { loadStreak } from '../player/storage';
-import { useStreak } from '../player/useStreak';
 import { clearProgress, clearResult, loadProgress, saveProgress, saveResult } from '../storage/progress';
 import { Spinner } from '../ui/Spinner';
 import { fetchDailySummary, fetchRecent, type DailyStats } from './api';
 import { cardStats, solvedElsewhere } from './dailyStats';
 import { pickRandom } from './random';
 import { localEntries, recentList, serverEntries, solvedFromServer } from './recent';
+import { StreakBadge } from './StreakBadge';
 import { useDaily } from './useDaily';
 
 interface PuzzlePickerProps {
@@ -307,25 +305,6 @@ function RandomPuzzle({ onPlay }: { onPlay: OnPlay }) {
         </div>
       )}
     </section>
-  );
-}
-
-/**
- * The player's streak, once they have one. Only players who've had a result shown have a cached
- * streak, so a first-time visitor isn't signed in just to find they have none; for everyone else
- * the cached one shows at once (if it's from today) while a fresh one is fetched.
- */
-function StreakBadge() {
-  const [cached] = useState(loadStreak);
-  const [today] = useState(() => localDate(new Date()));
-  const streak = useStreak(cached !== null) ?? (cached?.asOf === today ? cached : null);
-  if (!streak || streak.current === 0) return null;
-  return (
-    <span className="flex w-full items-center gap-1 text-sm font-semibold text-warning sm:ml-auto sm:w-auto">
-      <Flame className="size-4" aria-hidden="true" />
-      {streak.current}-day streak
-      {!streak.solvedToday && <span className="font-normal text-base-content/60">· solve one today to keep it</span>}
-    </span>
   );
 }
 

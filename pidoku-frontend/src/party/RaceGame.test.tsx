@@ -190,7 +190,7 @@ describe('hints in a race', () => {
     expect(isDisabled('Hint')).toBe(true);
     await settle();
     expect(isDisabled('Hint')).toBe(false);
-    expect(fetchHint).toHaveBeenCalledExactlyOnceWith(77, { values: givens, notes: Array(81).fill(0) });
+    expect(fetchHint).toHaveBeenCalledExactlyOnceWith(77, { values: givens, notes: Array(81).fill(0) }, expect.anything());
     expect(hintText()).toContain('Step 1 of 3: Look at row 1.');
     expect(screen.getByTitle('Penalty').textContent).toContain('+10s');
     await solve();

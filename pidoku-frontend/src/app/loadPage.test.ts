@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadPractice } from './lazyPages';
 import { forgetReload, loadPage, PageLoadError } from './loadPage';
 
 /** Whether the site answers when asked. A fetch fails when there's no connection. */
@@ -57,6 +58,13 @@ describe('loadPage', () => {
     forgetReload();
     await settled(loadPage(gone));
     expect(reload).toHaveBeenCalledTimes(3);
+  });
+
+  it('may reload again once practice has loaded ahead of the app, as main.tsx does when the reload was for it', async () => {
+    await settled(loadPage(gone));
+    await loadPractice();
+    await settled(loadPage(gone));
+    expect(reload).toHaveBeenCalledTimes(2);
   });
 
   it("doesn't reload offline, which would swap the app for the browser's error page", async () => {

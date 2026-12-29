@@ -1,6 +1,7 @@
 import { ChevronRight, History as HistoryIcon, Swords, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { useAction } from '../api/useAction';
 import { useLoad } from '../api/useLoad';
 import { dailyLabel } from '../game/daily';
 import { formatDate, formatPenalty, formatTime, nameOrAnonymous } from '../game/format';
@@ -15,13 +16,6 @@ import { challengeFrom, versus, type HistoryOwner } from './history';
 import { SolveTime } from './SolveTime';
 import { VisibilityLine } from './VisibilityLine';
 
-/** The pages of history loaded so far, and whether the next one is on its way. */
-interface HistoryPages {
-  entries: HistoryEntry[];
-  hasMore: boolean;
-  more: 'idle' | 'loading' | 'failed';
-}
-
 /**
  * Every puzzle the player has solved, newest first, a page at a time, if they show it to this
  * player. "In common" keeps the ones this player or their friends have solved too. Opening one of
@@ -30,21 +24,7 @@ interface HistoryPages {
 export function PuzzleHistory({ profile, onPlay }: { profile: PlayerProfile; onPlay: OnPlay }) {
   const [inCommon, setInCommon] = useState(false);
   const visible = profile.historyVisible;
-  const { state, reload, update } = useLoad<HistoryPages>(visible ? `${profile.id}/${inCommon}` : null, async (signal) => {
-    const page = await fetchHistory(profile.id, { inCommon }, signal);
-    return { entries: page.entries, hasMore: page.hasMore, more: 'idle' };
-  });
   const name = nameOrAnonymous(profile.displayName);
-  const owner: HistoryOwner = { displayName: profile.displayName, you: profile.you, friend: profile.friendsSince !== null };
-
-  const loadMore = () => {
-    if (state.status !== 'loaded' || state.value.more === 'loading') return;
-    update((h) => ({ ...h, more: 'loading' }));
-    fetchHistory(profile.id, { offset: state.value.entries.length, inCommon })
-      .then((page) => update((h) => ({ ...h, entries: [...h.entries, ...page.entries], hasMore: page.hasMore, more: 'idle' })))
-      .catch(() => update((h) => ({ ...h, more: 'failed' })));
-  };
-  const pages = state.status === 'loaded' ? state.value : null;
 
   return (
     <section className="card border border-base-300 bg-base-100 shadow-sm" aria-labelledby="history-title">
@@ -72,27 +52,47 @@ export function PuzzleHistory({ profile, onPlay }: { profile: PlayerProfile; onP
         ) : (
           <>
             <HistoryCaption profile={profile} inCommon={inCommon} />
-            <LoadStatus state={state} onRetry={reload} />
-            {pages && pages.entries.length === 0 && <EmptyHistory profile={profile} inCommon={inCommon} />}
-            {pages && pages.entries.length > 0 && (
-              <ul className="grid gap-2" aria-label={profile.you ? 'Puzzles you solved' : `Puzzles ${name} solved`}>
-                {pages.entries.map((entry) => (
-                  <li key={entry.puzzle.id}>
-                    <HistoryRow entry={entry} owner={owner} onPlay={onPlay} />
-                  </li>
-                ))}
-              </ul>
-            )}
-            {pages?.hasMore && (
-              <button type="button" className="btn btn-plain btn-sm w-fit" onClick={loadMore} disabled={pages.more === 'loading'}>
-                {pages.more === 'loading' && <Spinner />}
-                {pages.more === 'failed' ? "Couldn't load more. Try again" : 'Show more'}
-              </button>
-            )}
+            {/* key starts the list over for another tab or player, a page still on its way included. */}
+            <HistoryList key={`${profile.id}/${inCommon}`} profile={profile} inCommon={inCommon} onPlay={onPlay} />
           </>
         )}
       </div>
     </section>
+  );
+}
+
+/** One tab's puzzles, as many pages as the player has asked for. */
+function HistoryList({ profile, inCommon, onPlay }: { profile: PlayerProfile; inCommon: boolean; onPlay: OnPlay }) {
+  const { state, reload, update } = useLoad('history', (signal) => fetchHistory(profile.id, { inCommon }, signal));
+  const { busy, error, run } = useAction();
+  if (state.status !== 'loaded') return <LoadStatus state={state} onRetry={reload} />;
+
+  const { entries, hasMore } = state.value;
+  const owner: HistoryOwner = { displayName: profile.displayName, you: profile.you, friend: profile.friendsSince !== null };
+  const loadMore = () =>
+    run(() =>
+      fetchHistory(profile.id, { offset: entries.length, inCommon }).then((page) => update((h) => ({ entries: [...h.entries, ...page.entries], hasMore: page.hasMore }))),
+    );
+  return (
+    <>
+      {entries.length === 0 ? (
+        <EmptyHistory profile={profile} inCommon={inCommon} />
+      ) : (
+        <ul className="grid gap-2" aria-label={profile.you ? 'Puzzles you solved' : `Puzzles ${nameOrAnonymous(profile.displayName)} solved`}>
+          {entries.map((entry) => (
+            <li key={entry.puzzle.id}>
+              <HistoryRow entry={entry} owner={owner} onPlay={onPlay} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {hasMore && (
+        <button type="button" className="btn btn-plain btn-sm w-fit" onClick={loadMore} disabled={busy}>
+          {busy && <Spinner />}
+          {error ? "Couldn't load more. Try again" : 'Show more'}
+        </button>
+      )}
+    </>
   );
 }
 

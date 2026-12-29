@@ -349,8 +349,9 @@ Decisions made while building it:
   somewhere (from its midnight at UTC+14 to its midnight at UTC-12). That stops a missed day being
   filled in later through an old daily's share link, and stops an attempt from before the puzzle
   was a daily (the pool problem in Open items) from counting.
-- The home screen shows the streak only for players who've seen a result before (it's cached in
-  localStorage), so first-time visitors still aren't signed in on page load.
+- The home screen asks for the streak only in a browser that has signed in before, so first-time
+  visitors still aren't signed in on page load. (Until 2026-12-29 only once a result had been seen, which
+  hid it after signing in to a Google account that already had a player.)
 - Late solves: `completed_at` is the solve time the client claims (arrival minus `lateByMs`), never
   before `started_at`, and `elapsed_ms` runs from start to that. `late` is true when `lateByMs` is
   over 0. Solves queued before this change have no solve time, so they're sent without

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../api/http';
 import { useAction } from '../api/useAction';
 import type { GameState } from '../game/game';
@@ -17,14 +17,17 @@ export interface Hints {
   request: () => void;
   /** Closes the hint or notice being shown. */
   close: () => void;
-  /** Forgets both, for a board being started over. */
+  /** Forgets both, and any on its way, for a board being started over. */
   clear: () => void;
 }
 
 interface HintsOptions {
   state: GameState;
-  /** Gets the next step for this board from the server, which works it out and charges for it. */
-  ask: (board: { values: number[]; notes: number[] }) => Promise<Hint>;
+  /**
+   * Gets the next step for this board from the server, which works it out and charges for it. `signal` is
+   * aborted if the board is started over first.
+   */
+  ask: (board: { values: number[]; notes: number[] }, signal: AbortSignal) => Promise<Hint>;
   /** One came: its totals go on the game. */
   onHint: (hint: Hint) => void;
   /** The puzzle to keep the hint under in this browser, so it's still there after leaving and coming back. */
@@ -38,6 +41,7 @@ export function useHints({ state, ask, onHint, saveAs }: HintsOptions): Hints {
   // Kept apart from the hint, so the one the player was following survives it.
   const [notice, setNotice] = useState<HintNotice | null>(null);
   const { busy, run } = useAction();
+  const asking = useRef<AbortController | null>(null);
 
   if (given && isActedOn(given, state)) setGiven(null);
 
@@ -51,14 +55,18 @@ export function useHints({ state, ask, onHint, saveAs }: HintsOptions): Hints {
       setNotice({ values, message: FIX_MISTAKES_FIRST });
       return;
     }
+    const { signal } = (asking.current = new AbortController());
     run(() =>
-      ask({ values, notes }).then(
+      ask({ values, notes }, signal).then(
         (hint) => {
+          if (signal.aborted) return;
           onHint(hint);
           setGiven({ values, hint });
           setNotice(null);
         },
-        (e: unknown) => setNotice({ values, message: errorMessage(e) }),
+        (e: unknown) => {
+          if (!signal.aborted) setNotice({ values, message: errorMessage(e) });
+        },
       ),
     );
   };
@@ -66,6 +74,7 @@ export function useHints({ state, ask, onHint, saveAs }: HintsOptions): Hints {
   const shownNotice = visibleNotice(notice, state);
   const close = () => (shownNotice === null ? setGiven(null) : setNotice(null));
   const clear = useCallback(() => {
+    asking.current?.abort();
     setGiven(null);
     setNotice(null);
   }, []);

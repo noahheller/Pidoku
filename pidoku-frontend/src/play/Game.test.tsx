@@ -7,6 +7,7 @@ import { flushEvents, recordEvent } from '../api/events';
 import { ApiError } from '../api/http';
 import { attempt } from '../api/testApi';
 import { almostSolved, cellText, FIRST, givens, hintText, isDisabled, LAST, MIDDLE, pass, press, pressDigit, settle, showTab, solution, tapCell, topRowHint, write } from '../board/testBoard';
+import type { Hint } from '../game/hints';
 import type { PuzzleDef } from '../game/puzzleFile';
 import { chooseCosmetic, reloadCosmetics, setSupporter } from '../player/cosmetics';
 import { loadProgress, loadResult, saveResult } from '../storage/progress';
@@ -510,7 +511,7 @@ describe('hints', () => {
     expect(isDisabled('Hint')).toBe(true);
     await settle();
     expect(isDisabled('Hint')).toBe(false);
-    expect(fetchHint).toHaveBeenCalledExactlyOnceWith(77, { values: givens, notes: Array(81).fill(0) });
+    expect(fetchHint).toHaveBeenCalledExactlyOnceWith(77, { values: givens, notes: Array(81).fill(0) }, expect.anything());
     expect(hintText()).toContain('Step 1 of 3: Look at row 1.');
     expect(penalty()).toContain('+10s');
     vi.mocked(fetchHint).mockResolvedValue(topRowHint({ step: 3, cell: FIRST, digit: 6, strategy: 'HIDDEN_SINGLE_ROW', text: 'Only 6 fits.', hintsUsed: 2, hintPenaltyMs: 70_000 }));
@@ -625,7 +626,53 @@ describe('hints', () => {
     expect(hintText()).toBeNull();
     press('Hint');
     await settle();
-    expect(fetchHint).toHaveBeenLastCalledWith(78, expect.anything());
+    expect(fetchHint).toHaveBeenLastCalledWith(78, expect.anything(), expect.anything());
+  });
+
+  it('are dropped when their answer comes after a restart: that board is gone', async () => {
+    let answer: (hint: Hint) => void = () => undefined;
+    vi.mocked(fetchHint).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await open();
+    press('Hint');
+    await settle();
+    press('Restart');
+    await settle();
+    answer(topRowHint());
+    await settle();
+    expect(hintText()).toBeNull();
+    expect(penalty()).toBeNull();
+    expect(isDisabled('Hint')).toBe(false);
+  });
+
+  it('still cost their time on a daily when a restart came before the answer, as the server charged for them', async () => {
+    vi.mocked(fetchHint).mockReturnValue(new Promise(() => {}));
+    await open(daily());
+    press('Start');
+    await settle();
+    press('Hint');
+    await settle();
+    vi.mocked(startAttempt).mockResolvedValue(attempt({ hintsUsed: 1, hintPenaltyMs: 10_000 }));
+    press('Restart');
+    await settle();
+    expect(hintText()).toBeNull();
+    expect(penalty()).toContain('+10s');
+  });
+
+  it("aren't asked for when the player restarts before the attempt has started: the new one would pay", async () => {
+    let start: (started: Attempt) => void = () => undefined;
+    vi.mocked(startAttempt).mockReturnValueOnce(new Promise((resolve) => (start = resolve)));
+    await open();
+    press('Hint');
+    await settle();
+    press('Restart');
+    start(attempt());
+    await settle();
+    expect(fetchHint).not.toHaveBeenCalled();
+    expect(hintText()).toBeNull();
+    press('Hint');
+    await settle();
+    expect(fetchHint).toHaveBeenCalledOnce();
+    expect(hintText()).toContain('Step 1 of 3');
   });
 
   it('use the attempt that did start when a restart never reached the server', async () => {
@@ -634,7 +681,7 @@ describe('hints', () => {
     press('Restart');
     press('Hint');
     await settle();
-    expect(fetchHint).toHaveBeenLastCalledWith(77, expect.anything());
+    expect(fetchHint).toHaveBeenLastCalledWith(77, expect.anything(), expect.anything());
   });
 });
 

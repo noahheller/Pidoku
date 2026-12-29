@@ -1,4 +1,5 @@
 import { createElement, type ComponentType } from 'react';
+import { forgetReload } from './loadPage';
 import { OnDemand, type PageOnDemand } from './OnDemand';
 
 /**
@@ -43,9 +44,9 @@ export const PracticePage = practice.page((m) => m.PracticePage);
 /**
  * Loads practice, with its bundled lessons. Its pages are prerendered, so prerender/entry.tsx calls it first, and
  * so does main.tsx before the first render of a practice address: that render is then the page itself, not a
- * spinner over it.
+ * spinner over it. This doesn't go through `loadPage`, so it forgets the reload itself.
  */
-export const loadPractice = practice.load;
+export const loadPractice = () => practice.load().then(forgetReload);
 
 const profile = pageFile(() => import('../profile/PlayerPage'));
 export const PlayerPage = profile.page((m) => m.PlayerPage);

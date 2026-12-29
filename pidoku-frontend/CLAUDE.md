@@ -36,7 +36,9 @@ together. Lowest layer first: a folder uses only the ones above it in this table
   can load the wrong one.
 - **Load with `useLoad`, act with `useAction`** (both in `api/`). `useLoad` fetches what a page shows; `useAction`
   runs what its buttons do, and says when it's busy and what went wrong. Don't write loading, busy or error
-  state by hand, unless there are more outcomes than done or failed (`AddFriendPage`).
+  state by hand, unless there are more outcomes than done or failed (`AddFriendPage`), a failure is one of the
+  states of something bigger (`DrillBoard`), or it's about moves already on the board, several of which can be
+  on their way at once (`CoopGame`).
 - Calls go to relative `/api` URLs. In production Firebase Hosting rewrites `/api/**` to Cloud Run
   (`firebase.json`), so the app is same-origin with no CORS. When the API is unreachable, the home screen
   offers the bundled puzzles in `src/puzzles/*.json`, which are engine `Main` output from `output/`.

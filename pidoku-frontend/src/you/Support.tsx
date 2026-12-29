@@ -3,6 +3,7 @@ import { useRef, useState, type MouseEvent } from 'react';
 import { Link, Navigate } from 'react-router';
 import type { Account } from '../api/auth';
 import { useAction } from '../api/useAction';
+import { formatDay } from '../game/format';
 import { createSupporterCode, type Player } from '../player/api';
 import { KOFI_URL } from '../player/support';
 import { usePlayer } from '../player/usePlayer';
@@ -41,7 +42,7 @@ export function SupportSection({ player, account, kofiUrl = KOFI_URL }: { player
       <p className="flex items-center gap-2 text-sm">
         <Coffee className="size-4 shrink-0 text-secondary" aria-hidden="true" />
         <span>
-          Supporter since {new Date(player.supporterSince).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}. Thank you! Your badge shows next to your name on
+          Supporter since {formatDay(player.supporterSince)}. Thank you! Your badge shows next to your name on
           leaderboards, you have unlimited{' '}
           <Link to="/practice" className="link link-primary">
             practice drills

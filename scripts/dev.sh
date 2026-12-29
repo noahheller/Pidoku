@@ -6,7 +6,7 @@
 #   scripts/dev.sh --generate   # first fill the dev database with puzzles (pool and dailies), then run
 #   scripts/dev.sh --help
 #
-# Needs JDK 25, Node 22+ and pidoku-api/.env set up as in the README ("Neon dev branch").
+# Needs JDK 25, Node 26 and pidoku-api/.env set up as in the README ("Neon dev branch").
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

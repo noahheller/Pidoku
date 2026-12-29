@@ -45,15 +45,15 @@ interface ResultProps {
  */
 export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, penaltyMs, recorded, solveLog, onExit }: ResultProps) {
   const isRecorded = recorded.status === 'recorded';
+  // Bumped after signing in with Google, to load the streak and the leaderboard again for that player.
+  const [signIns, setSignIns] = useState(0);
   // Only once the solve is recorded: it's computed from recorded solves.
-  const streak = useStreak(isRecorded && puzzle.dailyDate !== undefined);
+  const streak = useStreak(isRecorded && puzzle.dailyDate !== undefined, signIns);
   const dailyDifficulty = DAILY_DIFFICULTIES.find((d) => d === puzzle.difficulty?.toLowerCase());
   const time = isRecorded ? recorded.elapsedMs : elapsedMs;
   const url = puzzle.shareCode ? shareUrl(puzzle.shareCode) : null;
   // Dailies and shared puzzles have a leaderboard below, which ranks only Google accounts.
   const ranked = isRecorded && (puzzle.dailyDate !== undefined || puzzle.shareCode !== undefined);
-  // Bumped after signing in with Google, to load the leaderboard again with the player on it.
-  const [boardKey, setBoardKey] = useState(0);
   const shareDetails = {
     difficulty: puzzle.difficulty,
     dailyDate: puzzle.dailyDate ?? null,
@@ -147,7 +147,7 @@ export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, 
         )}
 
         {isRecorded && <NamePrompt />}
-        <GooglePrompt ranked={ranked} streak={streak?.current ?? 0} onSignedIn={() => setBoardKey((k) => k + 1)} />
+        <GooglePrompt ranked={ranked} streak={streak?.current ?? 0} onSignedIn={() => setSignIns((n) => n + 1)} />
 
         <div className="grid gap-2 sm:flex sm:items-end">
           <pre className="min-w-0 flex-1 overflow-x-auto rounded-field bg-base-200 px-3 py-2 font-sans text-sm whitespace-pre-wrap" aria-label="Share line">
@@ -172,7 +172,7 @@ export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, 
         {/* Once the solve is saved (or couldn't be), so the player's own time is on it. */}
         {puzzle.dailyDate && dailyDifficulty && recorded.status !== 'saving' && (
           <div className="border-t border-base-300 pt-4">
-            <LeaderboardView key={boardKey} date={puzzle.dailyDate} difficulty={dailyDifficulty} title="Leaderboard" />
+            <LeaderboardView key={signIns} date={puzzle.dailyDate} difficulty={dailyDifficulty} title="Leaderboard" />
             <Link to={`/leaderboard/${puzzle.dailyDate}?difficulty=${dailyDifficulty}`} className="link link-primary mt-2 inline-block text-sm">
               Today's other leaderboards
             </Link>
@@ -181,7 +181,7 @@ export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, 
         {/* Any other puzzle from the API has a board too: sharing it is a challenge. */}
         {!puzzle.dailyDate && puzzle.shareCode && recorded.status !== 'saving' && (
           <div className="border-t border-base-300 pt-4">
-            <LeaderboardView key={boardKey} shareCode={puzzle.shareCode} title="Leaderboard" />
+            <LeaderboardView key={signIns} shareCode={puzzle.shareCode} title="Leaderboard" />
             <p className="mt-2 text-sm text-base-content/60">Share it to challenge your friends: they'll see the time to beat.</p>
           </div>
         )}
