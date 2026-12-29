@@ -12,6 +12,8 @@ import {
   drillsLeftText,
   FREE_DRILLS,
   gradeLocally,
+  hasLesson,
+  moveHighlight,
   nextDrillText,
   placesDigits,
   PRACTICE_HINTS,
@@ -136,6 +138,31 @@ describe('drillGame', () => {
     const filled = def.board.findIndex((v) => v !== 0);
     state = gameReducer(gameReducer(game, { type: 'select', index: filled }), { type: 'input', digit: 1, asNote: false });
     expect(state.values[filled]).toBe(def.board[filled]);
+  });
+});
+
+describe('moveHighlight', () => {
+  it('shades the units and rings the cells an elimination clears, once each', () => {
+    const highlight = moveHighlight(9, {
+      strategy: 'X_WING',
+      units: [{ type: 'row', index: 0 }],
+      pattern: [0, 1],
+      blockers: [],
+      cell: null,
+      digit: null,
+      eliminations: [{ cell: 9, digit: 4 }, { cell: 9, digit: 6 }, { cell: 10, digit: 4 }],
+      text: '',
+    });
+    expect(highlight.area).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(highlight.target).toBeNull();
+    expect(highlight.cleared).toEqual([9, 10]);
+  });
+});
+
+describe('hasLesson', () => {
+  it('knows which techniques have a lesson to send a player to', () => {
+    expect(hasLesson('X_WING')).toBe(true);
+    expect(hasLesson('NAKED_QUAD')).toBe(false);
   });
 });
 

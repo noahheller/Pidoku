@@ -7,7 +7,7 @@ import { ApiError } from '../api/http';
 import { reloadCosmetics, setSupporter } from '../player/cosmetics';
 import { loadStreak, loadSupporterFlag, saveStreak } from '../player/storage';
 import { sendFriendRequest } from './api';
-import { AddFriendPage } from './FriendsPage';
+import { AddFriendPage } from './AddFriendPage';
 
 // No test opens Google's window or calls the API: each says what they answer.
 vi.mock('../api/auth', async (original) => ({ ...(await original<typeof import('../api/auth')>()), signInWithGoogle: vi.fn() }));

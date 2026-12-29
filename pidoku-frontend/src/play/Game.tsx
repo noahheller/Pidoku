@@ -16,11 +16,11 @@ import { gameReducer, newGame, type GameAction } from '../game/game';
 import { hintHighlight } from '../game/hints';
 import { penaltyMs } from '../game/penalties';
 import type { PuzzleDef } from '../game/puzzleFile';
-import type { TimeToBeat } from '../leaderboard/leaderboardStats';
 import { loadProgress, saveProgress } from '../storage/progress';
 import { isTutorialSeen } from '../tutorial/storage';
 import { Tutorial } from '../tutorial/Tutorial';
 import { waitsForStart } from './attempt';
+import type { PlayOptions } from './opening';
 import { Result } from './Result';
 import { StartScreen } from './StartScreen';
 import { useAbandonedEvent } from './useAbandonedEvent';
@@ -30,20 +30,6 @@ import { useGameClock } from './useGameClock';
 import { useLocalCopy } from './useLocalCopy';
 import { useMoveLog } from './useMoveLog';
 import { useProgressSync } from './useProgressSync';
-
-/** How to open a puzzle (see App's routes). */
-export interface PlayOptions {
-  /** Played before and being started over: restart the server's clock on any unfinished attempt. */
-  replay?: boolean;
-  /** Shown above the board, e.g. "You've played every hard puzzle. Here's one again." */
-  notice?: string | null;
-  /**
-   * Someone else's solve, for a puzzle opened from a challenge link or from their puzzle history:
-   * the puzzle then waits on a start screen showing it, like a daily, so the race starts when the
-   * player is ready. A daily shows it on its own start screen.
-   */
-  timeToBeat?: TimeToBeat | null;
-}
 
 interface GameProps extends PlayOptions {
   puzzle: PuzzleDef;

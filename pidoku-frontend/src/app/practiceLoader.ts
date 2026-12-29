@@ -1,9 +1,9 @@
 /**
  * Practice, with its bundled lessons, loads the first time it's opened rather than with the home
- * screen. Once loaded, App renders its pages right away (see practicePage in App.tsx).
+ * screen. Once loaded, App renders its pages right away (see lazyPages.tsx).
  */
 
-export type PracticeModule = typeof import('../practice/PracticePage');
+export type PracticeModule = typeof import('../practice/pages');
 
 let loaded: PracticeModule | null = null;
 
@@ -12,7 +12,7 @@ let loaded: PracticeModule | null = null;
  * prerendered: the app's first render is then the page itself, not a spinner over it.
  */
 export function loadPractice(): Promise<PracticeModule> {
-  return import('../practice/PracticePage').then((m) => (loaded = m));
+  return import('../practice/pages').then((m) => (loaded = m));
 }
 
 /** Practice, if it has loaded. */

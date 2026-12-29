@@ -11,7 +11,7 @@ import { canAutoNote } from '../game/game';
 import type { PuzzleDef } from '../game/puzzleFile';
 import { PI_DIGITS } from '../game/rules';
 import { strategyName } from '../game/strategies';
-import type { PlayOptions } from '../play/Game';
+import type { OnPlay } from '../play/opening';
 import { loadStreak } from '../player/storage';
 import { useStreak } from '../player/useStreak';
 import { clearProgress, clearResult, loadProgress, saveProgress, saveResult } from '../storage/progress';
@@ -26,7 +26,7 @@ interface PuzzlePickerProps {
   bundled: PuzzleDef[];
   /** The puzzles played in this browser, oldest first (see home/recent.ts). */
   recent: PuzzleDef[];
-  onPlay: (puzzle: PuzzleDef, options?: PlayOptions) => void;
+  onPlay: OnPlay;
 }
 
 /** The Friends link, with a badge for requests waiting to be answered. */
@@ -267,7 +267,7 @@ function PuzzleListSkeleton({ count }: { count: number }) {
 }
 
 /** One button per difficulty; each fetches a random pool puzzle and starts it. */
-function RandomPuzzle({ onPlay }: { onPlay: (puzzle: PuzzleDef, options: PlayOptions) => void }) {
+function RandomPuzzle({ onPlay }: { onPlay: OnPlay }) {
   const { busy, busyWith, error, run } = useAction<Difficulty>();
 
   const play = async (difficulty: Difficulty) => {

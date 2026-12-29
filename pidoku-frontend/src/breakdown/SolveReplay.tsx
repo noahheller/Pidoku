@@ -6,24 +6,14 @@ import { formatTime } from '../game/format';
 import type { BoardHighlight } from '../game/hints';
 import type { LogEvent } from '../game/moveLog';
 import { strategyName } from '../game/strategies';
+import { moveHighlight } from '../practice/practice';
 import type { BreakdownTip, PuzzleBreakdown, YourMove } from './api';
-import {
-  adjacentMoment,
-  moveCaption,
-  MOVE_KINDS,
-  replayBoard,
-  solverStepFor,
-  stepHighlight,
-  tipText,
-  wayOnCell,
-  wayOnText,
-  type MistakeDiagnosis,
-  type Moment,
-  type MomentKind,
-  type MoveKind,
-  type Phase,
-  type StuckMoment,
-} from './breakdown';
+import type { MistakeDiagnosis } from './mistakes';
+import type { Phase } from './moves';
+import { adjacentMoment, MOVE_KINDS, moveCaption, replayBoard, type Moment, type MomentKind, type MoveKind } from './replay';
+import { solverStepFor } from './steps';
+import { wayOnCell, wayOnText, type StuckMoment } from './stuck';
+import { tipText } from './tips';
 
 /** How fast the replay plays: a move every this many ms. */
 const PLAY_EVERY_MS = 700;
@@ -67,7 +57,7 @@ export interface ReplayAt {
  * @param stuck     where the player got stuck, so a stuck moment shows its tip or a way on
  * @param notesMsAt time spent filling in notes across the board before a move, by move
  * @param mistakes  the diagnosis of each wrong digit, by move
- * @param kinds     how each move went (see {@link moveKindOf}), for its badge and bar
+ * @param kinds     how each move went (see `moveKindOf`), for its badge and bar
  * @param phases    the solve's opening, middle and finish, to shade the middle in the timeline
  * @param onBack    when set, a "Back to the list" button calls it (after a list's "Show")
  * @param onSolverStep  takes the player to the solver's step that placed a digit
@@ -125,7 +115,7 @@ export function SolveReplay({
   const [pointedAt, setPointedAt] = useState<number | null>(null);
   const pointing = pointedAt === position && easier !== null;
   const highlight: BoardHighlight | null = tip
-    ? stepHighlight(breakdown.size, tip.step)
+    ? moveHighlight(breakdown.size, tip.step)
     : move && pointing
       ? { area: [], pattern: [move.cell], blockers: [], target: easier }
       : move

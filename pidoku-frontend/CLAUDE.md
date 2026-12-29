@@ -30,6 +30,7 @@ together. Lowest layer first: a folder uses only the ones above it in this table
 - **Never rename a storage key** (`pidoku:...`): players would lose what's saved under it.
 - **A component shows, a hook coordinates, a plain function decides.** What to do goes in a plain file beside the
   hook that does it: `play/attempt.ts` and `useAttempt.ts`, `board/hintState.ts` and `useHints.ts`.
+- **One page per file.** Split out a part when it has its own state or is used twice, not at a line count.
 - Look in `ui/`, `player/` and `board/` before writing a part of your own.
 - Don't give two files names that differ only in case (`practice.ts`, `Practice.tsx`): on a Mac or Windows an import
   can load the wrong one.
@@ -105,7 +106,8 @@ Those tests import the Java files by path, so moving or renaming one fails `npm 
 - The browser keeps every player's move log and `POST`s it (digits, hint times and notes) from the result
   screen and the breakdown page. "I wasn't stuck" marks are sent as changes (`notStuck`, `takenBack`), so go
   through `src/breakdown/notStuck.ts`, not `fetchBreakdown`.
-- The breakdown's wording, time lost, phases and tip retries are computed here (`breakdown/breakdown.ts`). What it
+- The breakdown's wording, time lost, phases and tip retries are computed here, in a plain file for each topic
+  (`steps`, `moves`, `mistakes`, `stuck`, `tips`, `replay`, `wording`), tested with `testBreakdown.ts`. What it
   may tell a player follows `docs/ROADMAP.md`, "Rules for comparing with the solver": one solve is described,
   never advised on, and when unsure, say nothing.
 - What the server keeps is listed on the privacy page (`app/PrivacyPage.tsx`): keep the two in step.

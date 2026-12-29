@@ -11,7 +11,8 @@ import type { PuzzleDef } from '../game/puzzleFile';
 import { chooseCosmetic, reloadCosmetics, setSupporter } from '../player/cosmetics';
 import { loadProgress, loadResult, saveResult } from '../storage/progress';
 import { isTutorialSeen, markTutorialSeen } from '../tutorial/storage';
-import { Game, type PlayOptions } from './Game';
+import { Game } from './Game';
+import type { PlayOptions } from './opening';
 import { Result } from './Result';
 
 vi.mock('../api/attempts');

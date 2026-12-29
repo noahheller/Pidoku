@@ -1,49 +1,21 @@
-import { CircleX, Dumbbell, Eye, EyeOff, Lightbulb, MonitorSmartphone, Mountain, Play, Trophy, Undo2, UserRound, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { CircleX, MonitorSmartphone, Mountain, Play, Trophy, UserRound } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { useLatest } from '../board/useLatest';
 import { formatTime } from '../game/format';
 import type { MoveLog } from '../game/moveLog';
-import { strategyInfo, strategyName } from '../game/strategies';
-import { DrillBoard } from '../practice/DrillBoard';
-import { gradeLocally, LESSON_TECHNIQUES, placesDigits } from '../practice/practice';
+import { strategyName } from '../game/strategies';
+import { hasLesson } from '../practice/practice';
 import { Card } from '../ui/Card';
 import type { BreakdownTip, PuzzleBreakdown, YourMove, YourSolveBreakdown } from './api';
-import {
-  aTechnique,
-  cellName,
-  diagnoseMistake,
-  digitsPlaced,
-  doubledSlips,
-  fixesText,
-  hardSteps,
-  mistakeText,
-  momentsOf,
-  moveKindOf,
-  movesAsEvents,
-  phasesOf,
-  stuckLead,
-  stuckMoments,
-  techniqueLabel,
-  timeOnFixes,
-  tipDrill,
-  tipsOf,
-  tipText,
-  totalThinkMs,
-  tryText,
-  wayOnText,
-  type HardStep,
-  type MistakeDiagnosis,
-  type StuckMoment,
-} from './breakdown';
+import { diagnoseMistake, doubledSlips, mistakeText, type MistakeDiagnosis } from './mistakes';
+import { digitsPlaced, fixesText, hardSteps, phasesOf, timeOnFixes, totalThinkMs, type HardStep } from './moves';
+import { momentsOf, moveKindOf, movesAsEvents } from './replay';
 import { SolveReplay, type ReplayAt } from './SolveReplay';
-
-const WITH_LESSON = new Set(LESSON_TECHNIQUES.map((t) => t.strategy));
-
-/** The least a think has to be to count as stuck, for an API that doesn't send the player's own `thresholdMs`. */
-const STUCK_MIN_MS = 30_000;
-
-/** Stuck moments listed, at most; the rest are marked in the replay. */
-const MAX_STUCK_SHOWN = 3;
+import { stuckMoments } from './stuck';
+import { StuckMoments } from './StuckMoments';
+import { tipsOf } from './tips';
+import { cellName, techniqueLabel } from './wording';
 
 /**
  * A supporter's own solve set against the solver's (`yours` with its moves), built around where
@@ -106,8 +78,6 @@ export function YourSolve({
     for (const pass of yours.notesPasses ?? []) by.set(pass.move, (by.get(pass.move) ?? 0) + pass.to - pass.from);
     return by;
   }, [yours.notesPasses]);
-  const threshold = yours.stuck?.thresholdMs ?? STUCK_MIN_MS;
-  const ranOut = stuck.filter((s) => s.elimination).length;
   const kinds = useMemo(() => {
     const stuckAt = new Set(stuck.map((s) => s.position));
     return moves.map((m, i) => moveKindOf(m, i, stuckAt));
@@ -115,9 +85,8 @@ export function YourSolve({
   const steps = useMemo(() => hardSteps(breakdown.techniques, moves), [breakdown.techniques, moves]);
   const phases = useMemo(() => phasesOf(breakdown, moves), [breakdown, moves]);
   const moments = useMemo(() => momentsOf(moves, stuck), [moves, stuck]);
-  // The stuck moment being tried, and those whose way on is showing, by move.
+  // The stuck moment being tried: its board has the keys then, not the replay.
   const [trying, setTrying] = useState<number | null>(null);
-  const [revealed, setRevealed] = useState<ReadonlySet<number>>(() => new Set());
   const hintSteps = yours.hints?.length ?? 0;
 
   const [replayOpen, setReplayOpen] = useState(initialMove > 0);
@@ -127,13 +96,10 @@ export function YourSolve({
   const [backTo, setBackTo] = useState<string | null>(null);
   // Bumped to scroll to the replay once it's on the page (it may only just have opened).
   const [toReplay, setToReplay] = useState(0);
-  const onMoveRef = useRef(onMove);
+  const tellMove = useLatest(onMove);
   useEffect(() => {
-    onMoveRef.current = onMove;
-  });
-  useEffect(() => {
-    onMoveRef.current?.(at.position);
-  }, [at.position]);
+    tellMove.current?.(at.position);
+  }, [at.position, tellMove]);
   // Opened at a move (back from the solver's route, or a link): straight to the replay. Only where it
   // opened: `initialMove` comes from the address, which follows the replay, so going by its current
   // value would scroll back up at every move played.
@@ -156,73 +122,24 @@ export function YourSolve({
     if (backTo) document.getElementById(backTo)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     setBackTo(null);
   };
-  const toggleRevealed = (position: number) =>
-    setRevealed((was) => {
-      const next = new Set(was);
-      if (!next.delete(position)) next.add(position);
-      return next;
-    });
 
   return (
     <>
       <Summary breakdown={breakdown} yours={yours} moves={moves} stuck={stuck.length} steps={steps} wrong={mistakes.size} hintSteps={hintSteps} notesMs={[...notesMsAt.values()].reduce((a, b) => a + b, 0)} />
 
       {moves.length > 0 && (
-        <Card title={<><Lightbulb className="size-5 text-primary" aria-hidden="true" /> Where you got stuck</>}>
-          {stuck.length === 0 ? (
-            <p className="text-sm">No long stalls, hints or guesses: you kept moving all the way.</p>
-          ) : (
-            <ol className="grid gap-4" aria-label="Where you got stuck">
-              {stuck.slice(0, MAX_STUCK_SHOWN).map((s) => (
-                <StuckItem
-                  key={s.position}
-                  breakdown={breakdown}
-                  stuck={s}
-                  move={moves[s.position]}
-                  trying={trying === s.position}
-                  onTry={() => setTrying(trying === s.position ? null : s.position)}
-                  revealed={revealed.has(s.position)}
-                  onReveal={() => toggleRevealed(s.position)}
-                  onNotStuck={() => onNotStuck(moves[s.position].t)}
-                  onShow={(id) => show(s.position, id, s.tip)}
-                />
-              ))}
-            </ol>
-          )}
-          {ranOut > 0 && (
-            <p className="text-sm text-base-content/70">
-              {ranOut === stuck.length ? (stuck.length === 1 ? 'It was' : 'All of them were') : `${ranOut} of them ${ranOut === 1 ? 'was' : 'were'}`} where the singles had run out and the board needed an elimination: a
-              pattern in the candidates that rules some out.
-            </p>
-          )}
-          {notStuck.length > 0 && (
-            <p className="flex flex-wrap items-center gap-x-2 text-sm text-base-content/70">
-              {notStuck.length === 1 ? '1 moment' : `${notStuck.length} moments`} you said you weren&apos;t stuck at {notStuck.length === 1 ? "isn't" : "aren't"} counted.
-              <button type="button" className="btn btn-plain btn-xs" onClick={onPutBack}>
-                <Undo2 className="size-3.5" aria-hidden="true" /> Put {notStuck.length === 1 ? 'it' : 'them'} back
-              </button>
-            </p>
-          )}
-          {stuck.length > MAX_STUCK_SHOWN && (
-            <p className="text-sm text-base-content/70">
-              {stuck.length - MAX_STUCK_SHOWN === 1 ? '1 more is' : `${stuck.length - MAX_STUCK_SHOWN} more are`} marked in the replay.
-            </p>
-          )}
-          {yours.notesKnown === false && stuck.some((s) => s.unstuck !== 'hint') && (
-            <p className="text-sm text-base-content/70">We don&apos;t know when you filled in notes on this solve, so time you spent on that may be counted as being stuck.</p>
-          )}
-          <details className="text-xs text-base-content/60">
-            <summary className="cursor-pointer">How this is worked out</summary>
-            <p className="mt-1">
-              Stuck is a think of {formatTime(threshold)} or more a digit (twice your usual, and 30 s at least), any digit after a hint, or a think as long that ended in a wrong digit the board still
-              allowed. Digits written in a quick run were found together, so they share the think before them. Filling in notes across the board isn&apos;t being stuck, so that time is left out when
-              we know when it was.
-            </p>
-            <p className="mt-1">
-              We see when each digit went in, not what you were looking at. A way on is one the board offered then, the easiest the solver knows, and not the only one: you may have gotten there another way.
-            </p>
-          </details>
-        </Card>
+        <StuckMoments
+          breakdown={breakdown}
+          yours={yours}
+          moves={moves}
+          stuck={stuck}
+          trying={trying}
+          onTry={setTrying}
+          notStuck={notStuck}
+          onNotStuck={onNotStuck}
+          onPutBack={onPutBack}
+          onShow={show}
+        />
       )}
 
       <Card title={<><Mountain className="size-5 text-primary" aria-hidden="true" /> What it needed</>}>
@@ -334,101 +251,6 @@ function Summary({
   );
 }
 
-/**
- * One place the player got stuck: how long and how they got going again, then (to try first, at the
- * longest few) their board from just before, and a way on with what to look out for and a lesson to practice it.
- */
-function StuckItem({
-  breakdown,
-  stuck,
-  move,
-  trying,
-  onTry,
-  revealed,
-  onReveal,
-  onNotStuck,
-  onShow,
-}: {
-  breakdown: PuzzleBreakdown;
-  stuck: StuckMoment;
-  move: YourMove;
-  trying: boolean;
-  onTry: () => void;
-  revealed: boolean;
-  onReveal: () => void;
-  onNotStuck: () => void;
-  onShow: (id: string) => void;
-}) {
-  const id = `stuck-${stuck.position}`;
-  const { tip } = stuck;
-  const drill = tip ? tipDrill(breakdown, tip) : null;
-  const way = tip ? tipText(breakdown.size, tip, move).move : wayOnText(breakdown.size, move);
-  const strategy = tip ? tip.step.strategy : (move.before?.easiest ?? null);
-  const info = strategyInfo(strategy);
-  return (
-    <li id={id} className="grid scroll-mt-4 gap-2 text-sm">
-      <p className="font-semibold">{stuckLead(breakdown.size, stuck, move)}</p>
-      {stuck.elimination && <p className="text-base-content/70">The singles had run out: the board needed an elimination.</p>}
-      <div className="flex flex-wrap gap-1">
-        {drill && (
-          <button type="button" className="btn btn-plain btn-xs" aria-expanded={trying} onClick={onTry}>
-            {trying ? <X className="size-3.5" aria-hidden="true" /> : <Dumbbell className="size-3.5" aria-hidden="true" />} {trying ? 'Close' : 'Try it'}
-          </button>
-        )}
-        {way && (
-          <button type="button" className="btn btn-plain btn-xs" aria-expanded={revealed} onClick={onReveal}>
-            {revealed ? <EyeOff className="size-3.5" aria-hidden="true" /> : <Eye className="size-3.5" aria-hidden="true" />} {revealed ? 'Hide the way on' : 'Show a way on'}
-          </button>
-        )}
-        <button type="button" className="btn btn-plain btn-xs" onClick={() => onShow(id)}>
-          Show
-        </button>
-        {stuck.unstuck === 'found' && (
-          <button type="button" className="btn btn-plain btn-xs" onClick={onNotStuck}>
-            I wasn&apos;t stuck
-          </button>
-        )}
-      </div>
-      {tip && drill && trying && (
-        <div className="grid gap-2 rounded-box border border-base-300 p-3">
-          <p className="text-base-content/70">{tryText(tip, move)}</p>
-          <DrillBoard
-            def={drill.def}
-            strategy={tip.step.strategy}
-            area={tip.step.units}
-            keepNotes={drill.keepNotes}
-            hint={async () => tip.step}
-            initialHints={placesDigits(tip.step.strategy) ? 1 : 0}
-            grade={async (answer) => {
-              const verdict = gradeLocally(drill.moves, drill.def.solution ?? drill.def.board, answer);
-              return { verdict, move: verdict === 'CORRECT' ? tip.step : undefined };
-            }}
-            reveal={async () => tip.step}
-          />
-        </div>
-      )}
-      {revealed && way && (
-        <div className="grid gap-1">
-          <p>{way}</p>
-          {strategy && info && (
-            <p className="text-base-content/70">
-              Look out for {aTechnique(strategy)}: {info.lookFor}
-              {WITH_LESSON.has(strategy) && (
-                <>
-                  {' '}
-                  <Link to={`/practice/${strategy}`} className="link link-primary">
-                    Practice it
-                  </Link>
-                </>
-              )}
-            </p>
-          )}
-        </div>
-      )}
-    </li>
-  );
-}
-
 const OUTCOME_TEXT: Record<HardStep['outcome'], string> = {
   own: 'You got past it on your own',
   hint: 'You got past it with a hint',
@@ -452,7 +274,7 @@ function HardStepRow({ step, moves, onShow }: { step: HardStep; moves: readonly 
           {OUTCOME_TEXT[step.outcome]}
           {step.outcome === 'own' && think !== null ? `, ${formatTime(think)} before the digit that needed it` : ''}.
           {step.solver === 0 && " The solver's route didn't need it."}
-          {step.outcome !== 'own' && WITH_LESSON.has(step.strategy) && (
+          {step.outcome !== 'own' && hasLesson(step.strategy) && (
             <>
               {' '}
               <Link to={`/practice/${step.strategy}`} className="link link-primary">

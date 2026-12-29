@@ -36,6 +36,13 @@ export const LESSON_TECHNIQUES: readonly { strategy: string; tier: string }[] = 
   { strategy: 'W_WING', tier: 'EXPERT' },
 ];
 
+const WITH_LESSON: ReadonlySet<string> = new Set(LESSON_TECHNIQUES.map((t) => t.strategy));
+
+/** Whether there's a lesson to send a player to for this technique. */
+export function hasLesson(strategy: string): boolean {
+  return WITH_LESSON.has(strategy);
+}
+
 /** The techniques whose move places a digit (the singles and the twin split); the rest remove candidates. Mirrors StrategyEnum.placesDigits. */
 const PLACING = new Set(['HIDDEN_SINGLE_BOX', 'HIDDEN_SINGLE_LINE', 'NAKED_SINGLE', 'TWIN_SPLIT']);
 
@@ -131,6 +138,11 @@ export function techniqueNoun(name: string): string {
   return /^[A-Z]-/.test(name) ? name : name.toLowerCase();
 }
 
+/** The same with its article: "a naked pair", "an X-Wing", "an intersection removal". */
+export function withArticle(name: string): string {
+  return `${/^([aeiou]|X-)/i.test(name) ? 'an' : 'a'} ${techniqueNoun(name)}`;
+}
+
 /**
  * Why `digit` can't go in `cell`: the first of its row, column and box that already has all the
  * copies π allows ("row 3 already has a 4", "box 5 already has both its 5s"), or null if none does.
@@ -155,8 +167,8 @@ export function verdictMessage(verdict: Exclude<Verdict, 'CORRECT'>, answer: Dri
       : `Nothing rules a ${answer.digit} out there, but nothing makes it the only choice either. Have another look.`;
   }
   return answer.kind === 'place'
-    ? `That's the right digit, but it isn't found with ${article(techniqueName)} ${techniqueNoun(techniqueName)}. Look for one.`
-    : `Those notes can come out, but not because of ${article(techniqueName)} ${techniqueNoun(techniqueName)}. Look for one.`;
+    ? `That's the right digit, but it isn't found with ${withArticle(techniqueName)}. Look for one.`
+    : `Those notes can come out, but not because of ${withArticle(techniqueName)}. Look for one.`;
 }
 
 /** What a placing board's first step asks the player to find. */
@@ -185,11 +197,6 @@ export function boardSteps(strategy: string, lookIn: readonly UnitRef[] | null, 
     `${notesOn ? 'Tap a cell, then a digit' : 'Turn Notes on, then tap a cell and a digit'}, to take that note out. Do it for each note the ${noun} rules out.`,
     'Press Check.',
   ];
-}
-
-/** "an" before "X-Wing" and "intersection", "a" otherwise. */
-function article(name: string): string {
-  return /^([aeiou]|X-)/i.test(name) ? 'an' : 'a';
 }
 
 /** What the board points at for a move: its units, its pattern, and the cell it fills or the cells it clears. */

@@ -1,21 +1,19 @@
 import { ArrowRight, BookOpen, CircleCheck, Eye, Workflow } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { ApiError } from '../api/http';
 import { useLoad } from '../api/useLoad';
-import { Board } from '../board/Board';
-import { PiSays } from '../board/PiGuide';
 import { strategyName } from '../game/strategies';
 import { SupporterCard } from '../player/SupporterCard';
 import { Card } from '../ui/Card';
 import { Failed, Loading } from '../ui/LoadStatus';
 import { SubPage } from '../ui/SubPage';
 import { completeCombo, fetchCombo } from './api';
-import { comboLesson, gradeStage, type ComboBoard, type ComboLesson, type ComboStage } from './combos';
+import { comboLesson, gradeStage, type ComboBoard } from './combos';
 import { DrillBoard } from './DrillBoard';
+import { LessonFlow, WorkedExample } from './LessonFlow';
 import { LessonIntro } from './LessonIntro';
 import { comboSubject, comboText, comboTitle } from './lessonText';
-import { drillGame, moveHighlight } from './practice';
 import { useScrollToTop } from './useScrollToTop';
 
 /**
@@ -29,6 +27,7 @@ export function ComboPage() {
   const { state, reload } = useLoad(strategy, (signal) => fetchCombo(strategy, signal).then(comboLesson));
   const name = strategyName(strategy);
   if (name === null) return <Navigate to="/practice" replace />;
+  const text = comboText(name);
 
   return (
     <SubPage back={{ to: '/practice', label: 'Practice' }} icon={Workflow} title={comboTitle(name)}>
@@ -41,7 +40,16 @@ export function ComboPage() {
         ) : (
           <Failed message={state.message} onRetry={reload} />
         ))}
-      {state.status === 'loaded' && <ComboSteps key={strategy} lesson={state.value} name={name} />}
+      {state.status === 'loaded' && (
+        <LessonFlow
+          key={strategy}
+          intro={<LessonIntro text={text} fallback={text.summary} />}
+          example={<ComboExample board={state.value.example} name={name} />}
+          boards={state.value.practice.length}
+          board={(index, onFinished) => <ComboTry board={state.value.practice[index]} subject={comboSubject(name)} onFinished={onFinished} />}
+          done={<ComboDone strategy={state.value.strategy} />}
+        />
+      )}
     </SubPage>
   );
 }
@@ -62,95 +70,34 @@ function SupportersOnly({ strategy, name }: { strategy: string; name: string }) 
   );
 }
 
-function ComboSteps({ lesson, name }: { lesson: ComboLesson; name: string }) {
-  // 0: what it is; 1: the worked example; 2 on: the boards to try; then the end.
-  const [index, setIndex] = useState(0);
-  const [finished, setFinished] = useState(false);
-  const tries = lesson.practice;
-  const tryIndex = index - 2;
-  const done = index >= 2 + tries.length;
-  const text = comboText(name);
-  useScrollToTop(index);
-
-  useEffect(() => {
-    if (done) completeCombo(lesson.strategy).catch(() => {});
-  }, [done, lesson.strategy]);
-
+/** The worked example: the technique marked on its board, then the single it leaves on the next. */
+function ComboExample({ board, name }: { board: ComboBoard; name: string }) {
   return (
     <>
-      {!done && (
-        <p className="text-sm text-base-content/60 tabular-nums" aria-label={`Step ${index + 1} of ${2 + tries.length}`}>
-          {index + 1} / {2 + tries.length}
-        </p>
-      )}
-      {index === 0 && (
-        <Card title="How it works">
-          <LessonIntro text={text} fallback={text.summary} />
-          <button type="button" className="btn btn-primary btn-sm w-fit" onClick={() => setIndex(1)} autoFocus>
-            See one <ArrowRight className="size-4" aria-hidden="true" />
-          </button>
-        </Card>
-      )}
-      {index === 1 && <ComboExample board={lesson.example} name={name} onNext={() => setIndex(2)} />}
-      {tryIndex >= 0 && tryIndex < tries.length && (
-        <section className="grid gap-3" aria-labelledby="try-title">
-          <h2 id="try-title" className="text-lg font-semibold">
-            Your turn ({tryIndex + 1} of {tries.length})
-          </h2>
-          <ComboTry key={tryIndex} board={tries[tryIndex]} subject={comboSubject(name)} onFinished={() => setFinished(true)} />
-          {finished && (
-            <button
-              type="button"
-              className="btn btn-primary btn-sm w-fit"
-              onClick={() => {
-                setFinished(false);
-                setIndex(index + 1);
-              }}
-              autoFocus
-            >
-              {tryIndex + 1 < tries.length ? 'Next board' : 'Finish'} <ArrowRight className="size-4" aria-hidden="true" />
-            </button>
-          )}
-        </section>
-      )}
-      {done && (
-        <Card title={<><CircleCheck className="size-5 text-success" aria-hidden="true" /> Combo done</>}>
-          <p>In a real puzzle, after every elimination, look for the single it left before hunting for the next pattern.</p>
-          <Link to="/practice" className="btn btn-primary btn-sm w-fit">
-            All techniques
-          </Link>
-        </Card>
-      )}
+      <div className="grid gap-2">
+        <h3 className="font-semibold">1. The {name}</h3>
+        <WorkedExample board={board.first} strategy={board.first.strategy} />
+      </div>
+      <div className="grid gap-2">
+        <h3 className="font-semibold">2. The single it leaves</h3>
+        <WorkedExample board={board.then} strategy={board.then.strategy} keepNotes />
+      </div>
     </>
   );
 }
 
-/** The worked example: the technique marked on its board, then the single it leaves on the next. */
-function ComboExample({ board, name, onNext }: { board: ComboBoard; name: string; onNext: () => void }) {
+/** The end. Nothing waits for the record of it, so nothing's said if it can't be saved. */
+function ComboDone({ strategy }: { strategy: string }) {
+  useEffect(() => {
+    completeCombo(strategy).catch(() => {});
+  }, [strategy]);
   return (
-    <section className="grid gap-3" aria-labelledby="example-title">
-      <h2 id="example-title" className="text-lg font-semibold">
-        An example
-      </h2>
-      <ExampleStage heading={`1. The ${name}`} stage={board.first} keepNotes={false} />
-      <ExampleStage heading="2. The single it leaves" stage={board.then} keepNotes />
-      <button type="button" className="btn btn-primary btn-sm w-fit" onClick={onNext} autoFocus>
-        Try for yourself <ArrowRight className="size-4" aria-hidden="true" />
-      </button>
-    </section>
-  );
-}
-
-function ExampleStage({ heading, stage, keepNotes }: { heading: string; stage: ComboStage; keepNotes: boolean }) {
-  const state = useMemo(() => drillGame(stage, stage.strategy, keepNotes), [stage, keepNotes]);
-  return (
-    <div className="grid gap-2">
-      <h3 className="font-semibold">{heading}</h3>
-      <PiSays>{stage.step.text}</PiSays>
-      <div className="flex justify-center">
-        <Board state={state} onSelect={() => {}} highlight={moveHighlight(stage.size, stage.step)} />
-      </div>
-    </div>
+    <Card title={<><CircleCheck className="size-5 text-success" aria-hidden="true" /> Combo done</>}>
+      <p>In a real puzzle, after every elimination, look for the single it left before hunting for the next pattern.</p>
+      <Link to="/practice" className="btn btn-primary btn-sm w-fit">
+        All techniques
+      </Link>
+    </Card>
   );
 }
 

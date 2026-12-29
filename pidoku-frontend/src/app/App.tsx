@@ -1,46 +1,33 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
-import { Link, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType, useParams } from 'react-router';
-import { existingIdToken } from '../api/auth';
-import { sendPendingCompletions } from '../api/completions';
-import { flushEvents, recordEvent } from '../api/events';
-import { fetchByShareCode } from '../api/puzzles';
-import { useLoad } from '../api/useLoad';
+import { Route, Routes } from 'react-router';
 import { BreakdownPage } from '../breakdown/BreakdownPage';
-import { AddFriendPage, FriendsPage } from '../friends/FriendsPage';
-import { hasLockedChoice } from '../game/cosmetics';
-import type { PuzzleDef } from '../game/puzzleFile';
+import { AddFriendPage } from '../friends/AddFriendPage';
+import { FriendsPage } from '../friends/FriendsPage';
 import { PuzzlePicker } from '../home/PuzzlePicker';
-import { addRecent } from '../home/recent';
-import { loadRecentPuzzles, saveRecentPuzzles } from '../home/storage';
-import { fetchPuzzleLeaderboard } from '../leaderboard/api';
+import { useRecentPuzzles } from '../home/useRecentPuzzles';
 import { LeaderboardPage } from '../leaderboard/LeaderboardPage';
-import { timeToBeat, type TimeToBeat } from '../leaderboard/leaderboardStats';
 import { NewPartyPage } from '../party/NewPartyPage';
 import { PartyPage } from '../party/PartyPage';
-import { Game, type PlayOptions } from '../play/Game';
-import { fetchPlayer } from '../player/api';
-import { currentCosmetics, setSupporter } from '../player/cosmetics';
+import { LocalPuzzlePage } from '../play/LocalPuzzlePage';
+import { SharedPuzzlePage } from '../play/SharedPuzzlePage';
 import { PlayerPage } from '../profile/PlayerPage';
 import { bundledPuzzles } from '../puzzles';
 import { PatternsPage } from '../stats/PatternsPage';
 import { StatsPage } from '../stats/StatsPage';
-import { hasAccount } from '../storage/account';
-import { clearProgress, clearResult, loadProgress } from '../storage/progress';
-import { Tutorial } from '../tutorial/Tutorial';
-import { Failed, Loading } from '../ui/LoadStatus';
+import { TutorialPage } from '../tutorial/TutorialPage';
 import { AccountPage } from '../you/AccountPage';
 import { LookAndFeelPage } from '../you/LookAndFeel';
 import { SupportPage } from '../you/Support';
 import { YouPage } from '../you/YouPage';
+import { ComboPage, DrillPage, LabPage, LessonPage, PracticeIntroPage, PracticePage } from './lazyPages';
 import { MovedBanner, MoveScreen } from './MoveScreen';
 import { NotFoundPage } from './NotFoundPage';
-import { loadedPractice, loadPractice } from './practiceLoader';
 import { PrivacyPage } from './PrivacyPage';
-import { applyPageMeta } from './seo';
 import { useDomainMove } from './useDomainMove';
-
-/** Whether this browser had never signed in when the page loaded, before anything here signs it in. */
-const firstVisit = !hasAccount();
+import { usePageMeta } from './usePageMeta';
+import { useScrollToTopOnNewPage } from './useScrollToTopOnNewPage';
+import { useSendPending } from './useSendPending';
+import { useShareArrival } from './useShareArrival';
+import { useSupporterCheck } from './useSupporterCheck';
 
 /**
  * Routes:
@@ -76,42 +63,14 @@ const firstVisit = !hasAccount();
  * engines index it, and seo.test.ts checks firebase.json covers every route here.
  */
 function App() {
-  const [recent, setRecent] = useState(loadRecentPuzzles);
-  const navigate = useNavigate();
+  const { recent, play } = useRecentPuzzles();
   useShareArrival();
   useSupporterCheck();
   useScrollToTopOnNewPage();
   usePageMeta();
   const move = useDomainMove();
-
-  // Solves the API couldn't be told about at the time (see api/completions.ts), and analytics
-  // events waiting to be sent: try again now, and whenever the connection comes back.
-  useEffect(() => {
-    const send = () => {
-      void sendPendingCompletions();
-      void flushEvents();
-    };
-    send();
-    window.addEventListener('online', send);
-    return () => window.removeEventListener('online', send);
-  }, []);
-
-  // The puzzle rides along in the history entry, so opening it from the home screen doesn't fetch
-  // it again. A share link opened cold has no state and fetches it. Every puzzle opened goes on
-  // this browser's Recent list; the oldest drop off it, with their saved progress (but a daily's
-  // is kept: it's what marks today's cards as solved).
-  const play = (puzzle: PuzzleDef, { replay = false, notice = null, timeToBeat = null }: PlayOptions = {}) => {
-    const { list, dropped } = addRecent(recent, puzzle);
-    setRecent(list);
-    saveRecentPuzzles(list);
-    for (const old of dropped) {
-      if (old.dailyDate) continue;
-      clearProgress(old.id);
-      clearResult(old.id);
-    }
-    const path = puzzle.shareCode ? `/p/${puzzle.shareCode}` : `/local/${encodeURIComponent(puzzle.id)}`;
-    void navigate(path, { state: { puzzle, replay, notice, timeToBeat } satisfies HistoryState });
-  };
+  // Last, so that a visit useShareArrival counts goes with what's sent now.
+  useSendPending();
 
   // An anonymous player on the old address can't use the app until they've moved (MoveScreen.tsx).
   if (move === 'ask') return <MoveScreen />;
@@ -120,20 +79,15 @@ function App() {
     <>
       <MovedBanner />
       <Routes>
-        <Route
-          path="/"
-          element={
-            <PuzzlePicker bundled={bundledPuzzles} recent={recent} onPlay={play} />
-          }
-        />
-        <Route path="/p/:shareCode" element={<SharedPuzzle />} />
+        <Route path="/" element={<PuzzlePicker bundled={bundledPuzzles} recent={recent} onPlay={play} />} />
+        <Route path="/p/:shareCode" element={<SharedPuzzlePage />} />
         <Route path="/p/:shareCode/breakdown" element={<BreakdownPage />} />
-        <Route path="/local/:id" element={<LocalPuzzle puzzles={[...bundledPuzzles, ...recent]} />} />
+        <Route path="/local/:id" element={<LocalPuzzlePage puzzles={[...bundledPuzzles, ...recent]} />} />
         <Route path="/leaderboard/:date" element={<LeaderboardPage />} />
         <Route path="/friends" element={<FriendsPage />} />
         <Route path="/me" element={<YouPage />} />
         <Route path="/me/stats" element={<StatsPage />} />
-        <Route path="/me/stats/lab" element={<Lab />} />
+        <Route path="/me/stats/lab" element={<LabPage />} />
         <Route path="/me/patterns" element={<PatternsPage />} />
         <Route path="/me/look" element={<LookAndFeelPage />} />
         <Route path="/me/support" element={<SupportPage />} />
@@ -154,227 +108,6 @@ function App() {
       </Routes>
     </>
   );
-}
-
-/**
- * A practice page: right away once practice has loaded, otherwise on demand with a spinner.
- * Which of the two is picked once, when the page opens, so it isn't remounted (losing a lesson's
- * place) when practice finishes loading.
- */
-function practicePage(name: 'PracticePage' | 'LessonPage' | 'DrillPage' | 'PracticeIntroPage' | 'ComboPage') {
-  const OnDemand = lazy(() => loadPractice().then((m) => ({ default: m[name] })));
-  return function PracticeRoute() {
-    const [Loaded] = useState<ComponentType | null>(() => loadedPractice()?.[name] ?? null);
-    return Loaded ? (
-      <Loaded />
-    ) : (
-      <Lazy>
-        <OnDemand />
-      </Lazy>
-    );
-  };
-}
-
-const PracticePage = practicePage('PracticePage');
-const LessonPage = practicePage('LessonPage');
-const DrillPage = practicePage('DrillPage');
-const PracticeIntroPage = practicePage('PracticeIntroPage');
-const ComboPage = practicePage('ComboPage');
-
-const LabPage = lazy(() => import('../stats/lab/LabPage').then((m) => ({ default: m.LabPage })));
-
-/** The Lab loads when it's opened: only supporters have it. */
-function Lab() {
-  return (
-    <Lazy>
-      <LabPage />
-    </Lazy>
-  );
-}
-
-/** A page loaded on demand, with a spinner until it's there. */
-function Lazy({ children }: { children: ReactNode }) {
-  return (
-    <Suspense
-      fallback={
-        <main className="mx-auto max-w-xl px-4 pt-4">
-          <Loading />
-        </main>
-      }
-    >
-      {children}
-    </Suspense>
-  );
-}
-
-/** How to play, from the home screen: back there when it's done. */
-function TutorialPage() {
-  const exit = useExit();
-  return <Tutorial onDone={exit} onBack={exit} doneLabel="Play today's puzzles" />;
-}
-
-/**
- * Opens each new page at the top. The router keeps the scroll position, so a link near the bottom
- * of a long page (a combo card at the end of Practice) would otherwise open the next page scrolled
- * down. Firefox showed it; Chromium happens to reset the scroll while the next page is loading, so
- * the e2e tests (Chromium only) don't catch it. Back and forward (POP) are left alone, so going
- * back returns to where you were.
- */
-function useScrollToTopOnNewPage() {
-  const { pathname } = useLocation();
-  const navigationType = useNavigationType();
-  useEffect(() => {
-    if (navigationType !== 'POP') window.scrollTo(0, 0);
-  }, [pathname, navigationType]);
-}
-
-/** The tab's title, and what search engines are told about the page (seo.ts). */
-function usePageMeta() {
-  const { pathname } = useLocation();
-  useEffect(() => applyPageMeta(document, pathname), [pathname]);
-}
-
-/**
- * Supporter-only looks (game/cosmetics.ts) show from what this browser last heard, so they're
- * there right away and offline. When some are chosen, asks the API once a visit whether the
- * badge is still there (it isn't for another player signed in here, say). Nobody else is asked:
- * a supporter picks their looks on /me/look, which says so itself.
- */
-function useSupporterCheck() {
-  useEffect(() => {
-    if (!hasLockedChoice(currentCosmetics().chosen) || !hasAccount()) return;
-    const controller = new AbortController();
-    fetchPlayer(controller.signal)
-      .then((player) => setSupporter(player.supporterSince !== null))
-      .catch(() => {
-        // Offline or the API's down: keep what was known.
-      });
-    return () => controller.abort();
-  }, []);
-}
-
-let arrivalRecorded = false;
-
-/**
- * Counts a visit from a share link (`?ref=share`, see shareUrl): whether a share brought someone
- * new is one of the questions analytics answers. The parameter is then dropped from the address,
- * so a reload or a link copied from the address bar doesn't count again.
- */
-function useShareArrival() {
-  const location = useLocation();
-  const navigate = useNavigate();
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    if (params.get('ref') !== 'share') return;
-    if (!arrivalRecorded) {
-      arrivalRecorded = true;
-      const shareCode = /^\/p\/([^/]+)/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
-      recordEvent('share_arrival', { detail: { shareCode, newVisitor: firstVisit } });
-    }
-    params.delete('ref');
-    const search = params.toString();
-    void navigate({ pathname: location.pathname, search: search ? `?${search}` : '', hash: location.hash }, { replace: true, state: location.state as unknown });
-  }, [location, navigate]);
-}
-
-/** What opening a puzzle from the home screen (or a profile) puts in the history entry. */
-interface HistoryState {
-  puzzle: PuzzleDef;
-  replay?: boolean;
-  notice?: string | null;
-  /** Opened from someone's puzzle history: their solve, to race on a start screen. */
-  timeToBeat?: TimeToBeat | null;
-}
-
-function useHistoryState(): Partial<HistoryState> {
-  const state: unknown = useLocation().state;
-  return typeof state === 'object' && state !== null ? (state as Partial<HistoryState>) : {};
-}
-
-function usePuzzleFromHistory(): PuzzleDef | null {
-  return useHistoryState().puzzle ?? null;
-}
-
-/**
- * The replay flag and notice the puzzle was opened with, read once. They're then dropped from the
- * history entry, so reloading the page continues the game instead of restarting its clock again.
- */
-function useOpenedWith(): { replay: boolean; notice: string | null } {
-  const state = useHistoryState();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [openedWith] = useState(() => ({ replay: state.replay === true, notice: state.notice ?? null }));
-  useEffect(() => {
-    if (state.replay || state.notice) void navigate(location, { replace: true, state: { puzzle: state.puzzle, timeToBeat: state.timeToBeat } });
-  }, [state, navigate, location]);
-  return openedWith;
-}
-
-/** Back to the home screen. */
-function useExit(): () => void {
-  const navigate = useNavigate();
-  return () => void navigate('/');
-}
-
-/**
- * The time to beat for a challenge link: someone else's solve of a shared puzzle that isn't a
- * daily (a daily has its own start screen and leaderboard). Null when there's none, when the
- * player has already started it here, or when the leaderboard can't be fetched: the puzzle then
- * just opens, as it always did.
- */
-async function challengeFor(puzzle: PuzzleDef, signal: AbortSignal): Promise<TimeToBeat | null> {
-  if (puzzle.dailyDate || !puzzle.shareCode || loadProgress(puzzle.id) !== null) return null;
-  const filter = { friendsOnly: false, cleanOnly: false };
-  const [everyone, friends] = await Promise.all([
-    fetchPuzzleLeaderboard(puzzle.shareCode, filter, signal).catch(() => null),
-    // Friends only for a browser that's already signed in: no sign-in just to open a link.
-    existingIdToken().then((token) => (token ? fetchPuzzleLeaderboard(puzzle.shareCode!, { ...filter, friendsOnly: true }, signal).catch(() => null) : null)),
-  ]);
-  return timeToBeat(everyone, friends);
-}
-
-function SharedPuzzle() {
-  const { shareCode = '' } = useParams();
-  const fromHistory = usePuzzleFromHistory();
-  // Opened from someone's puzzle history: their time, rather than the leaderboard's. Once Start is
-  // pressed the saved progress takes over, so it no longer shows.
-  const historyChallenge = useHistoryState().timeToBeat ?? null;
-  const { replay, notice } = useOpenedWith();
-  const exit = useExit();
-  const known = fromHistory?.shareCode?.toUpperCase() === shareCode.toUpperCase() ? fromHistory : null;
-  // A puzzle that came with the link needs no fetching.
-  const { state: fetched, reload } = useLoad(known ? null : shareCode, async (signal) => {
-    const puzzle = await fetchByShareCode(shareCode, signal);
-    return { puzzle, timeToBeat: await challengeFor(puzzle, signal) };
-  });
-  const opened = known ? { puzzle: known, timeToBeat: historyChallenge } : fetched.status === 'loaded' ? fetched.value : null;
-
-  if (opened) {
-    // key resets all game state when switching puzzles.
-    return <Game key={opened.puzzle.id} puzzle={opened.puzzle} timeToBeat={opened.timeToBeat} replay={replay} notice={notice} onExit={exit} />;
-  }
-  return (
-    <main className="mx-auto grid max-w-xl gap-4 px-4 pt-12">
-      {fetched.status === 'failed' ? (
-        <Failed message={fetched.message} onRetry={reload} />
-      ) : (
-        <Loading>Loading puzzle {shareCode.toUpperCase()}…</Loading>
-      )}
-      <Link to="/" className="link link-primary">
-        Go to today's puzzles
-      </Link>
-    </main>
-  );
-}
-
-function LocalPuzzle({ puzzles }: { puzzles: PuzzleDef[] }) {
-  const { id = '' } = useParams();
-  const fromHistory = usePuzzleFromHistory();
-  const exit = useExit();
-  const puzzle = puzzles.find((p) => p.id === id) ?? (fromHistory?.id === id ? fromHistory : null);
-  // Only in another browser's storage, or removed since: nothing to show here.
-  if (!puzzle) return <Navigate to="/" replace />;
-  return <Game key={puzzle.id} puzzle={puzzle} onExit={exit} />;
 }
 
 export default App;

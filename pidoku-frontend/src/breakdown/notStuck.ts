@@ -1,5 +1,5 @@
 import { fetchBreakdown, type PuzzleBreakdown, type SolveLogBody } from './api';
-import { compareBody } from './breakdown';
+import { compareBody } from './solveLog';
 import { loadNotStuck, saveNotStuck, type NotStuck } from './storage';
 
 /**
