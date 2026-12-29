@@ -1,4 +1,4 @@
-/** The practice pages. They load together, with the bundled lessons, the first time one is opened (app/practiceLoader.ts). */
+/** The practice pages. They load together, with the bundled lessons, the first time one is opened (app/lazyPages.ts). */
 export { ComboPage } from './ComboPage';
 export { DrillPage } from './DrillPage';
 export { LessonPage } from './LessonPage';

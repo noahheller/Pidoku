@@ -1,26 +1,34 @@
 import { Route, Routes } from 'react-router';
-import { BreakdownPage } from '../breakdown/BreakdownPage';
-import { AddFriendPage } from '../friends/AddFriendPage';
-import { FriendsPage } from '../friends/FriendsPage';
 import { PuzzlePicker } from '../home/PuzzlePicker';
 import { useRecentPuzzles } from '../home/useRecentPuzzles';
-import { LeaderboardPage } from '../leaderboard/LeaderboardPage';
-import { NewPartyPage } from '../party/NewPartyPage';
-import { PartyPage } from '../party/PartyPage';
 import { LocalPuzzlePage } from '../play/LocalPuzzlePage';
 import { SharedPuzzlePage } from '../play/SharedPuzzlePage';
-import { PlayerPage } from '../profile/PlayerPage';
 import { bundledPuzzles } from '../puzzles';
-import { PatternsPage } from '../stats/PatternsPage';
-import { StatsPage } from '../stats/StatsPage';
 import { TutorialPage } from '../tutorial/TutorialPage';
-import { AccountPage } from '../you/AccountPage';
-import { LookAndFeelPage } from '../you/LookAndFeel';
-import { SupportPage } from '../you/Support';
-import { YouPage } from '../you/YouPage';
-import { ComboPage, DrillPage, LabPage, LessonPage, PracticeIntroPage, PracticePage } from './lazyPages';
+import {
+  AccountPage,
+  AddFriendPage,
+  BreakdownPage,
+  ComboPage,
+  DrillPage,
+  FriendsPage,
+  LabPage,
+  LeaderboardPage,
+  LessonPage,
+  LookAndFeelPage,
+  NewPartyPage,
+  PartyPage,
+  PatternsPage,
+  PlayerPage,
+  PracticeIntroPage,
+  PracticePage,
+  StatsPage,
+  SupportPage,
+  YouPage,
+} from './lazyPages';
 import { MovedBanner, MoveScreen } from './MoveScreen';
 import { NotFoundPage } from './NotFoundPage';
+import { PageBoundary } from './PageBoundary';
 import { PrivacyPage } from './PrivacyPage';
 import { useDomainMove } from './useDomainMove';
 import { usePageMeta } from './usePageMeta';
@@ -59,7 +67,7 @@ import { useSupporterCheck } from './useSupporterCheck';
  *
  * The public ones (home, tutorial, practice, its intro and lessons, privacy) are prerendered to
  * their own HTML at build time; firebase.json serves app.html for the rest, and 404.html (the
- * NotFoundPage) with a 404 for any other address. seo.ts gives each its title and whether search
+ * NotFoundPage) with a 404 for any other address. Most of the rest load when they're opened (lazyPages.ts). seo.ts gives each its title and whether search
  * engines index it, and seo.test.ts checks firebase.json covers every route here.
  */
 function App() {
@@ -78,34 +86,36 @@ function App() {
   return (
     <>
       <MovedBanner />
-      <Routes>
-        <Route path="/" element={<PuzzlePicker bundled={bundledPuzzles} recent={recent} onPlay={play} />} />
-        <Route path="/p/:shareCode" element={<SharedPuzzlePage />} />
-        <Route path="/p/:shareCode/breakdown" element={<BreakdownPage />} />
-        <Route path="/local/:id" element={<LocalPuzzlePage puzzles={[...bundledPuzzles, ...recent]} />} />
-        <Route path="/leaderboard/:date" element={<LeaderboardPage />} />
-        <Route path="/friends" element={<FriendsPage />} />
-        <Route path="/me" element={<YouPage />} />
-        <Route path="/me/stats" element={<StatsPage />} />
-        <Route path="/me/stats/lab" element={<LabPage />} />
-        <Route path="/me/patterns" element={<PatternsPage />} />
-        <Route path="/me/look" element={<LookAndFeelPage />} />
-        <Route path="/me/support" element={<SupportPage />} />
-        <Route path="/me/account" element={<AccountPage />} />
-        <Route path="/players/:id" element={<PlayerPage onPlay={play} />} />
-        <Route path="/friends/:id" element={<PlayerPage onPlay={play} />} />
-        <Route path="/f/:code" element={<AddFriendPage />} />
-        <Route path="/party" element={<NewPartyPage />} />
-        <Route path="/r/:code" element={<PartyPage />} />
-        <Route path="/privacy" element={<PrivacyPage />} />
-        <Route path="/tutorial" element={<TutorialPage />} />
-        <Route path="/practice" element={<PracticePage />} />
-        <Route path="/practice/intro" element={<PracticeIntroPage />} />
-        <Route path="/practice/combos/:strategy" element={<ComboPage />} />
-        <Route path="/practice/:strategy" element={<LessonPage />} />
-        <Route path="/practice/:strategy/drill" element={<DrillPage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      <PageBoundary>
+        <Routes>
+          <Route path="/" element={<PuzzlePicker bundled={bundledPuzzles} recent={recent} onPlay={play} />} />
+          <Route path="/p/:shareCode" element={<SharedPuzzlePage />} />
+          <Route path="/p/:shareCode/breakdown" element={<BreakdownPage />} />
+          <Route path="/local/:id" element={<LocalPuzzlePage puzzles={[...bundledPuzzles, ...recent]} />} />
+          <Route path="/leaderboard/:date" element={<LeaderboardPage />} />
+          <Route path="/friends" element={<FriendsPage />} />
+          <Route path="/me" element={<YouPage />} />
+          <Route path="/me/stats" element={<StatsPage />} />
+          <Route path="/me/stats/lab" element={<LabPage />} />
+          <Route path="/me/patterns" element={<PatternsPage />} />
+          <Route path="/me/look" element={<LookAndFeelPage />} />
+          <Route path="/me/support" element={<SupportPage />} />
+          <Route path="/me/account" element={<AccountPage />} />
+          <Route path="/players/:id" element={<PlayerPage onPlay={play} />} />
+          <Route path="/friends/:id" element={<PlayerPage onPlay={play} />} />
+          <Route path="/f/:code" element={<AddFriendPage />} />
+          <Route path="/party" element={<NewPartyPage />} />
+          <Route path="/r/:code" element={<PartyPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/tutorial" element={<TutorialPage />} />
+          <Route path="/practice" element={<PracticePage />} />
+          <Route path="/practice/intro" element={<PracticeIntroPage />} />
+          <Route path="/practice/combos/:strategy" element={<ComboPage />} />
+          <Route path="/practice/:strategy" element={<LessonPage />} />
+          <Route path="/practice/:strategy/drill" element={<DrillPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </PageBoundary>
     </>
   );
 }

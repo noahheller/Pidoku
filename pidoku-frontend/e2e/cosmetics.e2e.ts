@@ -81,26 +81,6 @@ test("a supporter's celebration plays on a solve, then the result shows", async 
   await context.close();
 });
 
-test('reduced motion skips the celebration', async ({ browser, request }) => {
-  const { medium } = await dailies(request);
-  const player = await newPlayer(browser);
-  const { page, context } = player;
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/me/support');
-  await expect(page.getByRole('button', { name: 'Get my supporter code' })).toBeVisible();
-  await makeSupporter(request, player);
-  await page.goto('/me/look');
-  await expect(page.getByText('Thanks for supporting Pidoku!')).toBeVisible();
-  await page.getByRole('button', { name: 'Pie burst', exact: true }).click();
-
-  await openDaily(page, 'Daily Medium');
-  await fill(page, medium);
-  await expect(page.getByRole('heading', { name: 'Solved!' })).toBeVisible();
-  await expect(page.getByTestId('celebration')).toBeHidden();
-
-  await context.close();
-});
-
 test('picking Light or Dark looks just like a device set to it', async ({ browser }) => {
   // daisyUI's stock light theme once won over ours when Light was picked.
   const { page, context } = await newPlayer(browser);

@@ -20,7 +20,7 @@ together. Lowest layer first: a folder uses only the ones above it in this table
 | 7 | `leaderboard`, `breakdown`, `stats` | `stats` includes the Lab, the patterns and the charts |
 | 8 | `play` | The solo game and its result |
 | 9 | `party`, `home`, `profile`, `you` | `you` is the `/me` pages |
-| 10 | `app` | Routes, SEO, the old address's move screen, the privacy page. `main.tsx` starts it |
+| 10 | `app` | Routes, loading pages on demand, SEO, the old address's move screen, the privacy page. `main.tsx` starts it |
 | 11 | `prerender` | Renders the public pages to HTML at build time |
 
 - **A feature's calls to the API, with the types they answer with, are in its `api.ts`; what it keeps in this
@@ -84,6 +84,11 @@ Those tests import the Java files by path, so moving or renaming one fails `npm 
 
 ## Routes and prerendering
 
+- **A page loads when it's opened**, with its feature's other pages (`app/lazyPages.ts`). Home, puzzles, the
+  tutorial and the privacy page come with the app: they're what people arrive on. A new page goes in
+  `lazyPages.ts`; importing it in `App.tsx` directly would make every visitor download it.
+- After a deploy, a tab left open asks for files that are gone. `app/loadPage.ts` then reloads the app, once and
+  never offline. If that doesn't help, `PageBoundary` shows the message with Retry, as it does for a page that breaks.
 - `npm run build` prerenders the public pages (home, tutorial, practice and its lessons, privacy) to their
   own HTML (`src/prerender/`, `scripts/prerender.mjs`), plus `404.html` and `sitemap.xml`. `app/seo.ts` holds
   each page's title, description and canonical link, and whether it's indexed. Other routes are served
