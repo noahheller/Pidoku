@@ -5,7 +5,7 @@ How to run, test, build and deploy Pidoku. For an overview of the project, see t
 
 ## Running locally
 
-Requirements: JDK 25, Node 22+, and Docker (for API tests and the container image).
+Requirements: JDK 25, Node 26 (`.nvmrc`), and Docker (for API tests and the container image).
 
 The quickest way to play locally, once `pidoku-api/.env` points at the Neon `dev` branch (see
 [Neon dev branch](#neon-dev-branch)):
