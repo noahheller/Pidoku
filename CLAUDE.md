@@ -45,7 +45,7 @@ and the endpoints in `docs/API.md`.
 
 ## Commands
 
-Requires JDK 25, Node 22+, and Docker for the API tests (Testcontainers).
+Requires JDK 25, Node 26, and Docker for the API tests (Testcontainers).
 
 ```bash
 ./gradlew build                                   # engine + API: compile and all tests (what CI runs)

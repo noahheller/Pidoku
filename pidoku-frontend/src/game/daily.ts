@@ -58,6 +58,12 @@ export function shareLine({ difficulty, dailyDate, elapsedMs, mistakes, autoNote
   return url ? `${line}\n${url}` : line;
 }
 
+/** YYYY-MM-DD in the device's own time zone (toISOString would give the UTC date). */
+export function localDate(now: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 /** The date `days` after a YYYY-MM-DD date (before it, for a negative number). */
 export function addDays(date: string, days: number): string {
   // Worked out at UTC midnight, so daylight saving can't shift it a day.

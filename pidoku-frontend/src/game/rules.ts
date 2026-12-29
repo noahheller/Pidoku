@@ -22,6 +22,12 @@ export interface Rules {
   units: number[][];
 }
 
+/** A row, column or box, 0-based (pidoku-engine's Unit). */
+export interface UnitRef {
+  type: 'row' | 'column' | 'box';
+  index: number;
+}
+
 const cache = new Map<number, Rules>();
 
 export function rulesFor(size: number): Rules {

@@ -1,4 +1,4 @@
-import { canonicalUrl, INDEXED_PATHS, pageMeta, SITE_URL } from '../seo';
+import { canonicalUrl, INDEXED_PATHS, pageMeta, SITE_URL } from '../app/seo';
 
 /**
  * Turning the built index.html into a page's own HTML at build time (see scripts/prerender.mjs):

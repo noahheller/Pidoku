@@ -6,7 +6,7 @@
  *   psql "<prod connection string>" -v ON_ERROR_STOP=1 -f analysis/export.sql   (from the repo root)
  *   node scripts/odds-check.mjs                                                 (from pidoku-frontend)
  *
- * Prints totals only. Run it after changing fitLearning or outlook in src/game/lab.ts.
+ * Prints totals only. Run it after changing fitLearning or outlook in src/stats/lab/lab.ts.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { runnerImport } from 'vite';
@@ -40,7 +40,7 @@ function rows(file) {
   return body.map((r) => Object.fromEntries(head.map((name, i) => [name, r[i]])));
 }
 
-const { module: lab } = await runnerImport('./src/game/lab.ts');
+const { module: lab } = await runnerImport('./src/stats/lab/lab.ts');
 const difficulty = new Map(rows('puzzles.csv').map((p) => [p.id, p.difficulty.toLowerCase()]));
 const players = new Map();
 const seen = new Set();

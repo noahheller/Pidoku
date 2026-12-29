@@ -97,7 +97,7 @@ migrations first, then the API to Cloud Run, then the frontend to Firebase Hosti
 
 ## Quick start
 
-Requirements: JDK 25, Node 22+, and Docker (for API tests and the container image).
+Requirements: JDK 25, Node 26, and Docker (for API tests and the container image).
 
 ```bash
 ./gradlew build                                  # build and test the engine and API

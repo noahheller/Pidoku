@@ -349,8 +349,9 @@ Decisions made while building it:
   somewhere (from its midnight at UTC+14 to its midnight at UTC-12). That stops a missed day being
   filled in later through an old daily's share link, and stops an attempt from before the puzzle
   was a daily (the pool problem in Open items) from counting.
-- The home screen shows the streak only for players who've seen a result before (it's cached in
-  localStorage), so first-time visitors still aren't signed in on page load.
+- The home screen asks for the streak only in a browser that has signed in before, so first-time
+  visitors still aren't signed in on page load. (Until 2026-12-29 only once a result had been seen, which
+  hid it after signing in to a Google account that already had a player.)
 - Late solves: `completed_at` is the solve time the client claims (arrival minus `lateByMs`), never
   before `started_at`, and `elapsed_ms` runs from start to that. `late` is true when `lateByMs` is
   over 0. Solves queued before this change have no solve time, so they're sent without
@@ -431,7 +432,7 @@ Decisions made while building it:
   with no mistakes). Both use each player's first solve, so a clean replay after a messy first solve
   doesn't make the clean board. The switch is remembered like Everyone/Friends.
 - **Fun facts, cheap on the database.** Worked out in the browser from the leaderboard response
-  (`game/leaderboardStats.ts`): "Faster than N% of solvers", your place among friends, the gap to
+  (`leaderboard/leaderboardStats.ts`): "Faster than N% of solvers", your place among friends, the gap to
   the players either side, and "photo finish" for times under a second apart. An extra column in
   the same ranking query: the fastest clean solve, returned even when beyond the top 50. (A "first
   to finish" highlight was here too, removed in Nov 2026.) Friends' current
@@ -678,7 +679,7 @@ detailed about themselves.
 **Built 2026-12-23, branch `player-stats-page`.** Nothing new is collected or stored: it all comes from
 `attempts`, `puzzles` and the solves already kept for supporters.
 - **Where the sums are done.** `GET /api/players/me/stats/solves` sends a row per finished puzzle and
-  the browser does the rest (`game/solveStats.ts`, `tuning.ts`, `lab.ts`, `digitStats.ts`, `piDigits.ts`),
+  the browser does the rest (`stats/solveStats.ts` and `tuning.ts`; `stats/lab/lab.ts`, `digitStats.ts` and `piDigits.ts`),
   so filters and settings ask for nothing. The server still decides which solve counts, as leaderboards
   do. The old `GET /api/players/me/stats` was kept for pages opened before this, and removed 2026-12-26.
 - **Everyone** gets `/me/stats`: play time (a calendar, by difficulty), when they play, times solve by solve
@@ -760,7 +761,7 @@ Every friendship is now a request the other player accepts. Friendships made bef
 A host opens a party at `/party`, sends its link (`/r/{code}`), and everyone plays the same 1 to 3
 pool puzzles from the same moment, either racing or on shared boards.
 - **Hosting.** Needs Google; 3 parties a rolling week for everyone (`PartyService.FREE_PARTIES`,
-  mirrored in `pidoku-frontend/src/game/party.ts`), unlimited for supporters. A party counts when
+  mirrored in `pidoku-frontend/src/party/party.ts`), unlimited for supporters. A party counts when
   it starts, so lobbies that never start are free. This replaced the earlier "supporters only"
   idea, which would have needed one supporter per friend group. Anyone with the link can join.
 - **Lobby.** Up to 8, closes after 30 minutes unstarted; one open lobby per host. The host
@@ -1025,7 +1026,7 @@ to get one solved. Worked out per request (one human solve), so no table, migrat
 
 **Your solve, as built (2026-12-14).** The breakdown now sets the player's own solve against the
 solver's. Every browser records a full log of each solve of an API puzzle in IndexedDB
-(`game/moveLog.ts`, `game/solveHistory.ts`, `useMoveLog`): digits, erases, notes and hint steps on
+(`game/moveLog.ts`, `storage/solveHistory.ts`, `useMoveLog`): digits, erases, notes and hint steps on
 the game clock, diffed from board to board so undo, auto notes and sync need no special cases.
 The completion carries the digits and hint times, and the server keeps them for players who are
 supporters at that moment (`attempt_placements`, V22). The breakdown's `POST` sends the browser's

@@ -2,11 +2,11 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import './index.css'
-import App from './App.tsx'
-import { loadPractice } from './practiceLoader'
-import { warmUpApi } from './api/client'
-import { applyCosmetics } from './components/cosmetics'
-import { takeMoveArrival } from './components/useDomainMove'
+import App from './app/App.tsx'
+import { loadPractice } from './app/lazyPages'
+import { warmUpApi } from './api/http'
+import { applyCosmetics } from './player/cosmetics'
+import { takeMoveArrival } from './app/useDomainMove'
 
 // The site moved to pidoku.com: a browser with nothing to lose on the old address goes straight there.
 const leaving = takeMoveArrival()

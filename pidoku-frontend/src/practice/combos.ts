@@ -1,6 +1,7 @@
-import type { ApiComboLesson, ApiComboStage, ExplainedMove } from '../api/client';
-import { gradeLocally, type DrillAnswer, type DrillMove, type Verdict } from '../game/practice';
+import type { ExplainedMove } from '../game/hints';
+import type { ApiComboLesson, ApiComboStage } from './api';
 import type { LessonBoard } from './lessons';
+import { gradeLocally, type DrillAnswer, type DrillMove, type Verdict } from './practice';
 
 /**
  * Combo lessons, a thank-you for supporters: an elimination technique, then the single it leaves,

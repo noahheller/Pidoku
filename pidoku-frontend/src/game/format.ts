@@ -33,3 +33,13 @@ export function capitalize(text: string): string {
 export function formatDate(date: string): string {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
 }
+
+/** "November 17, 2026" for a timestamp: the day it was where the player is, in their locale. */
+export function formatDay(timestamp: string): string {
+  return new Date(timestamp).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+}
+
+/** What a player is called: their name, or "Anonymous" until they pick one. */
+export function nameOrAnonymous(displayName: string | null): string {
+  return displayName ?? 'Anonymous';
+}

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import easyJson from '../puzzles/02-easy.json';
-import { bundledPuzzles } from '../puzzles';
 import { parsePuzzleJson, PuzzleFormatError } from './puzzleFile';
 
 const fallback = { name: 'Test' };
@@ -16,16 +15,6 @@ describe('parsePuzzleJson', () => {
     expect(puzzle.hardestStrategy).toBe(easyJson.solveTrace.hardestStrategy);
     expect(puzzle.dependency).toBe(easyJson.solveTrace.dependency);
     expect(puzzle.id).toMatch(/^custom-/);
-  });
-
-  it('loads all bundled puzzles with names from their file names', () => {
-    expect(bundledPuzzles.map((p) => p.name)).toEqual(['Trivial', 'Easy', 'Medium', 'Hard', 'Expert', 'Fiendish']);
-  });
-
-  it('ties bundled ids to their grid so a regenerated file gets fresh progress', () => {
-    const easy = bundledPuzzles.find((p) => p.name === 'Easy')!;
-    expect(easy.id).toMatch(/^bundled-02-easy-[0-9a-z]+$/);
-    expect(new Set(bundledPuzzles.map((p) => p.id)).size).toBe(bundledPuzzles.length);
   });
 
   it('reads older engine output that has no dependency metric', () => {

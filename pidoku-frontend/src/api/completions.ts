@@ -1,5 +1,6 @@
-import { loadPendingCompletions, savePendingCompletions, type PendingCompletion } from '../game/storage';
-import { completeAttempt, isRefusedForGood, type Attempt } from './client';
+import { read, write } from '../storage/local';
+import { completeAttempt, type Attempt } from './attempts';
+import { isRefusedForGood } from './http';
 
 /**
  * Tells the API a puzzle was solved, and keeps trying if it can't be told right now (offline, the
@@ -12,6 +13,7 @@ import { completeAttempt, isRefusedForGood, type Attempt } from './client';
  * solve as late, so a dropped connection doesn't cost the player their time.
  */
 
+const PENDING_COMPLETIONS_KEY = 'pidoku:pending-completions';
 /** Old solves are dropped beyond this, so storage can't grow without limit. */
 const MAX_PENDING = 20;
 
@@ -42,6 +44,31 @@ export type CompletionResult =
    * has no start time to measure from and there's nothing to send, now or later.
    */
   | { status: 'not-started' };
+
+/** A solved puzzle the API hasn't been told about yet. */
+export interface PendingCompletion {
+  attemptId: number;
+  grid: number[];
+  mistakes: number;
+  /** The game's own timer. Missing from solves saved before it was recorded. */
+  activeMs?: number;
+  /** When it was solved (Date.now()), so the API can take the delay off the time. Missing from solves saved before milestone 4. */
+  solvedAt?: number;
+  /** The player used Auto notes. */
+  autoNotesUsed?: boolean;
+  /** The solve's digits and hint times, as logged in this browser. */
+  placements?: [number, number, number][];
+  hints?: number[];
+}
+
+export function loadPendingCompletions(): PendingCompletion[] {
+  const pending = read<PendingCompletion[]>(PENDING_COMPLETIONS_KEY);
+  return Array.isArray(pending) ? pending : [];
+}
+
+export function savePendingCompletions(pending: PendingCompletion[]): void {
+  write(PENDING_COMPLETIONS_KEY, pending);
+}
 
 /** Completes the attempt `started` resolves to, with the solved grid. */
 export async function recordCompletion(started: Promise<Attempt | null>, solve: Solve, now: () => number = Date.now): Promise<CompletionResult> {
