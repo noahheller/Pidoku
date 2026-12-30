@@ -47,14 +47,16 @@ test('a hint shows where to look, what to look for, then the answer, and each st
 
   await fill(page, hard);
   await expect(page.getByRole('heading', { name: 'Solved!' })).toBeVisible();
-  await expect(page.getByText('Ranked as')).toBeVisible();
+  const ranked = /Ranked as ([\d:]+)/.exec(await page.getByText('Ranked as').innerText())![1];
   await expect(page.getByLabel('Share line')).toContainText('+1:42 1✗ (3 hints)');
   // On the leaderboard, with the time added.
   const you = page.getByRole('list', { name: /^Everyone/ }).getByRole('listitem').filter({ has: page.getByTitle('+1:42 for mistakes and hints') });
   await expect(you.first()).toBeVisible();
 
-  // Recent on the home screen shows it too.
+  // The home screen's cards show that same time, with the penalty in it.
   await page.goto('/');
-  await expect(page.getByRole('region', { name: 'Recent' }).getByRole('button', { name: /Daily Hard/ })).toContainText('+1:42');
+  for (const name of ['Today', 'Recent']) {
+    await expect(page.getByRole('region', { name }).getByRole('button', { name: /Daily Hard/ })).toContainText(`Solved · ${ranked}`);
+  }
   await context.close();
 });

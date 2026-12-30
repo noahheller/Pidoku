@@ -858,8 +858,9 @@ Streaks are the reason to come back, but nothing reminds a player that today's i
   at. A wrong digit hides it until it's fixed. While the hinted move can still be made, the server
   keeps hinting it, even if a correct digit elsewhere made another move easier, so the next tap
   carries on to the next step instead of starting over.
-- Recent shows the penalty in yellow next to each time: for an unfinished puzzle, its mistakes so
-  far plus its hints.
+- On the home screen, a solved puzzle's time has the penalty in it, on Today's cards and in Recent:
+  the time the leaderboards rank. An unfinished puzzle in Recent shows the penalty so far in yellow
+  next to its time, for its mistakes and hints.
 
 The plan, as written before building it:
 

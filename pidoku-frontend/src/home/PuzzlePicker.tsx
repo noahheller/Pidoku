@@ -7,17 +7,19 @@ import { fetchIncomingRequestCount } from '../friends/api';
 import { DAILY_DIFFICULTIES, DIFFICULTIES, type Difficulty } from '../game/difficulty';
 import { formatDate, formatPenalty, formatTime } from '../game/format';
 import { canAutoNote } from '../game/game';
+import { rankedMs } from '../game/penalties';
 import type { PuzzleDef } from '../game/puzzleFile';
 import { PI_DIGITS } from '../game/rules';
 import { strategyName } from '../game/strategies';
 import type { OnPlay } from '../play/opening';
 import { clearProgress, clearResult, loadProgress, saveProgress, saveResult } from '../storage/progress';
 import { Spinner } from '../ui/Spinner';
-import { fetchDailySummary, fetchRecent, type DailyStats } from './api';
+import { fetchDailySummary, fetchRecent, type DailyStats, type YourSolve } from './api';
 import { cardStats, solvedElsewhere } from './dailyStats';
 import { pickRandom } from './random';
 import { localEntries, recentList, serverEntries, solvedFromServer } from './recent';
 import { StreakBadge } from './StreakBadge';
+import { solvedMs } from './times';
 import { useDaily } from './useDaily';
 
 interface PuzzlePickerProps {
@@ -198,7 +200,7 @@ function PuzzleList({ puzzles, onPlay, summary }: PuzzleListProps) {
             <span className="text-lg font-semibold">{puzzle.name}</span>
             {!puzzle.dailyDate && <Technique strategy={puzzle.hardestStrategy} />}
             {summary && <SolvedBy summary={summary} difficulty={puzzle.difficulty} />}
-            <ProgressBadge id={puzzle.id} solvedMs={summary && statsFor(summary, puzzle.difficulty)?.yours?.elapsedMs} />
+            <ProgressBadge puzzle={puzzle} yours={summary && statsFor(summary, puzzle.difficulty)?.yours} />
           </button>
         </li>
       ))}
@@ -308,12 +310,12 @@ function RandomPuzzle({ onPlay }: { onPlay: OnPlay }) {
   );
 }
 
-/** @param solvedMs for a daily solved on any device, the solve's time (see DailyStats.yours) */
-function ProgressBadge({ id, solvedMs }: { id: string; solvedMs?: number }) {
-  const progress = loadProgress(id);
-  if (!progress?.completed && solvedMs !== undefined) return <span className="text-xs font-semibold text-success">Solved · {formatTime(solvedMs)}</span>;
+/** @param yours for a daily solved on any device, the player's solve (see DailyStats.yours) */
+function ProgressBadge({ puzzle, yours }: { puzzle: PuzzleDef; yours?: YourSolve | null }) {
+  const progress = loadProgress(puzzle.id);
+  const solved = solvedMs(puzzle, progress, yours);
+  if (solved !== null) return <span className="text-xs font-semibold text-success">Solved · {formatTime(solved)}</span>;
   if (!progress) return <span className="text-xs font-semibold text-base-content/60">New</span>;
-  if (progress.completed) return <span className="text-xs font-semibold text-success">Solved · {formatTime(progress.elapsedMs)}</span>;
   return <span className="text-xs font-semibold text-primary">In progress · {formatTime(progress.elapsedMs)}</span>;
 }
 
@@ -356,8 +358,7 @@ function Recent({ local, onPlay }: { local: PuzzleDef[]; onPlay: (p: PuzzleDef) 
               {!puzzle.dailyDate && <Technique strategy={puzzle.hardestStrategy} />}
               {completed ? (
                 <span className="text-xs font-semibold text-success">
-                  Solved{timeMs !== null && ` · ${formatTime(timeMs)}`}
-                  {timeMs !== null && penaltyMs > 0 && <span className="text-warning"> {formatPenalty(penaltyMs)}</span>}
+                  Solved{timeMs !== null && ` · ${formatTime(rankedMs({ elapsedMs: timeMs, penaltyMs }))}`}
                   {canAutoNote(puzzle) && <span className="font-normal text-base-content/60">{autoNotesUsed ? ' · Auto notes' : ' · No auto notes'}</span>}
                 </span>
               ) : (
