@@ -66,7 +66,7 @@ export function standing(board: Leaderboard): string | null {
   const clean = board.cleanOnly ? ' clean' : '';
   if (board.friendsOnly) {
     if (board.total <= 1) return null;
-    return `You're ${ordinal(you.rank)} of ${board.total} among you and your friends${clean ? ' on clean solves' : ''}.`;
+    return `You're ${ordinal(you.rank)} of ${board.total} among your friends${clean ? ' on clean solves' : ''}.`;
   }
   const tied = board.entries.filter((e) => e.rank === you.rank).length || 1;
   const percent = fasterThanPercent(you.rank, board.total, tied);

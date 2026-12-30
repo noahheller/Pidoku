@@ -116,7 +116,7 @@ function WhenCard({ solves }: { solves: readonly StatsSolve[] }) {
           />
         </div>
       </div>
-      <p className="text-xs text-base-content/60">By when you finished each puzzle, in this device&apos;s time zone.</p>
+      <p className="text-xs text-base-content/60">{busiest} is your busiest day.</p>
     </Card>
   );
 }

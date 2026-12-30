@@ -373,7 +373,7 @@ describe('a game carried on from another device', () => {
   it('is picked up when it is newer than what this browser has', async () => {
     onServer('2026-12-26T11:59:00Z');
     await open();
-    expect(screen.getByText('Carried on from where you left off on another device.')).toBeTruthy();
+    expect(screen.getByText('Picked up where you left off on another device.')).toBeTruthy();
     expect(cellText(FIRST)).toBe('6');
     expect(time()).toBe('1:05');
     // Two mistakes (48 s) and a hint (10 s).

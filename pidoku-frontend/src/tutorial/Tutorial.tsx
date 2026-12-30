@@ -125,12 +125,12 @@ export function Tutorial({ onDone, doneLabel, onBack }: TutorialProps) {
                   {hint && <p className="flex items-start gap-1.5 text-sm"><Lightbulb className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" /> {hint}</p>}
                   {wrong && (
                     <p role="alert" className="flex items-start gap-1.5 text-sm text-error">
-                      <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> That's not it: a wrong digit shows in red and counts as a mistake. Tap Erase or Undo, then try again.
+                      <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> That's not it. Tap Erase or Undo, then try again.
                     </p>
                   )}
                   {writingNotes && !wrong && (
                     <p className="flex items-start gap-1.5 text-sm text-secondary">
-                      <Pencil className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> Notes is on, so digits go in as notes. Turn it off to write one.
+                      <Pencil className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> Notes is on. Turn it off to write a digit.
                     </p>
                   )}
                 </div>

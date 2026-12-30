@@ -55,7 +55,7 @@ function Back() {
 function SignInNeeded({ onSignedIn }: { onSignedIn: () => void }) {
   return (
     <SignInCard icon={Lock} title="Sign in to see profiles" wholePage onSignedIn={onSignedIn}>
-      Other players' profiles are for players signed in with Google. Signing in also keeps your streak and times safe, and lets you play on any device.
+      Sign in with Google to see other players' profiles.
     </SignInCard>
   );
 }

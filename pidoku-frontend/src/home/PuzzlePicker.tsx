@@ -105,10 +105,9 @@ export function PuzzlePicker({ bundled, recent, onPlay }: PuzzlePickerProps) {
       {/* Bundled puzzles are the offline fallback: only shown when the API can't be reached. */}
       {daily.state.status === 'failed' && (
         <section aria-labelledby="offline-title">
-          <h2 id="offline-title" className="text-lg font-semibold">
+          <h2 id="offline-title" className="mb-3 text-lg font-semibold">
             Offline puzzles
           </h2>
-          <p className="mb-3 text-sm text-base-content/60">These come with the game, so they work without a connection.</p>
           <PuzzleList puzzles={bundled} onPlay={onPlay} />
         </section>
       )}
@@ -285,7 +284,7 @@ function RandomPuzzle({ onPlay }: { onPlay: OnPlay }) {
       <h2 id="random-title" className="text-lg font-semibold">
         Random puzzle
       </h2>
-      <p className="mb-3 text-sm text-base-content/60">A puzzle you haven't played yet, at the difficulty you pick.</p>
+      <p className="mb-3 text-sm text-base-content/60">A new puzzle at any difficulty.</p>
       <div className="flex flex-wrap gap-2">
         {DIFFICULTIES.map((difficulty) => (
           <button

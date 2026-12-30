@@ -34,8 +34,7 @@ export function StartScreen({ puzzle, timeToBeat, onStart }: { puzzle: PuzzleDef
           </p>
         )}
         <p className="text-base-content/80">
-          The clock starts when you press Start. It runs while the puzzle is on screen and pauses when you go back to
-          Puzzles or switch to another tab. The clock resumes when you return to the puzzle.
+          The clock starts when you press Start. It pauses when you leave the puzzle or switch tabs, and resumes when you come back.
         </p>
         <button type="button" className="btn btn-primary btn-lg w-full" onClick={onStart} autoFocus>
           <Play className="size-5" aria-hidden="true" /> Start

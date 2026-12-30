@@ -231,7 +231,7 @@ test('drills open once the lesson is done, then come from the server, a few a da
 
   await expect(page.getByText('That was your last free drill for now')).toBeVisible();
   await page.getByRole('button', { name: 'Next drill' }).click();
-  await expect(page.getByRole('heading', { name: /free drills for now/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /No free drills left/ })).toBeVisible();
 
   await page.getByRole('link', { name: 'Practice', exact: true }).first().click();
   await expect(page.getByText(/No free drills left for now: the next comes/)).toBeVisible();

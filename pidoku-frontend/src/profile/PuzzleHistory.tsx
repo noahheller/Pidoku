@@ -46,9 +46,7 @@ export function PuzzleHistory({ profile, onPlay }: { profile: PlayerProfile; onP
           )}
         </div>
         {!visible ? (
-          <p className="text-sm text-base-content/60 wrap-anywhere">
-            {profile.historyVisibility === 'friends' ? `${name} only shows their puzzle history to friends.` : `${name} keeps their puzzle history to themselves.`}
-          </p>
+          <p className="text-sm text-base-content/60 wrap-anywhere">{name}'s puzzle history is private.</p>
         ) : (
           <>
             <HistoryCaption profile={profile} inCommon={inCommon} />
@@ -112,7 +110,7 @@ function EmptyHistory({ profile, inCommon }: { profile: PlayerProfile; inCommon:
   }
   return (
     <p className="text-sm text-base-content/60 wrap-anywhere">
-      {profile.you ? "None of your friends has solved one of your puzzles yet." : `You and your friends haven't solved any of ${name}'s puzzles yet.`}{' '}
+      {profile.you ? "None of your friends have solved one of your puzzles yet." : `You and your friends haven't solved any of ${name}'s puzzles yet.`}{' '}
       <Link to="/friends" className="link link-primary inline-flex items-center gap-1">
         <UserPlus className="size-4" aria-hidden="true" /> Add friends
       </Link>

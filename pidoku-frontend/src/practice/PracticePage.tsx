@@ -31,15 +31,15 @@ export function PracticePage() {
   return (
     <SubPage back={{ to: '/', label: 'Puzzles' }} icon={Dumbbell} title="Practice">
       <p className="text-base-content/70">
-        Learn strategies to solve Pidoku puzzles. They aren't only for solving: they're also used to rate how difficult a puzzle is, so knowing them tells you what you're up against.
+        Learn the strategies that solve Pidoku puzzles. They also decide how hard a puzzle is rated.
       </p>
       <p className="text-base-content/70">
-        Each lesson is free and provides: what to look for, a worked example, and three boards to try. Each lesson also has drills which are boards from
-        real puzzles where the next move needs the technique. Finish a lesson to unlock its drills.
+        Every lesson is free: what to look for, a worked example, and three boards to try. Finish a lesson to unlock its drills, which are boards from
+        real puzzles where the next move needs that technique.
       </p>
       <IntroLink />
       {state.status === 'loading' && <Loading />}
-      {state.status === 'failed' && <Failed message={`${state.message} Lessons still work; drills need the server.`} onRetry={reload} />}
+      {state.status === 'failed' && <Failed message={`${state.message} Lessons still work, but drills need the server.`} onRetry={reload} />}
       {state.status === 'loaded' && <Allowance practice={state.value} />}
       {TIERS.map((tier) => {
         const lessons = LESSONS.filter((l) => l.tier === tier.id);
@@ -74,8 +74,8 @@ function Combos({ practice }: { practice: Practice }) {
         </span>
       </h2>
       <p className="text-sm text-base-content/70">
-        In a real solve, a single strategy rarely is enough. Most of the time an elimination technique is useful because it often leaves a single. Each combo lesson is a technique, followed by the single it leaves.
-        {!practice.supporter && ' Thank-you for supporting Pidoku.'}
+        One technique is rarely enough in a real solve. Each combo lesson teaches a technique, then the single it leaves behind.
+        {practice.supporter && ' Thank you for supporting Pidoku.'}
       </p>
       {!practice.supporter && KOFI_URL !== null && (
         <Link to="/me/support" className="link link-secondary inline-flex w-fit items-center gap-1 text-sm">

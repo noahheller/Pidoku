@@ -85,8 +85,8 @@ export function YourTimes({ data, now }: { data: PlayerSolves; now: Date }) {
           </label>
         </div>
         <p className="text-xs text-base-content/60">
-          Each puzzle&apos;s first solve counts.{' '}
-          {kind === 'total' ? "Total times include the leaderboards' penalties for mistakes and hints." : "Raw times are the game's clock alone, without the penalties for mistakes and hints."}{' '}
+          Only your first solve of each puzzle counts.{' '}
+          {kind === 'total' ? 'Total times include penalties for mistakes and hints.' : 'Raw times leave out penalties for mistakes and hints.'}{' '}
           {includeAssisted ? 'Solves with hints or auto notes are counted.' : 'Solves with hints or auto notes are left out.'}
         </p>
       </section>
@@ -152,7 +152,7 @@ function SplitCard({ solves }: { solves: readonly StatsSolve[] }) {
           </div>
         ))}
       </dl>
-      <p className="text-xs text-base-content/60">Mistakes and hints are the time they added on the leaderboards.</p>
+      <p className="text-xs text-base-content/60">Mistakes and hints show the time they added.</p>
     </Card>
   );
 }

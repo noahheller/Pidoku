@@ -599,7 +599,7 @@ attempt's board, notes, mistakes and game timer (`attempts.progress` JSONB and
 `progress_updated_at`, V9; the API checks the board fits the puzzle). The game sends it at most
 every 10 s while the board changes, and with `keepalive` when the page is hidden or closed or the
 player leaves. `POST /api/attempts` hands it back; the game takes it if it's newer than this
-browser's copy (local saves now carry `savedAt`) and says "Carried on from where you left off on
+browser's copy (local saves now carry `savedAt`) and says "Picked up where you left off on
 another device." Last write wins. Restarting or solving clears it.
 
 **Recent** in place of "Your puzzles": the last 10 puzzles, unfinished first ("Continue", with

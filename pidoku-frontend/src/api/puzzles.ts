@@ -1,7 +1,7 @@
 import type { Difficulty } from '../game/difficulty';
 import { capitalize } from '../game/format';
 import type { PuzzleDef } from '../game/puzzleFile';
-import { ApiError, request } from './http';
+import { ApiError, request, SERVER_ERROR } from './http';
 
 /** A puzzle as the API sends it (pidoku-api's PuzzleResponse). */
 export interface ApiPuzzle {
@@ -48,7 +48,7 @@ export async function fetchByShareCode(shareCode: string, signal?: AbortSignal):
 export function toPuzzleDef(puzzle: ApiPuzzle, name = `${puzzle.dailyDate ? 'Daily ' : ''}${capitalize(puzzle.difficulty)}`): PuzzleDef {
   const cells = puzzle.size * puzzle.size;
   if (puzzle.givens?.length !== cells || puzzle.solution?.length !== cells) {
-    throw new ApiError('The server sent a puzzle in an unexpected format.', null);
+    throw new ApiError(SERVER_ERROR, null);
   }
   return {
     // Share codes are unique and stable, so saved progress finds the puzzle again.

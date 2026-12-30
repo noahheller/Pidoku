@@ -44,7 +44,7 @@ export function YouPage() {
                   Keep your progress
                 </h2>
                 <p className="text-sm text-base-content/70">
-                  Your streak and times live only in this browser, so clearing its data loses them. Sign in with Google to keep them and play on other devices too.
+                  Your streak and times are only saved in this browser. Sign in with Google to keep them and play on other devices.
                 </p>
                 <GoogleButton
                   className="btn btn-plain w-fit"
@@ -59,12 +59,12 @@ export function YouPage() {
 
           <nav aria-label="You">
             <ul className="list rounded-box border border-base-300 bg-base-100 p-1 shadow-sm">
-              <MenuRow to="/me/stats" icon={BarChart3} title="Your stats" detail="Your play time, your times and your π odometer. Only you see them." />
+              <MenuRow to="/me/stats" icon={BarChart3} title="Your stats" detail="Your play time, your times and your π odometer." />
               {state.player.supporterSince !== null && (
-                <MenuRow to="/me/stats/lab" icon={FlaskConical} title="The Lab" detail="Your learning curve, your odds, and π from your own solves. Only you see it." />
+                <MenuRow to="/me/stats/lab" icon={FlaskConical} title="The Lab" detail="Your learning curve, your odds, and π from your own solves." />
               )}
               {state.player.supporterSince !== null && (
-                <MenuRow to="/me/patterns" icon={Compass} title="Your patterns" detail="What you get past on your own, and what keeps holding you up. Only you see them." />
+                <MenuRow to="/me/patterns" icon={Compass} title="Your patterns" detail="What you get past on your own, and what keeps holding you up." />
               )}
               <MenuRow to={`/players/${state.player.id}`} icon={IdCard} title="Your profile" detail={`What others see · ${VISIBILITY[state.player.profileVisibility].label}`} />
               <MenuRow to="/me/look" icon={Palette} title="Look & feel" detail="Board theme, ink, digits and solve celebration" />
@@ -137,7 +137,7 @@ function NameForm({ player, onSaved }: { player: Player; onSaved: (player: Playe
   return (
     <form className="grid gap-2" onSubmit={save}>
       <label htmlFor="profile-name" className="text-sm text-base-content/70">
-        What friends and leaderboards show. {player.displayName === null && "Until you pick one, you show as Anonymous (or your Google account's name, once you sign in with Google)."}
+        The name friends and leaderboards show. {player.displayName === null && "Until you pick a name, you show up as Anonymous, or by your Google account's name if you sign in."}
       </label>
       <div className="flex gap-2">
         {/* text-base (16px) so iOS doesn't zoom in when the field is focused. */}
@@ -157,7 +157,7 @@ function NameForm({ player, onSaved }: { player: Player; onSaved: (player: Playe
       <ErrorText>{error}</ErrorText>
       {saved && (
         <p className="text-sm text-success" role="status">
-          Saved. Friends and leaderboards show this name.
+          Saved.
         </p>
       )}
     </form>

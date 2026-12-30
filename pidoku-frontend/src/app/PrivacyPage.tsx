@@ -16,7 +16,7 @@ export function PrivacyPage() {
           <ShieldCheck className="size-6 text-primary" aria-hidden="true" /> Privacy
         </h1>
         <p className="text-base-content/80">
-          Pidoku is a free puzzle game. Made for my amazing girlfriend. It keeps only what it needs for streaks, friends and leaderboards, and a few game events to learn what to improve. There are no
+          Pidoku is a free puzzle game, made for my amazing girlfriend. It keeps only what it needs for streaks, friends and leaderboards, and a few game events to learn what to improve. There are no
           ads, no third-party analytics and no tracking cookies, and nothing is sold or shared for marketing.
         </p>
         <p className="text-sm text-base-content/60">Last updated {UPDATED}.</p>
@@ -49,7 +49,7 @@ export function PrivacyPage() {
           Ko-fi handles the payment; Pidoku doesn't keep your name, email, message or the amount from Ko-fi. Your code is deleted once it's used, or after 30 days.
         </Item>
         <Item name="Games in progress">
-          Once you've started a puzzle, its board is saved to your account every few seconds, so you can carry on on another device. It's cleared when you finish.
+          Once you've started a puzzle, its board is saved to your account every few seconds, so you can continue on another device. It's cleared when you finish.
         </Item>
         <Item name="How supporters solved a puzzle">
           If you're a supporter when you finish a puzzle, the digits you wrote and erased, and when, are kept with your account, so you can compare your solve with the solver's
@@ -105,7 +105,7 @@ export function PrivacyPage() {
           <Link to="/me/account" className="link link-primary">
             You › Account &amp; privacy
           </Link>
-          , choose <strong>Delete my account</strong>. It deletes right away and for good your name, friends and friend requests, every solve and game in progress (so your times leave the leaderboards), your
+          , choose <strong>Delete my account</strong>. This permanently deletes your name, friends and friend requests, every solve and game in progress (so your times leave the leaderboards), your
           place in parties, your game events, the record of how you solved puzzles, your supporter code and tip records, your sign-in, and
           Pidoku's data in that browser. Database backups can hold a copy for a short while until they expire.
         </p>
@@ -114,7 +114,7 @@ export function PrivacyPage() {
           Google, that also loses your account.
         </p>
         <p>
-          Can't get to your account any more, or have a question? Email{' '}
+          Can't get into your account anymore, or have a question? Email{' '}
           <a href={`mailto:${CONTACT}`} className="link link-primary">
             {CONTACT}
           </a>{' '}

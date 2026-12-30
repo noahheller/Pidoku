@@ -149,7 +149,7 @@ function CoopBoard({ party, coop, connection, onLeave }: { party: PartyState; co
   const penalty = party.members.reduce((n, m) => n + m.penaltyMs, 0);
 
   const leave = () => {
-    if (confirm('Leave this party? Your team carries on without you, and you can’t come back.')) onLeave();
+    if (confirm('Leave this party? Your team will keep playing, and you can’t come back.')) onLeave();
   };
 
   return (
@@ -175,8 +175,8 @@ function CoopBoard({ party, coop, connection, onLeave }: { party: PartyState; co
         <Controls state={state} dispatch={play} restart={false} />
         <PartyProgress party={party} />
         <p className="text-sm text-base-content/60">
-          Right digits show up for everyone. Wrong ones stay on your board and add to the team's time.{' '}
-          {sharing ? 'Notes are shared: everyone sees and edits the same ones.' : 'Your notes are yours alone.'}
+          Correct digits show up for everyone. Wrong ones stay on your board and add to the team's time.{' '}
+          {sharing ? 'Notes are shared: everyone sees and edits the same ones.' : 'Only you see your notes.'}
         </p>
         <button type="button" className="btn btn-ghost btn-sm w-fit text-base-content/70" onClick={leave}>
           <Flag className="size-4" aria-hidden="true" /> Leave

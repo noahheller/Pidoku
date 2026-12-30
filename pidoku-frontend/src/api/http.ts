@@ -9,6 +9,8 @@ import { idToken } from './auth';
 
 const BUSY = 'The Pidoku server is busy. Try again in a moment.';
 const UNREACHABLE = "Couldn't reach the Pidoku server. Check your connection and try again.";
+/** For what's a bug on the server's side: its details mean nothing to a player. */
+export const SERVER_ERROR = 'Something went wrong on the Pidoku server. Try again in a moment.';
 
 /** A failed API call, with a message fit to show the player. */
 export class ApiError extends Error {
@@ -70,7 +72,7 @@ export async function request<T>(url: string, { method = 'GET', body, token, sig
     try {
       return (await response.json()) as T;
     } catch {
-      throw new ApiError('The server sent a response that isn’t valid JSON.', response.status);
+      throw new ApiError(SERVER_ERROR, response.status);
     }
   }
   if (response.status === 503) throw new ApiError(unavailableMessage, 503);
@@ -78,7 +80,7 @@ export async function request<T>(url: string, { method = 'GET', body, token, sig
   // when the API is down or doesn't answer: to the player that's the same as no connection.
   if (response.status === 502 || response.status === 504) throw new ApiError(UNREACHABLE, response.status);
   // Other server errors are bugs; their details mean nothing to a player.
-  if (response.status >= 500) throw new ApiError('Something went wrong on the Pidoku server. Try again in a moment.', response.status);
+  if (response.status >= 500) throw new ApiError(SERVER_ERROR, response.status);
   const problem = await problemBody(response);
   const detail = typeof problem?.detail === 'string' ? problem.detail : null;
   throw new ApiError(detail ?? `The server returned an error (${response.status}).`, response.status, problem);

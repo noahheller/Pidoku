@@ -91,7 +91,7 @@ export function LeaderboardView({ title, ...source }: LeaderboardViewProps) {
         )}
       </div>
       <p className="text-xs text-base-content/60">
-        {ranking === 'clean' ? 'Only solves with no mistakes and no hints, fastest first.' : 'Fastest time, plus penalties: 12 s for one mistake, 48 s for two, 1:48 for three…, and up to 90 s per hint.'}
+        {ranking === 'clean' ? 'Only solves with no mistakes and no hints, fastest first.' : 'Ranked by time plus penalties: 12 s for one mistake, 48 s for two, 1:48 for three, and up to 90 s per hint.'}
       </p>
 
       {state.status === 'loading' && <Skeleton />}
@@ -106,7 +106,7 @@ function Board({ board }: { board: Leaderboard }) {
     const what = without(board);
     return board.friendsOnly ? (
       <p className="text-sm text-base-content/60">
-        None of your friends has solved this one{what} yet.{' '}
+        None of your friends have solved this one{what} yet.{' '}
         <Link to="/friends" className="link link-primary inline-flex items-center gap-1">
           <UserPlus className="size-4" aria-hidden="true" /> Add friends
         </Link>
@@ -151,7 +151,7 @@ function Board({ board }: { board: Leaderboard }) {
         </p>
       )}
       <p className="text-xs text-base-content/60">
-        {board.total} {board.total === 1 ? 'player has' : 'players have'} solved it{without(board)}. Each player's first solve counts. Times are time spent on the puzzle: the clock pauses while a player is away.
+        {board.total} {board.total === 1 ? 'player has' : 'players have'} solved it{without(board)}. Only first solves count.
       </p>
       {board.friendsOnly && board.total === 1 && board.you && (
         <p className="text-sm text-base-content/60">
@@ -279,7 +279,7 @@ function Row({ entry, photoFinish, showClean, withPenalty }: { entry: Leaderboar
         {photoFinish && <span className="badge badge-ghost badge-xs whitespace-nowrap">photo finish</span>}
       </span>
       {entry.late && (
-        <span className="relative z-10 text-base-content/50" title="Sent late (offline at the time): the time is partly what their device reported">
+        <span className="relative z-10 text-base-content/50" title="Sent late: they were offline, so part of the time comes from their device.">
           <CloudOff className="size-4" aria-hidden="true" />
           <span className="sr-only">Sent late</span>
         </span>

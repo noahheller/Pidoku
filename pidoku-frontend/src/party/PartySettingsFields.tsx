@@ -5,7 +5,7 @@ import type { PartyMode } from './api';
 import { MAX_PARTY_PUZZLES } from './party';
 
 const MODES: { mode: PartyMode; icon: typeof Swords; title: string; text: string }[] = [
-  { mode: 'race', icon: Swords, title: 'Race', text: 'Everyone gets the same puzzles at the same moment. Fastest to finish wins.' },
+  { mode: 'race', icon: Swords, title: 'Race', text: 'Everyone gets the same puzzles at the same time. Fastest to finish wins.' },
   { mode: 'coop', icon: Handshake, title: 'Co-op', text: 'Everyone fills the same boards together, as a team.' },
 ];
 
@@ -47,7 +47,7 @@ export function PartySettingsFields({ value, onChange }: { value: PartySettings;
               <span className="flex items-center gap-1.5 font-semibold">
                 <NotebookPen className="size-4" aria-hidden="true" /> Share notes
               </span>
-              <span className="text-sm text-base-content/70">Everyone sees and edits the same notes. Off, each player keeps their own.</span>
+              <span className="text-sm text-base-content/70">Everyone sees and edits the same notes. When this is off, each player has their own.</span>
             </span>
           </label>
         )}

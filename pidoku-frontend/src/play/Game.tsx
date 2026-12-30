@@ -140,7 +140,7 @@ function PuzzleGame({ puzzle, replay = false, notice = null, timeToBeat = null, 
       </header>
 
       {notice && <Notice text={notice} />}
-      {attempt.synced && <Notice text="Carried on from where you left off on another device." />}
+      {attempt.synced && <Notice text="Picked up where you left off on another device." />}
 
       {!ready && <StartScreen puzzle={puzzle} timeToBeat={timeToBeat} onStart={() => setReady(true)} />}
 

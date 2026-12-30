@@ -118,7 +118,7 @@ describe('standing', () => {
   });
 
   it('gives your place among friends', () => {
-    expect(standing(board([entry(1, 'A', 100), entry(2, 'Me', 110, true), entry(3, 'C', 120)], { friendsOnly: true }))).toBe("You're 2nd of 3 among you and your friends.");
+    expect(standing(board([entry(1, 'A', 100), entry(2, 'Me', 110, true), entry(3, 'C', 120)], { friendsOnly: true }))).toBe("You're 2nd of 3 among your friends.");
   });
 
   it('is null when you have not solved it or are alone', () => {

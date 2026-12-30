@@ -45,24 +45,22 @@ export function GooglePrompt({ ranked, streak, onSignedIn }: GooglePromptProps) 
       <p className="flex items-center gap-1.5 text-sm text-success" role="status">
         <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
         {state.switched
-          ? 'Signed in. That Google account already had a player, so this browser uses it now, with your games from here added to it.'
+          ? "Signed in. You've played with this Google account before, so your games from this browser were added to it."
           : ranked
             ? "Signed in. You're on the leaderboard for everyone now."
             : 'Signed in. Your streak is saved to your Google account.'}
       </p>
     );
   }
-  const streakLine = keepStreak ? ` It also keeps your ${streak}-day streak safe if this browser's data is cleared.` : '';
   return (
     <div className="grid gap-2 rounded-box bg-base-200 p-3">
       {ranked ? (
         <p className="text-sm">
-          <strong>Sign in to show up on the leaderboard.</strong> Only players signed in with Google are ranked for everyone, which keeps cheaters off it. Until then, only you and your friends see your time.
-          {streakLine}
+          <strong>Sign in to show up on the leaderboard.</strong> Until you sign in with Google, only you and your friends see your time.
         </p>
       ) : (
         <p className="text-sm">
-          <strong>Keep your {streak}-day streak.</strong> It's only saved in this browser for now. Sign in with Google so clearing your browser data doesn't lose it, and to play on other devices.
+          Sign in with Google to keep your {streak}-day streak on all your devices.
         </p>
       )}
       <div className="flex flex-wrap items-start gap-2">

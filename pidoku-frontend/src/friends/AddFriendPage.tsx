@@ -44,7 +44,7 @@ export function AddFriendPage() {
           ) : state.status === 'done' ? (
             <>
               <h1 className="text-2xl font-bold">Request sent</h1>
-              <p className="text-base-content/80 wrap-anywhere">You'll be friends once {name} accepts, and then you'll see each other's times on the Friends leaderboard.</p>
+              <p className="text-base-content/80 wrap-anywhere">Once {name} accepts, you'll see each other's times on the Friends leaderboard.</p>
               <Link to="/" className="btn btn-primary w-full">
                 Play today's puzzles
               </Link>

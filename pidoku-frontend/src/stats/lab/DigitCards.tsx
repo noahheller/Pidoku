@@ -51,17 +51,17 @@ function CurveCard({ solves }: { solves: readonly DigitSolve[] }) {
       </p>
       <Plot
         label="How much of the board you've filled as a solve goes on."
-        x={{ from: 0, to: 1, ticks: [0, 0.25, 0.5, 0.75, 1], text: percent, name: 'Time Elapsed' }}
+        x={{ from: 0, to: 1, ticks: [0, 0.25, 0.5, 0.75, 1], text: percent, name: 'Time elapsed' }}
         y={{ from: 0, to: 1, ticks: [0, 0.5, 1], text: percent }}
         band={points.map((p) => ({ x: p.time, low: p.low, high: p.high }))}
         lines={[{ points: points.map((p) => ({ x: p.time, y: p.filled })), color: 'var(--color-primary)' }]}
         pick={{ along: points.map((p) => p.time), ...picker }}
       />
       <Readout>
-        {at ? `${percent(at.time)} of the way through, you've usually filled ${percent(at.filled)}, and half the time between ${percent(at.low)} and ${percent(at.high)}.` : `From ${curve.solves} solves, each stretched to the same length. Reading the board and filling in notes count as time, so a slow stretch doesn't need to be a hard one.`}
+        {at ? `${percent(at.time)} of the way through, you've usually filled ${percent(at.filled)}, and half the time between ${percent(at.low)} and ${percent(at.high)}.` : `From ${curve.solves} solves. Time spent reading the board and filling in notes counts too.`}
       </Readout>
       <Legend items={[{ label: 'Your usual solve', color: 'var(--color-primary)' }, { label: 'The middle half of them', color: tint(0.25) }]} />
-      <Numbers label="How the board fills up" head={['Time Elapsed', 'Filled', 'Middle half']} rows={points.map((p) => [percent(p.time), percent(p.filled), `${percent(p.low)}–${percent(p.high)}`])} />
+      <Numbers label="How the board fills up" head={['Time elapsed', 'Filled', 'Middle half']} rows={points.map((p) => [percent(p.time), percent(p.filled), `${percent(p.low)}–${percent(p.high)}`])} />
     </Card>
   );
 }
@@ -90,7 +90,7 @@ function SpeedsCard({ solves }: { solves: readonly DigitSolve[] }) {
         {doubled === null
           ? 'Too few digits yet to set the doubled 1s and 5s against the rest.'
           : doubled.verdict === 'unsure'
-            ? "The doubled 1s and 5s against the rest: can't tell. Any difference is within what chance would do."
+            ? "Can't tell yet whether the doubled 1s and 5s take you longer than the rest."
             : `The doubled 1s and 5s take you ${signed(doubled.ratio)} than the rest (likely between ${signed(doubled.verdict === 'slower' ? doubled.low : doubled.high)} and ${signed(doubled.verdict === 'slower' ? doubled.high : doubled.low)}).`}
       </p>
       {digits.some((d) => d.clear) ? (
@@ -119,8 +119,7 @@ function SpeedsCard({ solves }: { solves: readonly DigitSolve[] }) {
         <p className="text-sm">No single digit stands out as slow or quick for you.</p>
       )}
       <p className="text-xs text-base-content/60">
-        From {speeds.solves} solves. Each digit is set against your usual at the same difficulty and the same point of the solve, since anything is quick on a nearly full board. A digit only gets a bar when the gap is more than chance would explain. Hints, slips
-        and filling in notes are left out.
+        From {speeds.solves} solves, compared with your usual speed at the same difficulty and point in the solve. Only gaps too big to be chance get a bar.
       </p>
       <Numbers label="Digit speeds" head={['Digit', 'Typical think', 'Against usual', 'Times']} rows={digits.map((d) => [d.digit, `${(d.paceMs / 1000).toFixed(1)} s`, d.clear ? signed(d.relative) : 'no clear gap', d.count])} />
     </Card>
@@ -145,7 +144,7 @@ function OrderCard({ solves }: { solves: readonly DigitSolve[] }) {
     return (
       <Card title={title}>
         <NotYet>
-          Nowhere in particular, as far as {order.solves} solves can tell: the order you fill cells in looks no different from a shuffled one. If a habit shows up, so will a map of it.
+          No pattern yet: after {order.solves} solves, the order you fill cells in looks random.
         </NotYet>
       </Card>
     );
@@ -202,7 +201,7 @@ function OrderCard({ solves }: { solves: readonly DigitSolve[] }) {
           ))}
         </svg>
       </div>
-      <Readout>{picker.at === null ? `From ${order.solves} solves. The pattern is stronger than chance would make, though any one cell can still be luck.` : `${name(picker.at)}: ${say(picker.at)}.`}</Readout>
+      <Readout>{picker.at === null ? `From ${order.solves} solves. The overall pattern is real, but any one cell could still be luck.` : `${name(picker.at)}: ${say(picker.at)}.`}</Readout>
       <div className="flex items-center gap-2 text-xs text-base-content/70">
         Early
         <span className="h-2 w-28 rounded-full" style={{ background: `linear-gradient(to right, ${tint(1)}, ${tint(0.12)})` }} aria-hidden="true" />

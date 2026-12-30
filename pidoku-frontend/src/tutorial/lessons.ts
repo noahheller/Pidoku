@@ -89,7 +89,7 @@ export const lessons: Lesson[] = [
   {
     kind: 'info',
     title: 'Sudoku with the digits of π',
-    body: `Every row, column and box contains the first nine digits of π: ${PI_DIGITS.slice(0, 9).join(' ')}. \n That means, in each section there are two 1s and two 5s, but no 7s or 8s.\n Row 1 has its 1s and 5s marked.`,
+    body: `Every row, column and box contains the first nine digits of π: ${PI_DIGITS.slice(0, 9).join(' ')}. So each one has two 1s, two 5s, and no 7s or 8s. The 1s and 5s in row 1 are marked.`,
     highlight: { area: firstRow, pattern: firstRow.filter((i) => repeated.includes(tutorialPuzzle.givens[i])), blockers: [], target: null },
   },
   {
@@ -130,13 +130,13 @@ export const lessons: Lesson[] = [
   {
     kind: 'info',
     title: 'Mistakes and undo',
-    body: 'A wrong digit shows in red and counts as a mistake, which shows next to your time when you share. Erase clears the selected cell, and Undo takes back your last move.',
+    body: 'A wrong digit shows in red and counts as a mistake, which adds time on the leaderboard. Erase clears the selected cell, and Undo takes back your last move.',
     highlight: null,
   },
   {
     kind: 'finish',
     title: 'Finish it off',
-    body: 'Fill in the last few cells. Stuck? Show me points at the next step.',
+    body: "Fill in the last few cells. If you're stuck, tap Show me to see the next step.",
   },
 ];
 

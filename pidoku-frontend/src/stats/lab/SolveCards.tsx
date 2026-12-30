@@ -61,7 +61,7 @@ function LearningCard({ fit, own }: { fit: Learning | null; own: number }) {
       </>
     ) : (
       <>
-        Can&apos;t tell yet: your times jump about more than they&apos;ve shifted. Each doubling of your solves could mean anything from {percent(best)} faster to {percent(worst)} slower.
+        Can&apos;t tell yet: your times vary too much. Doubling your solves could mean anything from {percent(best)} faster to {percent(worst)} slower.
       </>
     );
   const top = Math.min(3, Math.max(1.2, ...fit.points.map((p) => p.share)));
@@ -175,8 +175,8 @@ function OddsCard({ fit, own }: { fit: Learning | null; own: readonly StatsSolve
       <details className="text-xs text-base-content/70">
         <summary className="w-fit cursor-pointer">The math</summary>
         <p className="mt-1">
-          The logarithm of your next time, going by your learning curve, follows Student&apos;s t distribution with {fit.df} degrees of freedom. It&apos;s the game&apos;s time before penalties, on a puzzle of
-          middling hardness for its difficulty, solved on your own. It&apos;s an estimate: a hard board or an interrupted evening isn&apos;t in it.
+          The logarithm of your next time, going by your learning curve, follows Student&apos;s t distribution with {fit.df} degrees of freedom. It&apos;s the game&apos;s time before penalties, on an average puzzle for its
+          difficulty, solved on your own. It&apos;s only an estimate.
         </p>
       </details>
     </Card>

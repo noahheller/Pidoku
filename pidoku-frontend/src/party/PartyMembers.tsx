@@ -158,7 +158,7 @@ function Rematch({ party }: { party: PartyState }) {
           <PartyPopper className="size-4" aria-hidden="true" /> Host another party
         </Link>
       </div>
-      {party.host && !rematchCode && <p className="text-sm text-base-content/60">Play again opens a new lobby with the same puzzles’ difficulties. Everyone still here is brought along.</p>}
+      {party.host && !rematchCode && <p className="text-sm text-base-content/60">Play again opens a new lobby with the same difficulties and brings everyone along.</p>}
       {!party.host && party.member && rematchCode === null && party.pollAfterMs !== null && (
         <p className="flex items-center gap-1.5 text-sm text-base-content/60">
           <span className="loading loading-dots loading-xs" aria-hidden="true" /> If the host starts a rematch, you’ll be taken to it.
@@ -174,13 +174,13 @@ function RaceResults({ party }: { party: PartyState }) {
       {party.members.map((m, i) => (
         <li key={i} className="grid grid-cols-1 gap-1 rounded-box bg-base-200 p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="w-10 font-bold tabular-nums">{m.rank !== null ? <RankLabel rank={m.rank} /> : <span className="text-base-content/60">DNF</span>}</span>
+            <span className="w-10 font-bold tabular-nums">{m.rank !== null ? <RankLabel rank={m.rank} /> : <span className="text-base-content/60" aria-hidden="true">–</span>}</span>
             <MemberName member={m} className="flex-1 font-medium" />
             {m.totalMs !== null ? (
               <span className="font-semibold tabular-nums">{formatTime(m.totalMs)}</span>
             ) : (
               <span className="flex items-center gap-1 text-sm text-base-content/60">
-                <Flag className="size-3.5" aria-hidden="true" /> {m.left ? 'Left' : `Solved ${m.solved} of ${party.difficulties.length}`}
+                <Flag className="size-3.5" aria-hidden="true" /> Did not finish · {m.left ? 'left' : `solved ${m.solved} of ${party.difficulties.length}`}
               </span>
             )}
           </div>

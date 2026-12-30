@@ -19,7 +19,7 @@ interface ControlsProps {
 }
 
 const GAME_HINT_TITLE =
-  'A hint for the next move, a step at a time. Each step adds time on the leaderboard: 10 s for where to look, 20 s for what to look for, 60 s for the answer. A step that only clears candidates comes in full for 10 s, and the digit it leads to starts at what to look for.';
+  'A hint for the next move, one step at a time. Each step adds time on the leaderboard: 10 s for where to look, 20 s for what to look for, 60 s for the answer.';
 
 const BUTTON =
   'btn max-sm:btn-sm border-base-300 bg-base-100 font-normal enabled:hover:border-primary enabled:hover:bg-primary/10 enabled:hover:text-primary';
@@ -63,7 +63,7 @@ export function Controls({ state, dispatch, restart = true, onHint, hintBusy = f
         className={`${BUTTON} ${span}`}
         onClick={() => dispatch({ type: 'autoNotes' })}
         disabled={locked}
-        title="Pencil every possible digit into the empty cells. Notes you've cleared stay cleared; Undo takes it back."
+        title="Fill in every possible digit as notes. Notes you've cleared stay cleared."
       >
         <Sparkles className="size-4 shrink-0" aria-hidden="true" /> Auto notes
       </button>
@@ -91,7 +91,7 @@ export function Controls({ state, dispatch, restart = true, onHint, hintBusy = f
         className={`${BUTTON} ${span}`}
         onClick={() => {
           const message = state.puzzle.dailyDate
-            ? 'Clear the board and start this puzzle over? Your time, mistakes and hints so far carry on.'
+            ? 'Clear the board and start over? Your time, mistakes and hints still count.'
             : 'Restart this puzzle? Your progress and time will be reset.';
           if (confirm(message)) dispatch({ type: 'restart' });
         }}

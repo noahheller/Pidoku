@@ -70,10 +70,10 @@ export function LookAndFeel({ canSupport }: { canSupport: boolean }) {
     <div className="grid gap-5">
       <p className="text-sm text-base-content/70">
         {supporter ? (
-          <>Thanks for supporting Pidoku! Everything here is yours to use. Only you see these: they never change your rank.</>
+          <>Thanks for supporting Pidoku! Everything here is yours to use, and only you see it.</>
         ) : (
           <>
-            Options with a <Lock className="inline size-3.5" aria-hidden="true" /> are a thank-you for supporters on Ko-fi. Only you see them, and they never change your rank.
+            Options with a <Lock className="inline size-3.5" aria-hidden="true" /> are for supporters on Ko-fi. Only you see them.
           </>
         )}
       </p>
@@ -242,10 +242,10 @@ function LockedNote({ label, canSupport }: { label: string; canSupport: boolean 
     <p role="status" className="flex items-start gap-2 text-sm text-base-content/80">
       <Coffee className="mt-0.5 size-4 shrink-0 text-secondary" aria-hidden="true" />
       <span>
-        {label} is a thank-you for supporters.{' '}
+        {label} is for supporters.{' '}
         {canSupport && (
           <>
-            A tip on Ko-fi unlocks it, with everything else here.{' '}
+            A tip on Ko-fi unlocks everything here.{' '}
             <Link to="/me/support" className="link link-primary">
               How to support Pidoku
             </Link>

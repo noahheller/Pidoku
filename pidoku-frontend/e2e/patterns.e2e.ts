@@ -17,7 +17,7 @@ test("a supporter's You menu leads to Your patterns, which waits for enough solv
   await page.goto('/me');
   await page.getByRole('link', { name: /^Your patterns/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Your patterns' })).toBeVisible();
-  await expect(page.getByText('There are no solves in your account to go by yet')).toBeVisible();
+  await expect(page.getByText('No solves to look at yet')).toBeVisible();
 
   // One solve, with its log, is kept, and is far too few.
   const puzzle = await api<ApiPuzzle>(request, player, 'GET', '/api/puzzles/random?difficulty=easy');

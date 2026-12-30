@@ -49,7 +49,7 @@ export function NewPartyPage() {
       <LoadStatus state={state} onRetry={reload} />
       {allowance && !allowance.google && (
         <SignInCard icon={PartyPopper} title="Sign in to host a party" onSignedIn={reload}>
-          Hosting needs a Google sign-in. Anyone you send the link to can join without one.
+          Sign in with Google to host a party. Your guests don't need to sign in.
         </SignInCard>
       )}
       {allowance?.google && (
@@ -66,10 +66,10 @@ export function NewPartyPage() {
             </button>
             {left && (
               <p className="text-sm text-base-content/60">
-                {left}. A party counts once it starts.{' '}
+                {left}.{' '}
                 {none && (
                   <Link to="/me/support" className="link link-primary">
-                    Supporters host as many as they like.
+                    Supporters can host as many as they like.
                   </Link>
                 )}
               </p>
@@ -97,7 +97,7 @@ function JoinByCode() {
     <Card title="Join a party">
       <form className="grid gap-2" onSubmit={join}>
         <label htmlFor="party-code" className="text-sm text-base-content/70">
-          Got a code from the host? Type it here, or paste their link.
+          Enter the host's code or link.
         </label>
         <div className="flex gap-2">
           {/* text-base (16px) so iOS doesn't zoom in when the field is focused. */}
@@ -120,7 +120,7 @@ function JoinByCode() {
             <DoorOpen className="size-4" aria-hidden="true" /> Join
           </button>
         </div>
-        {invalid && <ErrorText id="party-code-error">That isn’t a party code: they’re 8 letters and digits, like 7KQ4M2XD.</ErrorText>}
+        {invalid && <ErrorText id="party-code-error">That isn’t a party code. Codes have 8 letters and digits, like 7KQ4M2XD.</ErrorText>}
       </form>
     </Card>
   );
