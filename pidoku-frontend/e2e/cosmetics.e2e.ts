@@ -7,7 +7,7 @@ test('supporter looks are locked without the badge, but high contrast is free', 
   const html = page.locator('html');
 
   await page.getByRole('button', { name: 'Chalkboard (supporters only)' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Chalkboard is a thank-you for supporters' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Chalkboard is for supporters' })).toBeVisible();
   // It points at how to support, on its own page.
   await page.getByRole('link', { name: 'How to support Pidoku' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Support Pidoku' })).toBeVisible();

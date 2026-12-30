@@ -114,7 +114,7 @@ test('the times chart goes back as far as asked, zooms in, and shows total or ra
   const cards = page.getByRole('list', { name: 'By difficulty' });
   const total = await cards.innerText();
   await page.getByRole('tab', { name: 'Raw' }).click();
-  await expect(page.getByText(/^Each puzzle's first solve counts\. Raw times/)).toBeVisible();
+  await expect(page.getByText(/^Only your first solve of each puzzle counts\. Raw times/)).toBeVisible();
   expect(await cards.innerText()).not.toBe(total);
   await page.reload();
   await expect(page.getByRole('tab', { name: 'Raw' })).toHaveAttribute('aria-selected', 'true');

@@ -10,14 +10,14 @@ test('Tip on Ko-fi waits until the player has copied their supporter code', asyn
 
   // No code yet: Ko-fi doesn't open, and the player is told what's missing.
   await tip.click();
-  await expect(page.getByRole('alert')).toContainText('Get your supporter code and copy it first');
+  await expect(page.getByRole('alert')).toContainText('Get your code and copy it before you go');
   await expect(page.getByRole('button', { name: 'Get my supporter code' })).toBeFocused();
 
   // A code, but not copied: still not.
   await page.getByRole('button', { name: 'Get my supporter code' }).click();
   await expect(page.getByRole('button', { name: 'Copy code' })).toBeVisible();
   await tip.click();
-  await expect(page.getByRole('alert')).toContainText('Copy your code first');
+  await expect(page.getByRole('alert')).toContainText('Copy your code before you go');
   await expect(page.getByRole('button', { name: 'Copy code' })).toBeFocused();
   expect(popups).toEqual([]);
 

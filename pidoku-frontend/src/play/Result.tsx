@@ -132,7 +132,7 @@ export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, 
         {recorded.status === 'unsent' && (
           <p className="flex items-center gap-2 text-sm text-warning">
             <CloudOff className="size-4 shrink-0" aria-hidden="true" />
-            Couldn't reach the server, so this solve isn't recorded yet. It'll be sent when you're back online, with its time as you solved it.
+            Couldn't reach the server. This solve will be saved with the same time when you're back online.
           </p>
         )}
         {recorded.status === 'unrecorded' && (
@@ -194,7 +194,7 @@ export function Result({ puzzle, elapsedMs, mistakes, autoNotesUsed, hintsUsed, 
 function unrecordedMessage(reason: 'not-started' | 'rejected', daily: boolean): string {
   const consequence = daily ? "isn't on the leaderboard and doesn't count toward your streak" : "wasn't saved to your account";
   return reason === 'not-started'
-    ? `This solve ${consequence}: the game couldn't reach the server or sign you in when you started the puzzle, so there was no start time to time it from.`
+    ? `This solve ${consequence}, because the game couldn't connect when you started it.`
     : `The server didn't accept this solve, so it ${consequence}.`;
 }
 

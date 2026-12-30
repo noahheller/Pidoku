@@ -80,8 +80,7 @@ function NoDrill({ strategy, name, error, message, onRetry }: { strategy: string
   }
   if (status === 403) {
     return (
-      <Card title={<><Lock className="size-5 text-primary" aria-hidden="true" /> Finish the lesson first</>}>
-        <p>{name} drills open once you've done its lesson: what to look for, a worked example, and three boards to try.</p>
+      <Card title={<><Lock className="size-5 text-primary" aria-hidden="true" /> Finish the lesson first to unlock {name} drills</>}>
         <Link to={`/practice/${strategy}`} className="btn btn-primary btn-sm w-fit">
           <BookOpen className="size-4" aria-hidden="true" /> The lesson
         </Link>
@@ -116,9 +115,9 @@ function AfterDrill({ drillsLeft, onNext }: { drillsLeft: number | null; onNext:
 
 function LimitCard({ nextDrillAt, strategy }: { nextDrillAt: string; strategy: string }) {
   return (
-    <Card title={<><Target className="size-5 text-primary" aria-hidden="true" /> That's your free drills for now</>}>
+    <Card title={<><Target className="size-5 text-primary" aria-hidden="true" /> No free drills left for now</>}>
       <p>
-        Everyone gets {FREE_DRILLS} drills a day. The next one comes {nextDrillText(nextDrillAt)}. Lessons are always free, so you can go over the technique again in the meantime.
+        Everyone gets {FREE_DRILLS} a day, and the next one comes {nextDrillText(nextDrillAt)}. Lessons are always free.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <Link to={`/practice/${strategy}`} className="btn btn-plain btn-sm">

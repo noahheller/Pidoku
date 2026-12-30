@@ -29,8 +29,8 @@ function HintPanel({ hint, message, hintPenaltyMs, onClose }: { hint?: Hint; mes
       hint.step < 3
         ? `Tap Hint again for ${STEP_NAMES[next]} (+${HINT_STEP_PENALTY_MS[next] / 1000}s).`
         : hint.cell === undefined
-          ? 'This clears candidates; update your notes, then tap Hint again for the digit it leads to.'
-          : 'Fill it in to carry on.';
+          ? 'This removes candidates. Update your notes, then tap Hint again for the digit it leads to.'
+          : 'Fill it in to keep going.';
   }
   return (
     <section role="status" aria-label="Hint" className="grid gap-2 rounded-box border border-warning/40 bg-warning/10 p-3 text-sm">

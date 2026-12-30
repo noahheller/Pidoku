@@ -38,8 +38,7 @@ function SupportersOnly() {
         </Link>
       }
     >
-      Your patterns look across many of your solves for the techniques you get past on your own, and any that keep holding you up. They&apos;re a thank-you for supporting Pidoku on Ko-fi, and go by solves
-      finished while you have a supporter badge.
+      See which techniques you get past on your own, and which keep holding you up. It looks at solves you finish as a supporter.
     </SupporterCard>
   );
 }
@@ -51,7 +50,7 @@ function Patterns({ patterns }: { patterns: PlayerPatterns }) {
   if (view === 'none') {
     return (
       <Card>
-        <p>There are no solves in your account to go by yet. Each puzzle you finish as a supporter is kept from here on, and this page looks across them.</p>
+        <p>No solves to look at yet. Puzzles you finish from now on will count.</p>
         <Link to="/" className="btn btn-primary btn-sm w-fit">
           Play a puzzle
         </Link>
@@ -63,8 +62,7 @@ function Patterns({ patterns }: { patterns: PlayerPatterns }) {
       {view === 'early' && (
         <Card title="Not enough solves to tell yet">
           <p>
-            A few solves can make anything look like a pattern. A technique is only counted here once it has come up {MIN_TIMES} times, in {MIN_PUZZLES} puzzles or more, and most puzzles up to medium
-            need nothing past the singles.
+            A technique shows up here once it has come up {MIN_TIMES} times in at least {MIN_PUZZLES} puzzles. Most puzzles up to medium only need singles.
           </p>
         </Card>
       )}
@@ -99,7 +97,7 @@ function Patterns({ patterns }: { patterns: PlayerPatterns }) {
       )}
       {(view === 'wins' || view === 'clear') && (
         <Card>
-          <p>{view === 'wins' ? 'Nothing else stands out: no' : 'Nothing stands out: no'} technique clearly holds you up more than others about as hard, going by these solves.</p>
+          <p>{view === 'wins' ? 'Nothing else stands out: no' : 'Nothing stands out: no'} technique holds you up more than others about as hard.</p>
         </Card>
       )}
       <div className="grid gap-1 text-sm text-base-content/70">
@@ -145,17 +143,14 @@ function HowItWorks() {
     <details className="text-xs text-base-content/60">
       <summary className="cursor-pointer">How this is worked out</summary>
       <p className="mt-1">
-        A technique came up when the singles had run out and the digit you wrote next needed it, and nothing else. It held you up if you took a hint there, or were stuck well past what counts as
-        stuck in that solve: at least a minute, and four times your usual. A long think short of that counts for neither side, and so does a digit written after a wrong one. Moments you said you weren&apos;t stuck at
-        are never counted against you.
+        A technique counts when no singles were left and your next digit needed it. It held you up if you took a hint there, or were stuck for at least a minute and four times your usual. Moments you marked as not
+        stuck never count against you.
       </p>
       <p className="mt-1">
-        A technique is listed only when it held you up more than half the time, and clearly more than others about as hard did on puzzles of the same difficulty, played the same way (with notes filled in
-        across the board, or without). One you&apos;ve gotten past the last few times isn&apos;t. The hardest techniques, X-Wings and W-Wings, have hardly anything as hard to be compared with, so don&apos;t expect them here.
+        A technique is listed if it held you up more than half the time, and clearly more than others about as hard. X-Wings and W-Wings have little to compare with, so they rarely show up.
       </p>
       <p className="mt-1">
-        It goes by up to 100 of your latest solves, the first time you solved each puzzle, and leaves out races. We see when each digit went in, not what you were looking at, so check it against the
-        solves themselves.
+        It uses your first solve of up to 100 recent puzzles, without races. It only sees when each digit went in, not what you were looking at.
       </p>
     </details>
   );

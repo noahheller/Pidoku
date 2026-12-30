@@ -66,8 +66,8 @@ export function Lobby({ party, connection, onLeave }: { party: PartyState; conne
         <div className="card-body gap-4 p-4 sm:p-5">
           <p>
             {party.mode === 'race'
-              ? 'Everyone gets the same puzzles at the same time. Solve them the fastest (with penalties) to win.'
-              : 'Everyone fills the same boards together. Right digits show up for the whole team; wrong ones add to the team’s time.'}
+              ? 'Everyone gets the same puzzles at the same time. The fastest time wins, with penalties added.'
+              : 'Everyone fills the same boards together. Correct digits show up for the whole team, and wrong ones add to the team’s time.'}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <p className="flex-1 text-sm text-base-content/70">
@@ -136,7 +136,7 @@ export function Lobby({ party, connection, onLeave }: { party: PartyState; conne
               type="button"
               className="btn btn-ghost btn-sm w-fit text-base-content/70"
               onClick={() => {
-                if (!party.host || confirm('Close this party? Everyone in the lobby is sent home.')) onLeave();
+                if (!party.host || confirm('Close this party? Everyone in the lobby will have to leave.')) onLeave();
               }}
             >
               <LogOut className="size-4" aria-hidden="true" /> {party.host ? 'Close the party' : 'Leave'}

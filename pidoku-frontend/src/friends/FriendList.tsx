@@ -8,7 +8,7 @@ import { removeFriend, type Friend } from './api';
 /** The friends the player has, each with a way to their profile, and to remove them. */
 export function FriendList({ friends, onRemoved }: { friends: Friend[]; onRemoved: (id: number) => void }) {
   const { error, run } = useAction();
-  if (friends.length === 0) return <p className="text-sm text-base-content/60">No friends yet. Send them your link above, or find people on a leaderboard, and their times will show on the Friends leaderboard.</p>;
+  if (friends.length === 0) return <p className="text-sm text-base-content/60">No friends yet. Send someone your link, or add people from a leaderboard.</p>;
 
   const remove = (friend: Friend) => {
     if (!confirm(`Remove ${friend.displayName ?? 'this friend'}? You'll each drop off the other's Friends leaderboard.`)) return;

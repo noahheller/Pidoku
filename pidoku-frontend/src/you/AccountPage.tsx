@@ -97,7 +97,7 @@ function AccountSection({ account, onSignedIn, onSignedOut }: { account: Account
   return (
     <div className="grid gap-3">
       <p className="text-sm text-base-content/70">
-        You're playing without an account, so your streak and times live in this browser only. Clearing its data loses them. Sign in with Google to keep them and play on other devices too.
+        Your streak and times are only saved in this browser. Sign in with Google to keep them and play on other devices.
       </p>
       <GoogleButton
         className="btn btn-plain w-fit"
@@ -139,7 +139,7 @@ function HistorySettings({ player, onSaved }: { player: Player; onSaved: (player
   return (
     <div className="grid gap-3">
       <p className="text-sm text-base-content/70">
-        Every puzzle you've solved, random ones included, with your times, so others can open one and try to beat you. Unfinished puzzles never show.
+        Every puzzle you've solved, with your times, so others can try to beat you. Unfinished puzzles never show.
       </p>
       <VisibilityChoice
         name="history-visibility"
@@ -150,7 +150,7 @@ function HistorySettings({ player, onSaved }: { player: Player; onSaved: (player
       />
       {shownTo !== history && (
         <p className="text-sm text-base-content/70" role="note">
-          Your profile is {VISIBILITY[player.profileVisibility].label.toLowerCase()} and your history is shown on it, so {shownTo === 'private' ? 'only you' : 'only your friends'} can see it for now.
+          Your history is part of your profile, which is {VISIBILITY[player.profileVisibility].label.toLowerCase()}, so {shownTo === 'private' ? 'only you' : 'only your friends'} can see it for now.
         </p>
       )}
     </div>
@@ -259,7 +259,7 @@ function Deleted() {
         <h2 className="flex items-center gap-2 text-lg font-semibold">
           <Check className="size-5 text-success" aria-hidden="true" /> Your account is deleted
         </h2>
-        <p className="text-sm text-base-content/80">Your name, friends, solves and streak are gone, and this browser has forgotten Pidoku's data. You can still play: you'll start over as a new player.</p>
+        <p className="text-sm text-base-content/80">Everything Pidoku kept about you is gone. You can still play as a new player.</p>
         {/* A full reload, so nothing from the deleted player stays in memory. */}
         <a href="/" className="btn btn-primary btn-sm">
           Back to puzzles

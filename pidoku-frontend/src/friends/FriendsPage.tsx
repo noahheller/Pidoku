@@ -102,7 +102,7 @@ export function FriendsPage() {
 function SignInToAddFriends({ onSignedIn }: { onSignedIn: () => void }) {
   return (
     <SignInCard icon={UserPlus} title="Sign in to add friends" onSignedIn={onSignedIn}>
-      Friend requests are for players signed in with Google, so your friends can always find you. Signing in also keeps your streak and times safe on any device.
+      Sign in with Google to add friends. It also keeps your streak and times safe.
     </SignInCard>
   );
 }
@@ -111,7 +111,7 @@ function FriendCode({ code }: { code: string }) {
   const url = friendUrl(code);
   return (
     <div className="grid gap-2">
-      <p className="text-sm text-base-content/70">Send friends your link, or have them enter your code on their Friends page. Once you accept their request, you'll see each other's times on the Friends leaderboard.</p>
+      <p className="text-sm text-base-content/70">Send friends your link or code. Once you accept their request, you'll see each other's times.</p>
       <div className="flex flex-wrap items-center gap-2 rounded-box bg-base-200 p-3">
         <span className="font-mono text-2xl font-bold tracking-widest select-all" aria-label={`Your friend code: ${code.split('').join(' ')}`}>
           {code}

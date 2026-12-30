@@ -14,7 +14,7 @@ test('a game in progress carries on on another device', async ({ browser, reques
   expect((await saved).status()).toBe(204);
 
   await openDaily(phone.page, 'Daily Easy');
-  await expect(phone.page.getByText('Carried on from where you left off on another device.')).toBeVisible();
+  await expect(phone.page.getByText('Picked up where you left off on another device.')).toBeVisible();
   for (const i of filled) await expect(cell(phone.page, i)).toHaveAccessibleName(new RegExp(`: ${easy.solution[i]}$`));
 
   await laptop.context.close();

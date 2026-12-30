@@ -41,13 +41,9 @@ function introSteps(pair: LessonBoard, single: LessonBoard): IntroStep[] {
       title: 'Notes',
       swatch: null,
       body: (
-        <>
-          <p>The small digits in a cell are its notes: the digits that can still go there.</p>
-          <p className="text-sm text-base-content/70">
-            Singles are found from the digits alone, so their boards have no notes, just like a puzzle you're playing. The other techniques work on notes, so their boards come with them
-            filled in, the way a careful solver would have them by then.
-          </p>
-        </>
+        <p>
+          The small digits in a cell are its notes (the digits that can still go there). The harder lessons have the notes filled in for you so you can focus on the strategy.
+        </p>
       ),
       board: { state: pairState, highlight: null },
     },
@@ -57,10 +53,9 @@ function introSteps(pair: LessonBoard, single: LessonBoard): IntroStep[] {
       body: (
         <>
           <p>
-            A board full of notes comes with the area to look in shaded light yellow, and a line saying where: “{whereToLook(pair.step.units)}” The pattern is in there. You find it, and the
-            candidates it rules out.
+            Light yellow shows the area to look in, with a line saying where: “{whereToLook(pair.step.units)}” Find the pattern there, and the candidates it rules out.
           </p>
-          <p className="text-sm text-base-content/70">A hint in a game points you at an area the same way.</p>
+          <p className="text-sm text-base-content/70">Hints in a game work the same way.</p>
         </>
       ),
       board: { state: pairState, highlight: area },
@@ -68,7 +63,7 @@ function introSteps(pair: LessonBoard, single: LessonBoard): IntroStep[] {
     {
       title: 'Yellow: the pattern',
       swatch: SWATCH.pattern,
-      body: <p>When a move is shown (a worked example, a solved board, or Show me), the cells that make its pattern are a stronger yellow. Here they're the two cells of a naked pair.</p>,
+      body: <p>When a move is shown, the cells that make its pattern are a stronger yellow. Here they're the two cells of a naked pair.</p>,
       board: { state: pairState, highlight: { ...shown, cleared: [] } },
     },
     {
@@ -87,7 +82,7 @@ function introSteps(pair: LessonBoard, single: LessonBoard): IntroStep[] {
       swatch: SWATCH.target,
       body: (
         <>
-          <p>For a single, the cell to fill is the strongest yellow, with a solid outline. Blue circles mark the digits that keep it out of the other cells.</p>
+          <p>For a single, the cell to fill has a solid outline. Blue circles mark the digits that rule out the other cells.</p>
           <p className="border-l-4 border-warning/60 pl-3 text-sm">{single.step.text}</p>
         </>
       ),
@@ -102,11 +97,10 @@ function introSteps(pair: LessonBoard, single: LessonBoard): IntroStep[] {
             <strong>Singles:</strong> Notes are off. Tap the cell, then its digit.
           </li>
           <li>
-            <strong>Everything else:</strong> Notes are on. Tap a cell, then a digit, to take that candidate out. Take out what the pattern rules out (some of it is enough), then press
-            Check.
+            <strong>Everything else:</strong> Notes are on. Tap a cell, then a digit, to remove that candidate. Remove at least one the pattern rules out, then press Check.
           </li>
-          <li>A wrong answer is put back, so you can try again.</li>
-          <li>Stuck? Hint shows you where to look, then a step closer. Show me gives you the move.</li>
+          <li>If you're wrong, the board resets so you can try again.</li>
+          <li>If you're stuck, Hint gets you closer and Show me gives you the move.</li>
           <li>The cell you tap and its row, column and box are shaded blue (violet with Notes on), as in a game.</li>
         </ul>
       ),

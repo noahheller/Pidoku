@@ -8,8 +8,8 @@ const AVERAGE_NAMES: Record<AverageKind, string> = { mean: 'Mean', median: 'Medi
 const AVERAGE_NOTES: Record<AverageKind, string> = {
   mean: 'Add them up and divide. One slow solve pulls it up.',
   median: 'The one in the middle. A slow solve hardly moves it.',
-  geometric: 'The mean of the logarithms. It suits times, whose slow side has a long tail.',
-  harmonic: 'The mean of your speeds, turned back into a time. It leans toward your fast solves, and is never above the geometric mean, which is never above the mean.',
+  geometric: 'The mean of the logarithms. It suits times, since a few are always very slow.',
+  harmonic: 'The mean of your speeds, turned back into a time. It leans toward your fast solves.',
 };
 
 /** How the strength slider's number reads: π has its own notch. */

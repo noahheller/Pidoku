@@ -7,7 +7,6 @@ import { formatDay } from '../game/format';
 import { createSupporterCode, type Player } from '../player/api';
 import { KOFI_URL } from '../player/support';
 import { usePlayer } from '../player/usePlayer';
-import { FREE_DRILLS } from '../practice/practice';
 import { Card } from '../ui/Card';
 import { CopyButton } from '../ui/CopyButton';
 import { ErrorText } from '../ui/ErrorText';
@@ -42,20 +41,19 @@ export function SupportSection({ player, account, kofiUrl = KOFI_URL }: { player
       <p className="flex items-center gap-2 text-sm">
         <Coffee className="size-4 shrink-0 text-secondary" aria-hidden="true" />
         <span>
-          Supporter since {formatDay(player.supporterSince)}. Thank you! Your badge shows next to your name on
-          leaderboards, you have unlimited{' '}
+          Supporter since {formatDay(player.supporterSince)}. Thank you! You have a badge on leaderboards, unlimited{' '}
           <Link to="/practice" className="link link-primary">
             practice drills
-          </Link>{' '}
-          and the combo lessons,{' '}
+          </Link>
+          , the combo lessons,{' '}
           <Link to="/me/stats/lab" className="link link-primary">
             the Lab
           </Link>
-          , and every theme, ink, digit style and celebration under{' '}
+          , and everything under{' '}
           <Link to="/me/look" className="link link-primary">
             Look &amp; feel
-          </Link>{' '}
-          is yours.
+          </Link>
+          .
         </span>
       </p>
     );
@@ -92,32 +90,42 @@ function SupportSteps({ kofiUrl, anonymous }: { kofiUrl: string; anonymous: bool
 
   return (
     <div className="grid gap-3">
-      <p className="text-sm text-base-content/70">
-        Pidoku is free and has no ads. If you enjoy it, a tip on Ko-fi helps pay for the servers. You get a <Coffee className="inline size-3.5 text-secondary" aria-hidden="true" /> supporter
-        badge next to your name on leaderboards, unlimited{' '}
-        <Link to="/practice" className="link link-primary">
-          practice drills
-        </Link>{' '}
-        (everyone gets {FREE_DRILLS} a day, and the lessons are free), the combo lessons (a technique, then the single it leaves), controls for your stats and the Lab (math on your own solves), and all the board themes, inks, digit styles and solve celebrations under{' '}
-        <Link to="/me/look" className="link link-primary">
-          Look &amp; feel
-        </Link>
-        . None of it changes your rank.
-      </p>
+      <div className="grid gap-1 text-sm text-base-content/70">
+        <p>Pidoku is free and has no ads. If you enjoy it, a tip on Ko-fi helps pay for the servers. As a thank-you, you get:</p>
+        <ul className="grid list-disc gap-1 pl-5">
+          <li>
+            A <Coffee className="inline size-3.5 text-secondary" aria-hidden="true" /> supporter badge on leaderboards
+          </li>
+          <li>
+            Unlimited{' '}
+            <Link to="/practice" className="link link-primary">
+              practice drills
+            </Link>
+          </li>
+          <li>Combo lessons</li>
+          <li>The Lab and more controls for your stats</li>
+          <li>
+            Every{' '}
+            <Link to="/me/look" className="link link-primary">
+              theme, ink, digit style and celebration
+            </Link>
+          </li>
+        </ul>
+      </div>
       <ol className="list-decimal grid gap-1 pl-5 text-sm">
-        <li>Get your code (it works once, for 30 days) and copy it.</li>
-        <li>Paste it into the message of your tip on Ko-fi. Without it, the tip can't find you.</li>
-        <li>Your badge and the rest appear once Ko-fi tells us about the tip, usually within a minute. Reload this page to see them.</li>
+        <li>Get your code and copy it. It works once, for 30 days.</li>
+        <li>Paste it into the message of your tip on Ko-fi, so Pidoku knows the tip is yours.</li>
+        <li>Reload this page after about a minute to see your badge.</li>
       </ol>
       {anonymous && (
         <p className="flex items-start gap-2 text-sm text-warning">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>
-            You're playing without a Google account, so clearing this browser's data loses your badge. Sign in with Google under{' '}
+            Sign in with Google under{' '}
             <Link to="/me/account" className="link">
               Account &amp; privacy
             </Link>{' '}
-            first to keep it.
+            first, or you'll lose your badge if this browser's data is cleared.
           </span>
         </p>
       )}
@@ -130,7 +138,7 @@ function SupportSteps({ kofiUrl, anonymous }: { kofiUrl: string; anonymous: bool
             </span>
             <CopyButton ref={copyButton} text={code} label="Copy code" copied={copied} onCopied={() => setCopied(true)} className="btn btn-plain btn-sm ml-auto" />
           </div>
-          <p className="text-xs text-base-content/60">Only the code links your tip to you: Pidoku keeps nothing Ko-fi knows about you, such as your name or email.</p>
+          <p className="text-xs text-base-content/60">Pidoku doesn't keep your name or email from Ko-fi.</p>
         </div>
       ) : (
         <button ref={getButton} type="button" className="btn btn-plain btn-sm w-fit" onClick={getCode} disabled={busy}>
@@ -145,8 +153,8 @@ function SupportSteps({ kofiUrl, anonymous }: { kofiUrl: string; anonymous: bool
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>
             {code !== null
-              ? "Copy your code first, then paste it into the message of your tip. Without it, the tip can't find you."
-              : "Get your supporter code and copy it first, then paste it into the message of your tip. Without it, the tip can't find you."}
+              ? "Copy your code before you go. It has to be in your tip's message."
+              : "Get your code and copy it before you go. It has to be in your tip's message."}
           </span>
         </p>
       )}

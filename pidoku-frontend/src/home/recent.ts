@@ -1,9 +1,9 @@
 import type { SavedProgress } from '../game/game';
-import { penaltyMs } from '../game/penalties';
 import type { PuzzleDef } from '../game/puzzleFile';
-import { loadProgress, loadResult, type RecordedResult } from '../storage/progress';
+import { loadProgress, type RecordedResult } from '../storage/progress';
 import type { RecentPuzzle, YourSolve } from './api';
 import { solvedElsewhere } from './dailyStats';
+import { localTime } from './times';
 
 /**
  * The Recent list on the home screen: the last puzzles played, unfinished first ("Continue"),
@@ -44,10 +44,8 @@ export function localEntries(list: readonly PuzzleDef[]): RecentEntry[] {
   return list.flatMap((puzzle) => {
     const progress = loadProgress(puzzle.id);
     if (!progress) return [];
-    const result = progress.completed ? loadResult(puzzle.id) : null;
-    // Only puzzles from the API are ranked, so only they get a penalty (as in the game).
-    const penalty = puzzle.apiId !== undefined ? penaltyMs(progress.mistakes, progress.hintPenaltyMs ?? 0) : 0;
-    return [{ puzzle, completed: progress.completed, timeMs: result?.elapsedMs ?? progress.elapsedMs, penaltyMs: penalty, autoNotesUsed: progress.autoNotesUsed ?? false, lastPlayedAt: progress.savedAt ?? 0 }];
+    const time = localTime(puzzle, progress);
+    return [{ puzzle, completed: progress.completed, timeMs: time.elapsedMs, penaltyMs: time.penaltyMs, autoNotesUsed: progress.autoNotesUsed ?? false, lastPlayedAt: progress.savedAt ?? 0 }];
   });
 }
 

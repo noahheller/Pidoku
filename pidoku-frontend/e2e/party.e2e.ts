@@ -26,7 +26,7 @@ async function openParty(host: Player, guest: Player, mode: 'Race' | 'Co-op', jo
     // The code as someone might type it from hearing it read out.
     await expect(host.page.getByLabel('Party code')).toHaveText(code);
     await guest.page.goto('/party');
-    await guest.page.getByRole('textbox', { name: /Got a code/ }).fill(`${code.slice(0, 4).toLowerCase()} ${code.slice(4)}`);
+    await guest.page.getByRole('textbox', { name: /host's code/ }).fill(`${code.slice(0, 4).toLowerCase()} ${code.slice(4)}`);
     await guest.page.getByRole('button', { name: 'Join', exact: true }).click();
     await expect(guest.page).toHaveURL(new RegExp(`/r/${code}$`));
   }
@@ -70,7 +70,7 @@ test('a party race: everyone starts together, sees the others’ progress, and g
     await expect(page.getByRole('heading', { name: 'Race results' })).toBeVisible();
     const order = page.getByRole('list', { name: 'Finishing order' }).getByRole('listitem');
     await expect(order.first()).toContainText(name(guest, 'Guest'));
-    await expect(order.nth(1)).toContainText('Left');
+    await expect(order.nth(1)).toContainText('Did not finish · left');
     // The puzzle can be shared now.
     await expect(page.getByRole('link', { name: new RegExp(`Easy · ${puzzle.shareCode ?? '[A-Z0-9]+'}`) })).toBeVisible();
   }

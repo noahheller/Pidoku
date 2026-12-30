@@ -44,7 +44,7 @@ describe('the name on /me', () => {
   it('says it was saved, and shows it as the server has it', async () => {
     vi.mocked(updateDisplayName).mockResolvedValue({ ...player, displayName: 'Ada L' });
     const field = await rename('  Ada L ');
-    expect((await screen.findByRole('status')).textContent).toBe('Saved. Friends and leaderboards show this name.');
+    expect((await screen.findByRole('status')).textContent).toBe('Saved.');
     expect(field.value).toBe('Ada L');
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true);
   });

@@ -161,10 +161,10 @@ export function whyNot(size: number, values: readonly number[], cell: number, di
  */
 export function verdictMessage(verdict: Exclude<Verdict, 'CORRECT'>, answer: DrillAnswer, techniqueName: string, why: string | null = null): string {
   if (verdict === 'WRONG') {
-    if (answer.kind === 'remove') return 'One of those notes is the answer for its cell, so it has to stay. Have another look.';
+    if (answer.kind === 'remove') return 'One of those notes is the answer for its cell, so it has to stay. Look again.';
     return why
       ? `That ${answer.digit} can’t go there: ${why}.`
-      : `Nothing rules a ${answer.digit} out there, but nothing makes it the only choice either. Have another look.`;
+      : `Nothing rules a ${answer.digit} out there, but nothing makes it the only choice either. Look again.`;
   }
   return answer.kind === 'place'
     ? `That's the right digit, but it isn't found with ${withArticle(techniqueName)}. Look for one.`
@@ -194,7 +194,7 @@ export function boardSteps(strategy: string, lookIn: readonly UnitRef[] | null, 
   const noun = techniqueNoun(strategyName(strategy) ?? strategy);
   return [
     lookIn ? `${whereToLook(lookIn)} Find the ${noun} in the shaded cells.` : `Find the ${noun}.`,
-    `${notesOn ? 'Tap a cell, then a digit' : 'Turn Notes on, then tap a cell and a digit'}, to take that note out. Do it for each note the ${noun} rules out.`,
+    `${notesOn ? 'Tap a cell, then a digit' : 'Turn Notes on, then tap a cell and a digit'}, to remove that note. Do it for each note the ${noun} rules out.`,
     'Press Check.',
   ];
 }

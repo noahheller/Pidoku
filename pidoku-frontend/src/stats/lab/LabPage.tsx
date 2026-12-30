@@ -21,7 +21,7 @@ export function LabPage() {
       {state.status === 'loaded' && !supporter && <SupportersOnly />}
       {state.status === 'loaded' && supporter && (
         <>
-          <p className="text-sm text-base-content/70">Fun Math facts based on your own solves.</p>
+          <p className="text-sm text-base-content/70">Fun math facts from your own solves.</p>
           <PiFromSolvesCard solves={state.value.solves} />
           <PiWalkCard solves={state.value.solves} />
           <PracticeCards solves={state.value.solves} />

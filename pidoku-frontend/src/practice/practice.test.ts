@@ -293,11 +293,11 @@ describe('boardSteps', () => {
   it('walks an elimination through where to look, taking notes out, and Check', () => {
     expect(boardSteps('NAKED_PAIR', [{ type: 'row', index: 2 }], true)).toEqual([
       'Look at row 3. Find the naked pair in the shaded cells.',
-      'Tap a cell, then a digit, to take that note out. Do it for each note the naked pair rules out.',
+      'Tap a cell, then a digit, to remove that note. Do it for each note the naked pair rules out.',
       'Press Check.',
     ]);
     expect(boardSteps('X_WING', null, false)[0]).toBe('Find the X-Wing.');
-    expect(boardSteps('X_WING', null, false)[1]).toMatch(/^Turn Notes on, then tap a cell and a digit, to take that note out\./);
+    expect(boardSteps('X_WING', null, false)[1]).toMatch(/^Turn Notes on, then tap a cell and a digit, to remove that note\./);
   });
 });
 
